@@ -158,7 +158,7 @@ test("the radar showcase expands in stages and releases into normal scroll", asy
     expect((await sample(0)).cards).toEqual([0, 0, 0]);
     await radar.getByRole("link", { name: "Catat temuan" }).click();
     await expect(page).toHaveURL(
-      (url) => url.pathname === "/masuk" && url.searchParams.get("next") === "/radar?view=create",
+      (url) => url.pathname === "/masuk" && url.searchParams.get("next") === "/radar/reports",
     );
   }
 
