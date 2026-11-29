@@ -125,7 +125,7 @@ test("PPL records aid allocations and concurrent deliveries stay within the bala
       .getByRole("row")
       .filter({ hasText: saved.recipient });
     await savedDeliveryRow.getByRole("button", { name: "Koreksi penyaluran" }).click();
-    const deliveryCorrectionDialog = page.getByRole("dialog", { name: "Koreksi penyaluran" });
+    const deliveryCorrectionDialog = page.getByRole("dialog", { name: "Koreksi penyaluran", exact: true });
     await deliveryCorrectionDialog.getByLabel("Jumlah penyaluran").fill("6");
     await deliveryCorrectionDialog.getByLabel("Alasan koreksi penyaluran").fill("Jumlah serah terima disesuaikan");
     await deliveryCorrectionDialog.getByRole("button", { name: "Simpan koreksi penyaluran" }).click();

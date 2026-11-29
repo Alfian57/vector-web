@@ -113,6 +113,7 @@ test("mobile offline reporting, private photos, live review and area alerts", as
         await route.fulfill({ status: 503, json: { message: "Layanan analisis foto sedang tidak tersedia." } });
       }
     });
+    await mobilePage.goto("/radar/reports");
     await mobilePage.getByRole("button", { name: "Buat laporan" }).click();
     await mobilePage
       .getByLabel("Pilih dari galeri")
@@ -130,7 +131,7 @@ test("mobile offline reporting, private photos, live review and area alerts", as
     ).toBeVisible();
     await expect(mobilePage.getByLabel("Dugaan temuan")).toHaveValue("blast");
     await mobilePage.unroute(analysisRoute);
-    await mobilePage.goto("/radar/reports");
+    await mobilePage.goto("/radar");
 
     await mobilePage.getByRole("button", { name: "Siapkan offline" }).click();
     await expect(mobilePage.getByText("Peta Karawang siap dibuka offline.")).toBeVisible({ timeout: 25_000 });
