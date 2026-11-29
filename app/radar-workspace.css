@@ -63,7 +63,7 @@
 .radar-workspace .dashboard-radar-filter { flex: 0 1 300px; min-width: 250px; gap: 10px; margin: 0; }
 .radar-workspace .dashboard-radar-filter label { display: grid; min-width: 0; gap: 5px; }
 .radar-workspace .dashboard-radar-filter label > span { color: var(--muted); font-size: 11px; }
-.radar-workspace .dashboard-radar-filter select { min-height: 40px; border-radius: 9px; padding-inline: 10px 32px; background-color: #fff; background-image: var(--select-chevron); background-repeat: no-repeat; background-position: right 10px center; background-size: 14px; color: #314a39; font-size: 13px; }
+.radar-workspace .dashboard-radar-filter select { min-height: 40px; appearance: auto; border-radius: 9px; padding-inline: 10px; background: #fff; color: #314a39; font-size: 13px; }
 .radar-workspace .dashboard-radar-map > .dashboard-map-frame { width: 100%; min-height: 318px; border-radius: 0; }
 /* At the existing 318px map height, the local tiles cover about 606px.
    Keep the card within that coverage and trim the unused western viewport.
