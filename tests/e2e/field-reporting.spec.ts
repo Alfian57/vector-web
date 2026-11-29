@@ -613,7 +613,7 @@ test("mobile offline reporting, private photos, live review and area alerts", as
       .getByRole("button", { name: "Lihat detail" })
       .click();
     const detailDialog = reportsPage.getByRole("dialog", { name: "Detail laporan" });
-    await expect(detailDialog.getByText("Saran tindak lanjut")).toBeVisible();
+    await expect(detailDialog.getByText("Saran tindak lanjut", { exact: true })).toBeVisible();
     await expect(detailDialog.getByText(/Periksa kembali petak/)).toBeVisible();
     await reportsPage.close();
     const reviews = `/api/reports/${another}/reviews`;
