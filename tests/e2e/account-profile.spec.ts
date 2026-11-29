@@ -3,6 +3,7 @@ import { hashPassword } from "better-auth/crypto";
 import sharp from "sharp";
 import { expect, test } from "@playwright/test";
 import { db } from "../../lib/server/db";
+import { testClientIp } from "./helpers/pilot-fixtures";
 
 const baseURL = process.env.E2E_BASE_URL ?? "http://localhost:3000";
 const origin = new URL(baseURL).origin;
@@ -42,7 +43,10 @@ test.afterAll(async () => {
 for (const entry of dashboardRoles) {
   test(`the ${entry.role} dashboard can manage its profile and confirm logout`, async ({ browser }) => {
     const user = await createAccount(entry.role, entry.name);
-    const context = await browser.newContext({ baseURL });
+    const context = await browser.newContext({
+      baseURL,
+      extraHTTPHeaders: { "x-forwarded-for": testClientIp(user.id) },
+    });
     try {
       const signIn = await context.request.post("/api/auth/sign-in/email", {
         headers: { origin },
@@ -120,7 +124,10 @@ for (const entry of dashboardRoles) {
 test("admin manages account access and article forms with their parent menu active", async ({ browser }) => {
   const admin = await createAccount("admin", "Admin Rute Uji");
   const farmer = await createAccount("farmer", "Petani Akses Uji");
-  const context = await browser.newContext({ baseURL });
+  const context = await browser.newContext({
+    baseURL,
+    extraHTTPHeaders: { "x-forwarded-for": testClientIp(admin.id) },
+  });
   const title = `Artikel rute uji ${randomUUID()}`;
   try {
     const signIn = await context.request.post("/api/auth/sign-in/email", {

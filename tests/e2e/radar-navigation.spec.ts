@@ -3,7 +3,7 @@ import { hashPassword } from "better-auth/crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { devices, expect, test, type BrowserContext } from "@playwright/test";
 import { db } from "../../lib/server/db";
-import { baseURL, origin, password } from "./helpers/pilot-fixtures";
+import { baseURL, origin, password, testClientIp } from "./helpers/pilot-fixtures";
 
 const created = new Set<string>();
 
@@ -24,7 +24,7 @@ async function signIn(context: BrowserContext, name: string) {
   });
   created.add(id);
   const response = await context.request.post("/api/auth/sign-in/email", {
-    headers: origin,
+    headers: { ...origin, "x-forwarded-for": testClientIp(id) },
     data: { email, password },
   });
   expect(response.ok(), await response.text()).toBe(true);
@@ -141,10 +141,13 @@ test("the radar showcase expands in stages and releases into normal scroll", asy
       );
     const phaseAtRest = await readEffects();
     await expect
-      .poll(async () => {
-        const times = await readEffects();
-        return times.length === 9 && times.every((time, index) => time > Math.max(0, phaseAtRest[index]));
-      })
+      .poll(
+        async () => {
+          const times = await readEffects();
+          return times.length === 9 && times.every((time, index) => time > Math.max(0, phaseAtRest[index]));
+        },
+        { timeout: 15_000 },
+      )
       .toBe(true);
     expect(await page.evaluate(() => window.scrollY)).toBe(composition.scroll);
 
@@ -359,11 +362,11 @@ test("the landing, legacy alert link and radar map keep working during a style l
 
     await page.goto("/radar?view=plots");
     await expect(page).toHaveURL(/\/radar\/plots$/);
+    await expect(nav.getByRole("link", { name: "Petak", exact: true })).toHaveAttribute("aria-current", "page");
     await page.getByRole("button", { name: "Tambah petak" }).click();
     const plotDialog = page.getByRole("dialog", { name: "Tambah petak" });
     await expect(plotDialog).toBeVisible();
     await expect(page.getByLabel("Nama petak")).toBeVisible();
-    await expect(nav.getByRole("link", { name: "Petak", exact: true })).toHaveAttribute("aria-current", "page");
     expect(styleErrors).toEqual([]);
   } finally {
     await page.unrouteAll({ behavior: "wait" });

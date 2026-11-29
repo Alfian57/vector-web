@@ -75,7 +75,7 @@ test("PPL records aid allocations and concurrent deliveries stay within the bala
     await expect(page.getByRole("dialog", { name: "Penyaluran tersimpan." })).toBeVisible();
     await expect(deliveryDialog).toBeHidden();
     await expect(aid.getByText("Kelompok Tani Sari")).toBeVisible();
-    await expect(aid.getByText("Penyaluran sebagian")).toBeVisible();
+    await expect(aid.getByRole("status").getByText("Penyaluran sebagian")).toBeVisible();
     await expect(aid.getByText("Sisa 8 pasang")).toBeVisible();
 
     const deliveries = ["Sejahtera", "Sumber Padi"].map((name) => ({

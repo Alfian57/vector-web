@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { hashPassword } from "better-auth/crypto";
 import { expect, test } from "@playwright/test";
 import { db } from "../../lib/server/db";
-import { createPhoneGenerator, origin, password, receivedCode } from "./helpers/pilot-fixtures";
+import { createPhoneGenerator, origin, password, receivedCode, testClientIp } from "./helpers/pilot-fixtures";
 
 const phone = createPhoneGenerator(40);
 
@@ -27,7 +27,10 @@ test("a verified email account can link WhatsApp and recover its password", asyn
     },
   });
   function post(path: string, data: object) {
-    return request.post(`/api/auth/${path}`, { headers: origin, data });
+    return request.post(`/api/auth/${path}`, {
+      headers: { ...origin, "x-forwarded-for": testClientIp(id) },
+      data,
+    });
   }
   expect((await post("sign-in/email", { email, password })).ok()).toBeTruthy();
   expect((await post("phone-number/send-otp", { phoneNumber })).ok()).toBeTruthy();

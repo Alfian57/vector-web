@@ -3,6 +3,7 @@ import { hashPassword } from "better-auth/crypto";
 import { expect, test } from "@playwright/test";
 import { conditionIdsByCrop } from "../../lib/domain";
 import { db } from "../../lib/server/db";
+import { testClientIp } from "./helpers/pilot-fixtures";
 
 const password = "test-password-2026";
 const origin = new URL(process.env.E2E_BASE_URL ?? "http://localhost:3000").origin;
@@ -52,6 +53,7 @@ test("Radar keeps its dashboard shell while loading and fits filters and cluster
     releaseRadar = resolve;
   });
   try {
+    await page.context().setExtraHTTPHeaders({ "x-forwarded-for": testClientIp(id) });
     const login = await page.request.post("/api/auth/sign-in/email", {
       headers: { origin },
       data: { email, password },
