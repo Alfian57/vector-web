@@ -25,6 +25,7 @@
     "db:generate": "prisma generate",
     "db:migrate": "bun scripts/migrate.ts",
     "db:seed": "bun --env-file=.env.local run prisma db seed",
+    "db:seed:education": "bun --env-file=.env.local scripts/seed.ts --education-only",
     "officer:grant": "bun scripts/officer.ts",
     "push:setup": "bun scripts/configure-push.ts",
     "worker": "bun scripts/worker.ts",

@@ -89,6 +89,7 @@ test("Radar keeps its dashboard shell while loading and fits filters and cluster
     await expect(page.locator(".dashboard-nav:visible")).toHaveCount(1);
 
     releaseRadar();
+    await page.getByRole("button", { name: /Rincian temuan per kecamatan/ }).click();
     await expect(page.getByRole("heading", { name: "Klaster aktif" })).toBeVisible();
     await expect(page.getByRole("table", { name: "Kecamatan dengan klaster aktif" })).toBeVisible();
     const cropFilter = page.getByLabel("Filter komoditas radar");

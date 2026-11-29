@@ -113,6 +113,9 @@ export async function EducationContent({ searchParams }: Pick<PageProps<"/edukas
                   const { Icon, image } = educationCategoryVisual(article.category);
                   return (
                     <article className={styles.articleCard} key={article.id}>
+                      <div className={styles.cardArt} aria-hidden="true">
+                        <Image src={article.thumbnailSrc ?? image} alt="" fill unoptimized sizes="(min-width: 1100px) 380px, (min-width: 640px) 44vw, 90vw" />
+                      </div>
                       <div className={styles.cardCopy}>
                         <span className={styles.badge}><Icon size={19} aria-hidden="true" /> {article.category}</span>
                         <h2><Link href={educationArticlePath(article.slug)}>{article.title}</Link></h2>
@@ -121,9 +124,6 @@ export async function EducationContent({ searchParams }: Pick<PageProps<"/edukas
                           <span className={styles.author}><UserRound size={17} aria-hidden="true" /> {article.author}</span>
                           <Link href={educationArticlePath(article.slug)}>Baca panduan <ArrowRight size={17} aria-hidden="true" /></Link>
                         </footer>
-                      </div>
-                      <div className={styles.cardArt} aria-hidden="true">
-                        <Image src={article.thumbnailSrc ?? image} alt="" fill unoptimized sizes="(min-width: 1200px) 265px, (min-width: 800px) 24vw, 45vw" />
                       </div>
                     </article>
                   );

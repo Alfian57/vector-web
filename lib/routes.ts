@@ -4,6 +4,7 @@ export const homePath = "/";
 export const radarPath = "/radar";
 export const radarReportsPath = `${radarPath}/reports`;
 export const radarPlotsPath = `${radarPath}/plots`;
+export const radarAlertsPath = `${radarPath}/alerts`;
 export const officerPath = "/ppl";
 export const officerReportsPath = `${officerPath}/reports`;
 export const officerFollowUpsPath = `${officerPath}/follow-ups`;
@@ -25,6 +26,8 @@ export const accountUnavailablePath = `${signInPath}?notice=account-unavailable`
 
 export const educationArticlePath = (slug: string) => `${educationPath}/${encodeURIComponent(slug)}`;
 export const radarReportEditPath = (id: string) => `${radarReportsPath}/${encodeURIComponent(id)}/edit`;
+export const radarCreateReportPath = (plotId?: string) =>
+  `${radarReportsPath}${plotId ? `?plot=${encodeURIComponent(plotId)}` : ""}#buat-laporan`;
 export const officerReportPath = (id: string) => `${officerReportsPath}/${encodeURIComponent(id)}`;
 export const officerReportCorrectPath = (id: string) => `${officerReportPath(id)}/correct`;
 export const officerAllocationPath = (id: string) => `${officerAidPath}/${encodeURIComponent(id)}`;
@@ -39,6 +42,7 @@ const radarScreens = {
   radar: radarPath,
   reports: radarReportsPath,
   plots: radarPlotsPath,
+  alerts: radarAlertsPath,
 } as const;
 
 export type RadarSection = keyof typeof radarScreens;

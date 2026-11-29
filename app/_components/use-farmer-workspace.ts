@@ -159,8 +159,8 @@ export function useFarmerWorkspace(destination: string, showReports: boolean) {
       setSyncing(true);
       try {
         await scheduleReports();
-        await syncReports().catch(() => {});
-        await Promise.all([loadQueue(ownerId), showReports ? loadReports(currentPage) : undefined]);
+        if (navigator.onLine) await syncReports().catch(() => {});
+        await Promise.all([loadQueue(ownerId), showReports && navigator.onLine ? loadReports(currentPage) : undefined]);
       } catch {
         if (accountIdRef.current === ownerId) setMessage("Antrean perangkat belum dapat dibuka.");
       } finally {

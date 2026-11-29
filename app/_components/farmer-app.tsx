@@ -1,18 +1,19 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { CloudOff, Radio } from "lucide-react";
 import { prepareRadarShell } from "@/lib/pwa/radar-shell";
 import { disconnectDevicePush } from "@/lib/pwa/push";
 import { dashboardForRole, radarReportsPath, radarScreen, whatsappLinkPath, type RadarScreen } from "@/lib/routes";
 import { DashboardWorkspace } from "./dashboard-workspace";
-import { DashboardPageSkeleton, DashboardSkeleton, DashboardState } from "./dashboard-state";
+import { DashboardState } from "./dashboard-state";
 import { DashboardWorkspaceLoading } from "./dashboard-workspace-loading";
 import { Plots } from "./plots";
 import { FarmerReports } from "./farmer-reports";
 import { RadarView } from "./radar-view";
-import { ReportForm } from "./report-form";
+import { FarmerAlerts } from "./farmer-alerts";
+import { ReportEditWorkspace } from "./report-edit-workspace";
 import { useRadar } from "./use-radar";
 import { useFarmerWorkspace } from "./use-farmer-workspace";
 import { showToast } from "./toast";
@@ -26,6 +27,7 @@ const notices: Record<string, string> = {
 };
 
 export function FarmerApp({ initialScreen }: { initialScreen: RadarScreen }) {
+  const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
   // When the worker serves the cached Radar document, the browser keeps the requested URL.
@@ -34,7 +36,7 @@ export function FarmerApp({ initialScreen }: { initialScreen: RadarScreen }) {
   const workspace = useFarmerWorkspace(destination, screen.section === "reports");
   const { account, online, sessionIssue, clearSession, retrySession, queue, queueReady, queueIssue, message } =
     workspace;
-  const radar = useRadar(account?.role === "farmer" && ["radar", "reports", "plots", "edit"].includes(screen.section));
+  const radar = useRadar(account?.role === "farmer" && screen.section !== "alerts");
   const noticeCode = params.get("notice") ?? "";
   const notice = notices[noticeCode];
   const lastAnnouncedNotice = useRef("");
@@ -143,34 +145,18 @@ export function FarmerApp({ initialScreen }: { initialScreen: RadarScreen }) {
         <FarmerReports {...workspace} ownerId={account.id} tiles={radar.tiles} offlineMap={radar.offlineMap} />
       )}
       {screen.section === "plots" && <Plots tiles={radar.tiles} offlineMap={radar.offlineMap} />}
+      {screen.section === "alerts" && <FarmerAlerts online={online} />}
       {screen.section === "edit" && (
-        <>
-          <a href={radarReportsPath} className={tw("text-link")}>
-            Kembali ke laporan
-          </a>
-          {screen.section === "edit" && !edit ? (
-            queueIssue ? (
-              <DashboardState kind="error" title="Antrean perangkat belum dapat dibuka" />
-            ) : queueReady ? (
-              <div className={tw("panel panel-note")}>
-                <h1>Laporan tidak ditemukan</h1>
-                <p>Laporan yang perlu diperbaiki tidak tersedia untuk akun ini di perangkat.</p>
-              </div>
-            ) : (
-              <DashboardSkeleton kind="report-form" label="Memuat laporan lokal…" />
-            )
-          ) : (
-            <ReportForm
-              key={edit?.id ?? "new"}
-              ownerId={account.id}
-              online={online}
-              edit={edit}
-              onSaved={() => window.location.assign(`${radarReportsPath}?notice=report-saved`)}
-              tiles={radar.tiles}
-              offlineMap={radar.offlineMap}
-            />
-          )}
-        </>
+        <ReportEditWorkspace
+          ownerId={account.id}
+          online={online}
+          edit={edit}
+          queueIssue={queueIssue}
+          queueReady={queueReady}
+          onSaved={() => router.push(`${radarReportsPath}?notice=report-saved`)}
+          tiles={radar.tiles}
+          offlineMap={radar.offlineMap}
+        />
       )}
     </DashboardWorkspace>
   );

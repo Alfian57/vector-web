@@ -1,0 +1,155 @@
+:is(.farmer-reports-workspace, .report-edit-workspace) {
+  --forest: #123d2b;
+  --ink: #203d2c;
+  --muted: #62736a;
+  --line: #e1e6dc;
+  --dashboard-heading: var(--font-geist-sans, sans-serif);
+  display: grid;
+  min-width: 0;
+  gap: 20px;
+  font-size: 14px;
+}
+:is(.farmer-reports-workspace, .report-edit-workspace) .farmer-reports-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; padding: 0 2px 3px; }
+.farmer-reports-title { display: flex; min-width: 0; align-items: center; gap: 16px; }
+.farmer-reports-title-icon { display: grid; flex: none; width: 52px; height: 52px; place-items: center; border-radius: 16px; background: #e7f1cb; color: #16412d; }
+.farmer-reports-title h1 { margin: 0; color: #102e25; font: 750 clamp(27px, 2.5vw, 32px)/1.16 var(--font-geist-sans); letter-spacing: -.04em; }
+.farmer-reports-title p { margin-top: 6px; color: #52665f; font-size: 13px; line-height: 1.6; }
+:is(.farmer-reports-workspace, .report-edit-workspace) :is(.dashboard-button-primary, .dashboard-button-secondary) { min-height: 39px; gap: 8px; border-radius: 10px; padding: 9px 15px; font-size: 13px; font-weight: 600; }
+:is(.farmer-reports-workspace, .report-edit-workspace) .dashboard-button-primary { background: #164631; }
+.farmer-reports-heading > .farmer-reports-controls { flex-wrap: nowrap; gap: 12px; }
+.farmer-reports-workspace .farmer-journey-overview { display: grid; grid-template-columns: minmax(155px, .9fr) minmax(0, 4fr); align-items: center; gap: 20px; border-color: #e2e8d5; border-radius: 20px; padding: 16px 20px; background: linear-gradient(110deg, #f2f6e9, #eaf0df); }
+.farmer-journey-intro h2 { color: var(--forest); font-size: 17px; font-weight: 730; letter-spacing: -.03em; }
+.farmer-journey-intro p { max-width: 23ch; margin-top: 5px; color: #51645a; font-size: 12px; line-height: 1.65; }
+.farmer-reports-workspace .farmer-journey-overview ol { gap: 22px; }
+.farmer-reports-workspace .farmer-journey-overview li { gap: 11px; min-height: 78px; border-radius: 24px; padding: 10px 12px; background: #ffffff80; color: #19402c; }
+.farmer-reports-workspace .farmer-journey-overview li > .farmer-journey-step-icon { width: 42px; height: 42px; border: 0; background: #effacb; color: #285125; }
+.farmer-journey-overview li > div { display: grid; align-content: center; gap: 6px; }
+.farmer-journey-step-number { display: grid; width: 26px; height: 26px; place-items: center; border-radius: 50%; background: #dbeeb1; color: #1c452a; font-size: 14px; font-weight: 750; }
+.farmer-journey-overview li p { max-width: 12ch; font-size: 12px; font-weight: 550; line-height: 1.4; }
+.farmer-journey-arrow { position: absolute; right: -21px; top: calc(50% - 9px); color: #648c43; }
+.farmer-reports-workspace .farmer-pending-reports { border-color: #f0e2c4; border-radius: 20px; padding: 17px; background: #fff7e7; }
+.farmer-reports-workspace .farmer-pending-reports > header { gap: 12px; padding: 0 1px; }
+.farmer-pending-reports > header > div { flex: 1; min-width: 0; }
+.farmer-reports-warning-icon { display: grid; flex: none; width: 44px; height: 44px; place-items: center; border-radius: 13px; background: #ffe7a9; color: #95601d; }
+.farmer-reports-workspace .farmer-pending-reports h2 { color: #23382c; font-size: 18px; font-weight: 730; letter-spacing: -.025em; }
+.farmer-reports-workspace .farmer-pending-reports header p { color: #73654e; font-size: 12px; line-height: 1.6; }
+.farmer-reports-workspace .farmer-pending-reports ul { gap: 8px; margin: 16px 0 0; }
+.farmer-reports-workspace .farmer-pending-reports li, .farmer-received-list > li { display: grid; grid-template-columns: 88px minmax(0, 1fr) auto; align-items: center; gap: 18px; border: 1px solid #e9e5d9; border-radius: 17px; padding: 12px 14px; background: #fffefa; box-shadow: 0 2px 5px #1f392708; }
+.report-thumbnail { display: block; flex: none; width: 88px; height: 88px; overflow: hidden; border: 1px solid #e1e7d5; border-radius: 14px; background: #eef3e5; }
+.report-thumbnail img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.report-thumbnail-unavailable { display: flex; width: 100%; height: 100%; flex-direction: column; align-items: center; justify-content: center; gap: 5px; padding: 5px; color: #68795c; text-align: center; font-size: 10px; line-height: 1.4; }
+.farmer-reports-workspace .farmer-report-card-copy h3 { margin: 0; color: #20372b; font-size: 14px; font-weight: 720; letter-spacing: -.02em; line-height: 1.5; }
+.farmer-reports-workspace .farmer-report-card-copy :is(.farmer-report-date, .farmer-report-location) { display: flex; align-items: flex-start; gap: 6px; margin-top: 4px; color: #53665d; font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
+.farmer-report-card-copy p svg { flex: none; margin-top: 2px; color: #4e6854; }
+.farmer-reports-workspace .farmer-pending-reports li :is(.farmer-local-error, .farmer-local-saved) { display: inline-flex; width: fit-content; margin-top: 5px; border-radius: 6px; padding: 2px 7px; background: #fff0d0; color: #985112; font-size: 11px; font-weight: 650; line-height: 1.5; }
+.farmer-reports-workspace .farmer-pending-reports li .farmer-local-saved { background: #edf4e3; color: #47663b; }
+.farmer-reports-workspace .farmer-pending-reports li > a { min-width: 104px; margin-left: 0; }
+.farmer-reports-workspace .farmer-pending-note { margin-top: 10px; font-size: 12px; }
+.farmer-reports-workspace .farmer-received-reports { min-width: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 20px; padding: 0; background: #fffefa; box-shadow: 0 2px 6px #173b2b04; }
+.farmer-reports-workspace .farmer-received-heading { gap: 14px; padding: 17px 19px; }
+.farmer-received-title { display: flex; min-width: 0; align-items: center; gap: 13px; }
+.farmer-received-icon { display: grid; flex: none; width: 42px; height: 42px; place-items: center; border-radius: 12px; background: #e8f2cf; color: #275032; }
+.farmer-reports-workspace .farmer-received-heading h2 { font-size: 18px; font-weight: 730; letter-spacing: -.03em; }
+.farmer-reports-workspace .farmer-received-heading p { color: #627167; font-size: 12px; }
+.farmer-received-heading > button { background: #f7f9f1; white-space: nowrap; }
+.farmer-received-heading .dashboard-queue-count { min-width: 23px; height: 23px; border-radius: 50%; background: #dfedb8; color: #224930; }
+.farmer-received-list { display: grid; gap: 10px; margin: 0; padding: 0 18px 18px; list-style: none; }
+.farmer-received-list[aria-busy="true"] { opacity: .7; }
+.farmer-report-badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.farmer-report-badges .dashboard-tag { font-size: 11px; }
+.farmer-report-card-actions { display: grid; justify-items: end; gap: 9px; }
+.farmer-report-photo-link { display: inline-flex; align-items: center; gap: 5px; color: #557145; font-size: 12px; text-decoration: underline; text-underline-offset: 3px; }
+.farmer-report-photo-link:hover { color: #123d2b; }
+.report-empty-state { display: grid; justify-items: center; gap: 7px; min-height: 204px; padding: 0 20px 27px; text-align: center; }
+.report-empty-state svg { width: min(265px, 85%); height: 123px; }
+.report-empty-state h3 { color: #1b3529; font-size: 19px; font-weight: 750; letter-spacing: -.03em; line-height: 1.3; }
+.report-empty-state p { color: #728078; font-size: 13px; line-height: 1.65; }
+.farmer-reports-workspace .dashboard-report-list > .dashboard-skeleton { margin: 10px 20px 20px; }
+.report-edit-back { display: inline-flex; min-height: 28px; width: fit-content; align-items: center; gap: 7px; color: #52704e; font-size: 13px; }
+.report-edit-back:hover { color: #123d2b; text-decoration: underline; text-underline-offset: 4px; }
+.report-edit-device-status { display: inline-flex; align-items: center; gap: 7px; border-radius: 999px; padding: 8px 12px; background: #edf3e4; color: #4d6b40; font-size: 12px; }
+.report-edit-attention { display: flex; align-items: flex-start; gap: 13px; border: 1px solid #f0e2c4; border-radius: 17px; padding: 17px 20px; background: #fff7e7; }
+.report-edit-attention h2 { color: #39422a; font-size: 16px; font-weight: 700; }
+.report-edit-attention p { margin-top: 5px; color: #855c25; font-size: 13px; line-height: 1.6; }
+.report-edit-attention small { display: block; margin-top: 6px; color: #7b725e; font-size: 12px; line-height: 1.6; }
+.report-edit-workspace .report-edit-form { width: 100%; max-width: none; gap: 18px; border: 0; padding: 0; background: transparent; }
+.report-edit-top-grid { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); align-items: start; gap: 18px; min-width: 0; }
+:is(.report-edit-photo, .report-edit-observation) { display: grid; min-width: 0; gap: 18px; border: 1px solid #e1e6dc; border-radius: 18px; padding: 22px; background: #fffefa; }
+.report-edit-photo fieldset { min-width: 0; margin: 0; border: 0; padding: 0; }
+.report-edit-photo legend { margin-bottom: 9px; color: #284632; font-size: 16px; }
+.report-edit-photo fieldset > .report-field-hint { margin-bottom: 14px; }
+.report-edit-workspace .report-edit-preview { width: 100%; max-width: none; max-height: 295px; margin-top: 16px; border: 1px solid #e4e9dd; border-radius: 14px; background: #f1f5e9; object-fit: contain; }
+.report-edit-observation h2 { display: flex; align-items: center; gap: 8px; margin: 0; color: #234630; font-size: 16px; font-weight: 700; }
+.report-edit-workspace .report-edit-form label { color: #36503f; font-size: 13px; font-weight: 500; }
+.report-edit-workspace .report-field-hint { color: #71806c; font-size: 12px; line-height: 1.6; }
+.report-edit-workspace :is(input:not([type="file"]), select, textarea) { border-color: #dce3d4; border-radius: 10px; background-color: #fff; font-size: 13px; }
+.report-edit-workspace .report-edit-form > .location-fields { min-width: 0; margin: 0; border: 1px solid #e1e6dc; border-radius: 18px; padding: 18px 22px 22px; background: #fffefa; }
+.report-edit-workspace .location-fields > legend { padding: 0 7px; color: #234630; font-size: 16px; font-weight: 650; }
+.report-edit-workspace .location-fields .map-frame { height: 285px; border-radius: 13px; overflow: hidden; }
+.report-edit-workspace .report-edit-form > button { justify-self: end; min-width: 160px; min-height: 43px; }
+.report-edit-not-found { padding: 25px; }
+.report-edit-not-found h2 { font-size: 19px; }
+.report-edit-not-found p { margin-top: 8px; color: #637260; font-size: 14px; line-height: 1.65; }
+@media (max-width: 1100px) {
+  .farmer-reports-workspace .farmer-journey-overview { grid-template-columns: minmax(0, 1fr); gap: 13px; }
+  .farmer-journey-intro { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 14px; }
+  .farmer-journey-intro p { max-width: none; margin: 0; }
+  .farmer-reports-workspace .farmer-received-heading { align-items: flex-start; }
+}
+@media (max-width: 767px) {
+  :is(.farmer-reports-workspace, .report-edit-workspace) { gap: 16px; }
+  .farmer-reports-title { align-items: flex-start; gap: 12px; }
+  .farmer-reports-title-icon { width: 44px; height: 44px; border-radius: 13px; }
+  .farmer-reports-title-icon svg { width: 23px; }
+  .farmer-reports-title h1 { font-size: 27px; }
+  .farmer-reports-title p { font-size: 12px; }
+  .farmer-reports-heading > .farmer-reports-controls { display: grid; width: 100%; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 10px; }
+  :is(.farmer-reports-workspace, .report-edit-workspace) :is(.dashboard-button-primary, .dashboard-button-secondary) { min-height: 44px; padding-inline: 12px; font-size: 12px; }
+  .farmer-reports-workspace .farmer-journey-overview { border-radius: 17px; padding: 16px; }
+  .farmer-reports-workspace .farmer-journey-overview ol { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 18px; }
+  .farmer-reports-workspace .farmer-journey-overview li { min-height: 79px; gap: 9px; padding: 10px; border-radius: 19px; }
+  .farmer-reports-workspace .farmer-journey-overview li > .farmer-journey-step-icon { width: 35px; height: 35px; }
+  .farmer-journey-step-icon svg { width: 20px; }
+  .farmer-journey-overview li p { font-size: 11px; }
+  .farmer-journey-step-number { width: 23px; height: 23px; font-size: 13px; }
+  .farmer-journey-arrow { right: -18px; width: 17px; }
+  .farmer-journey-overview li:nth-child(2) .farmer-journey-arrow { display: none; }
+  .farmer-reports-workspace .farmer-pending-reports { padding: 14px 12px; border-radius: 17px; }
+  .farmer-reports-warning-icon { width: 38px; height: 38px; border-radius: 11px; }
+  .farmer-reports-workspace .farmer-pending-reports h2 { font-size: 16px; }
+  .farmer-reports-workspace .farmer-pending-reports header p { font-size: 12px; }
+  .farmer-pending-reports > header > button { width: 100%; }
+  .farmer-reports-workspace .farmer-pending-reports li, .farmer-received-list > li { grid-template-columns: 66px minmax(0, 1fr); gap: 11px 12px; padding: 12px; border-radius: 14px; }
+  .report-thumbnail { width: 66px; height: 74px; border-radius: 11px; align-self: start; }
+  .farmer-reports-workspace .farmer-report-card-copy h3 { font-size: 13px; }
+  .farmer-reports-workspace .farmer-report-card-copy :is(.farmer-report-date, .farmer-report-location) { font-size: 11px; }
+  .farmer-reports-workspace .farmer-pending-reports li > a { grid-column: 2; justify-self: start; min-width: 101px; margin: 0; }
+  .farmer-reports-workspace .farmer-received-heading { gap: 12px; padding: 16px 14px; }
+  .farmer-received-title { gap: 10px; }
+  .farmer-received-icon { width: 36px; height: 36px; border-radius: 11px; }
+  .farmer-reports-workspace .farmer-received-heading h2 { font-size: 16px; }
+  .farmer-received-heading > button { margin-left: auto; }
+  .farmer-received-list { padding: 0 12px 14px; }
+  .farmer-report-card-actions { grid-column: 2; justify-items: start; }
+  .report-empty-state { min-height: 225px; padding-bottom: 24px; }
+  .report-empty-state svg { height: 115px; }
+  .report-empty-state h3 { font-size: 18px; }
+  .report-empty-state p { font-size: 12px; }
+  .report-edit-top-grid { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  :is(.report-edit-photo, .report-edit-observation) { padding: 18px 16px; border-radius: 16px; }
+  .report-edit-workspace .report-edit-preview { max-height: 260px; }
+  .report-edit-attention { padding: 15px; gap: 11px; }
+  .report-edit-attention p { font-size: 12px; }
+  .report-edit-workspace .report-edit-form > .location-fields { padding: 16px; border-radius: 16px; }
+  .report-edit-workspace .location-fields .map-frame { height: 270px; }
+  .report-edit-workspace .report-edit-form > button { width: 100%; }
+}
+@media (max-width: 359px) {
+  .farmer-reports-workspace .farmer-journey-overview { padding: 13px 10px; }
+  .farmer-reports-workspace .farmer-journey-overview li { gap: 7px; padding-inline: 8px; }
+  .farmer-reports-workspace .farmer-journey-overview li > .farmer-journey-step-icon { width: 29px; height: 29px; }
+  .report-edit-workspace .form-two { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.farmer-reports-workspace, .report-edit-workspace) *, :is(.farmer-reports-workspace, .report-edit-workspace) *::before, :is(.farmer-reports-workspace, .report-edit-workspace) *::after { animation: none !important; transition: none !important; }
+}

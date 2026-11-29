@@ -3,15 +3,17 @@
 import Link from "next/link";
 import { ArrowUpRight, Menu, X } from "lucide-react";
 import { useEffect, useId, useRef, useState, type MouseEvent } from "react";
-import { educationPath, radarPath, signInPath } from "@/lib/routes";
+import { educationPath, radarPath } from "@/lib/routes";
 import { Brand } from "./brand";
 import { landingSections } from "./landing-navigation";
+import { usePublicAccountLink } from "./use-public-account-link";
 import styles from "../landing-motion.module.css";
 
 export function LandingHeader() {
   const [open, setOpen] = useState(false);
   const menuId = useId();
   const menuButton = useRef<HTMLButtonElement>(null);
+  const { href: accountHref, label: accountLabel } = usePublicAccountLink();
 
   useEffect(() => {
     if (!open) return;
@@ -33,9 +35,19 @@ export function LandingHeader() {
   }, [open]);
 
   function goToSection(event: MouseEvent<HTMLAnchorElement>) {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const target = document.getElementById(event.currentTarget.hash.slice(1));
+    if (!target) return;
+    event.preventDefault();
     setOpen(false);
-    document.getElementById(event.currentTarget.hash.slice(1))?.focus({ preventScroll: true });
+    if (location.hash !== event.currentTarget.hash) {
+      window.history.pushState(window.history.state, "", event.currentTarget.hash);
+    }
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({
+      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+      block: "start",
+    });
   }
 
   return (
@@ -56,16 +68,16 @@ export function LandingHeader() {
           <Link href={educationPath} onClick={() => setOpen(false)}>
             Edukasi
           </Link>
-          <Link className={styles.navMobileLink} href={signInPath} onClick={() => setOpen(false)}>
-            Masuk
+          <Link className={styles.navMobileLink} href={accountHref} prefetch={false} onClick={() => setOpen(false)}>
+            {accountLabel}
           </Link>
           <Link className={styles.navMobileLink} href={radarPath} prefetch={false} onClick={() => setOpen(false)}>
             Buka Radar
           </Link>
         </nav>
         <div className={styles.navActions}>
-          <Link className={styles.navLogin} href={signInPath} onClick={() => setOpen(false)}>
-            Masuk
+          <Link className={styles.navLogin} href={accountHref} prefetch={false} onClick={() => setOpen(false)}>
+            {accountLabel}
           </Link>
           <Link className={styles.navCta} href={radarPath} prefetch={false} onClick={() => setOpen(false)}>
             Buka Radar <ArrowUpRight size={17} aria-hidden="true" />

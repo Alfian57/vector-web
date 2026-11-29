@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { headers } from "next/headers";
-import { ArrowLeft, ArrowRight, BookOpen, CalendarDays, Sprout, UserRound } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, BookOpen, CalendarDays, Sprout, UserRound } from "lucide-react";
 import { ArticleRichText } from "../article-rich-text";
 import { educationPath } from "@/lib/routes";
 import { getPublishedArticle } from "@/lib/server/education";
@@ -12,6 +12,7 @@ import { recordPageView } from "@/lib/server/activity-log";
 import { RequestError } from "@/lib/server/http";
 import { educationCategoryVisual, EducationBackdrop, EducationFooter, EducationHeader } from "../education-frame";
 import styles from "../education.module.css";
+import articleStyles from "./education-article.module.css";
 
 export async function EducationArticleContent({ params }: Pick<PageProps<"/edukasi/[slug]">, "params">) {
   await connection();
@@ -31,44 +32,58 @@ export async function EducationArticleContent({ params }: Pick<PageProps<"/eduka
     <div className={styles.page}>
       <EducationBackdrop />
       <div className={styles.shell}>
-        <EducationHeader article />
+        <EducationHeader />
         <main id="education-content">
-          <nav className={styles.breadcrumb} aria-label="Jejak navigasi">
+          <nav className={articleStyles.breadcrumb} aria-label="Jejak navigasi">
             <Link href={educationPath}><ArrowLeft size={16} aria-hidden="true" /> Semua panduan</Link>
             <span aria-hidden="true">/</span>
             <span>{article.category}</span>
           </nav>
           <article aria-labelledby="article-heading">
-            <header className={styles.articleHero}>
-              <div className={styles.articleHeroCopy}>
+            <header className={articleStyles.hero}>
+              <div className={articleStyles.heroCopy}>
                 <span className={styles.badge}><Icon size={20} aria-hidden="true" /> {article.category}</span>
                 <h1 id="article-heading">{article.title}</h1>
-                <p className={styles.introduction}>{article.summary}</p>
-                <div className={styles.articleMeta}>
-                  <span><UserRound size={17} aria-hidden="true" /> Disusun oleh {article.author}</span>
-                  {article.publishedAt && (
-                    <time dateTime={article.publishedAt}>
-                      <CalendarDays size={16} aria-hidden="true" />
-                      {new Intl.DateTimeFormat("id-ID", { dateStyle: "long" }).format(new Date(article.publishedAt))}
-                    </time>
-                  )}
-                </div>
+                <p className={articleStyles.summary}>{article.summary}</p>
               </div>
-              <div className={styles.detailArt} aria-hidden="true">
-                <Image src={image} alt="" width={500} height={500} unoptimized preload sizes="(min-width: 900px) 340px, 65vw" />
+              <div className={articleStyles.heroArt} aria-hidden="true">
+                <svg className={articleStyles.heroContours} viewBox="0 0 640 420" preserveAspectRatio="none">
+                  <path d="M0 312C106 284 121 136 255 162S444 51 640 76V420H0Z" fill="#dce5c7" />
+                  <path d="M0 384C144 243 208 368 355 259S529 181 640 205V420H0Z" fill="#c7d6ab" />
+                </svg>
+                <Image src={article.thumbnailSrc ?? image} alt="" width={600} height={400} unoptimized preload sizes="(min-width: 1200px) 490px, (min-width: 800px) 40vw, (min-width: 640px) 440px, 85vw" />
+              </div>
+              <div className={articleStyles.meta}>
+                <div className={articleStyles.metaItem}>
+                  <span className={articleStyles.metaIcon}><UserRound size={18} aria-hidden="true" /></span>
+                  <div><span className={articleStyles.metaLabel}>Disusun oleh</span><span className={articleStyles.metaValue}>{article.author}</span></div>
+                </div>
+                {article.publishedAt && (
+                  <div className={articleStyles.metaItem}>
+                    <CalendarDays size={17} aria-hidden="true" />
+                    <div>
+                      <span className={articleStyles.metaLabel}>Diterbitkan</span>
+                      <time className={articleStyles.metaValue} dateTime={article.publishedAt}>
+                        {new Intl.DateTimeFormat("id-ID", { dateStyle: "long" }).format(new Date(article.publishedAt))}
+                      </time>
+                    </div>
+                  </div>
+                )}
+                <a className={articleStyles.startReading} href="#isi-panduan">Mulai membaca <ArrowDown size={16} aria-hidden="true" /></a>
               </div>
             </header>
-            <div className={styles.readingLayout}>
-              <div className={styles.readingSurface}>
-                <div className={`education-rich-text ${styles.articleBody}`}>
+            <div className={articleStyles.readingLayout}>
+              <div className={articleStyles.readingSurface} id="isi-panduan" tabIndex={-1}>
+                <div className={`education-rich-text ${articleStyles.articleBody}`}>
                   <ArticleRichText content={article.content} />
                 </div>
-                <Link className={styles.readingBack} href={educationPath}>
+                <Link className={articleStyles.readingBack} href={educationPath}>
                   <BookOpen size={19} aria-hidden="true" /> Jelajahi panduan lain <ArrowRight size={17} aria-hidden="true" />
                 </Link>
               </div>
-              <aside className={styles.fieldNote}>
-                <span className={styles.noteIcon}><Sprout size={25} aria-hidden="true" /></span>
+              <aside className={articleStyles.fieldNote}>
+                <span className={articleStyles.noteIcon}><Sprout size={23} aria-hidden="true" /></span>
+                <span className={articleStyles.noteEyebrow}>Bekal sebelum ke lahan</span>
                 <h2>Catatan lapangan</h2>
                 <p>
                   Kenali kondisi tanaman secara langsung dan konsultasikan temuan dengan penyuluh setempat.

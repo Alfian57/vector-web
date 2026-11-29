@@ -158,7 +158,11 @@ describe("domain boundaries and validation", () => {
   });
 
   test("resolves safe radar routes and rejects external return paths", () => {
-    expect(radarScreen("/radar/alerts")).toBeUndefined();
+    expect(radarScreen("/radar/alerts")).toEqual({ section: "alerts" });
+    expect(radarSectionPath("alerts")).toBe("/radar/alerts");
+    expect(dashboardReturnPath("/radar/alerts", "farmer")).toBe("/radar/alerts");
+    expect(dashboardReturnPath("/radar/alerts", "officer")).toBeUndefined();
+    expect(dashboardReturnPath("/radar/alerts", "admin")).toBeUndefined();
     expect(radarScreen("/radar/unknown")).toBeUndefined();
     expect(radarScreen(radarReportEditPath(sampleId))).toEqual({ section: "edit", id: sampleId });
     expect(radarSectionPath("radar")).toBe("/radar");

@@ -25,7 +25,7 @@ export async function LandingArticles() {
       role="list"
       data-reveal-group
     >
-      {articles.map(({ slug, category, title, summary }, index) => {
+      {articles.map(({ slug, category, title, summary, thumbnailSrc }, index) => {
         const Icon = index === 1 ? FileText : BookOpen;
         return (
           <li key={slug} data-reveal-item>
@@ -33,7 +33,7 @@ export async function LandingArticles() {
               <Link href={educationArticlePath(slug)} className={styles.featuredArticle}>
                 <div className={styles.articlePhoto}>
                   <Image
-                    src="/landing-features/leaf-guide.webp"
+                    src={thumbnailSrc ?? "/landing-features/leaf-guide.webp"}
                     alt=""
                     fill
                     unoptimized

@@ -8,6 +8,8 @@ import { ActionIcon } from "./action-icon";
 import { DashboardSkeleton, DashboardState } from "./dashboard-state";
 import { useAlerts } from "./use-alerts";
 import { tw } from "@/lib/tw";
+import { radarAlertsPath } from "@/lib/routes";
+import { AlertDestinations } from "./alert-destinations";
 
 export function NotificationMenu() {
   const [open, setOpen] = useState(false);
@@ -73,6 +75,7 @@ export function NotificationMenu() {
                         </span>
                       </div>
                       <p>{alert.body}</p>
+                      <AlertDestinations />
                       <div className="dashboard-notification-item-meta">
                         <span>{alert.districtName}</span>
                         <time dateTime={alert.createdAt}>{formatDate(alert.createdAt)} WIB</time>
@@ -100,6 +103,7 @@ export function NotificationMenu() {
             </div>
 
             <footer className="dashboard-notification-footer">
+              <a className="farmer-alert-all" href={radarAlertsPath}>Semua peringatan</a>
               <div>
                 <strong>Notifikasi perangkat</strong>
                 <span>

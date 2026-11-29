@@ -7,6 +7,7 @@ import type { Alert } from "@/lib/domain";
 import { showToast } from "./toast";
 
 const alertsSchema = alertSchema.array();
+const alertsChanged = "vector-alerts-changed";
 
 export function useAlerts() {
   const [alerts, setAlerts] = useState<Alert[]>();
@@ -15,6 +16,12 @@ export function useAlerts() {
   const [busy, setBusy] = useState(false);
   const [marking, setMarking] = useState<string>();
   const [reload, setReload] = useState(0);
+
+  useEffect(() => {
+    const refresh = () => setReload((value) => value + 1);
+    window.addEventListener(alertsChanged, refresh);
+    return () => window.removeEventListener(alertsChanged, refresh);
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -56,6 +63,7 @@ export function useAlerts() {
     try {
       await api(`alerts/${id}`, jsonRequest("PATCH"));
       setAlerts((items) => items?.map((item) => (item.id === id ? { ...item, read: true } : item)));
+      window.dispatchEvent(new Event(alertsChanged));
     } catch (error) {
       setIssue(errorMessage(error));
     } finally {
@@ -84,6 +92,7 @@ export function useAlerts() {
       if (subscribed && existing) {
         await api("push", jsonRequest("DELETE", { endpoint: existing.endpoint }));
         setSubscribed(false);
+        window.dispatchEvent(new Event(alertsChanged));
         await existing.unsubscribe().catch(() => {});
         showToast("Notifikasi perangkat dinonaktifkan.");
         return;
@@ -100,6 +109,7 @@ export function useAlerts() {
         (await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: serverKey }));
       await api("push", jsonRequest("POST", subscription.toJSON()));
       setSubscribed(true);
+      window.dispatchEvent(new Event(alertsChanged));
       showToast("Notifikasi perangkat diaktifkan.");
     } catch (error) {
       showToast(errorMessage(error), "error");

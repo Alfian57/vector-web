@@ -50,6 +50,7 @@ describe("P0.1 access control and cross-account privacy", () => {
       "/radar/reports",
       `/radar/reports/${sampleUuid}/edit`,
       "/radar/plots",
+      "/radar/alerts",
       `/ppl/reports/${sampleUuid}?status=verified&page=2`,
       "/ppl/follow-ups?dialog=broadcast",
       `/ppl/aid-allocations/${sampleUuid}`,
