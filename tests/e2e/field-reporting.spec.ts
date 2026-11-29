@@ -402,10 +402,12 @@ test("mobile offline reporting, private photos, live review and area alerts", as
     expect((await approve(old)).status()).toBe(200);
     const far = await addReport(point.longitude + 0.008);
     expect((await approve(far)).status()).toBe(200);
-    const before = (await (await mobile.request.get("/api/radar")).json()) as {
-      summaries: { id: string; clustered: boolean }[];
-    };
-    expect(before.summaries.find((row) => row.id === point.id)?.clustered).toBe(false);
+    const before = (await (await mobile.request.get("/api/radar")).json()) as RadarSnapshot;
+    expect(
+      before.summaries.find(
+        (row) => row.id === point.id && row.crop === "rice" && row.finding === "disease_leaf_blast",
+      )?.clustered,
+    ).toBe(false);
     const third = await addReport(point.longitude + 0.001);
     const start = performance.now();
     const reviewed = await approve(third);
@@ -418,7 +420,11 @@ test("mobile offline reporting, private photos, live review and area alerts", as
     expect(await (await other.request.get("/api/alerts")).json()).toEqual([]);
 
     const radar = (await (await mobile.request.get("/api/radar")).json()) as RadarSnapshot;
-    expect(radar.summaries.find((row) => row.id === point.id)).toMatchObject({ clustered: true, count: 4 });
+    expect(
+      radar.summaries.find(
+        (row) => row.id === point.id && row.crop === "rice" && row.finding === "disease_leaf_blast",
+      ),
+    ).toMatchObject({ clustered: true, count: 4 });
     expect(JSON.stringify(radar)).not.toMatch(/latitude|longitude|ownerId/);
     expect(radar.trend).toHaveLength(4);
     expect(radar.trend?.reduce((total, week) => total + week.count, 0)).toBe(5);
@@ -594,7 +600,11 @@ test("mobile offline reporting, private photos, live review and area alerts", as
       ).toBe(200);
     }
     const recomputed = (await (await mobile.request.get("/api/radar")).json()) as RadarSnapshot;
-    expect(recomputed.summaries.find((row) => row.id === point.id)).toMatchObject({ clustered: false, count: 3 });
+    expect(
+      recomputed.summaries.find(
+        (row) => row.id === point.id && row.crop === "rice" && row.finding === "disease_leaf_blast",
+      ),
+    ).toMatchObject({ clustered: false, count: 3 });
     expect((await (await mobile.request.get("/api/alerts")).json()) as unknown[]).toContainEqual(
       expect.objectContaining({ title: "Koreksi data radar" }),
     );
