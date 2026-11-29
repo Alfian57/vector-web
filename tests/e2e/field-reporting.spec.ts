@@ -46,7 +46,9 @@ test("mobile offline reporting, private photos, live review and area alerts", as
     await mobilePage.locator("[data-hero]").evaluate((hero) => {
       const stage = hero.querySelector<HTMLElement>("[data-stage]");
       if (!stage) throw new Error("Hero video stage must be present.");
-      const release = hero.getBoundingClientRect().top + window.scrollY + hero.offsetHeight - stage.offsetHeight + 2;
+      const heroRect = hero.getBoundingClientRect();
+      const stageRect = stage.getBoundingClientRect();
+      const release = heroRect.top + window.scrollY + heroRect.height - stageRect.height + 2;
       window.scrollTo({ top: release, behavior: "instant" });
     });
     await expect
