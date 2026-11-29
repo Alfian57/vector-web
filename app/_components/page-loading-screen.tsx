@@ -1,12 +1,26 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import styles from "./page-loading-screen.module.css";
 
 type LoadingPhase = "loading" | "exiting" | "finished";
 
+// Navigation timing stays fixed for this document; a full navigation creates a new one.
+const subscribeToNavigation = () => () => {};
+const serverNavigationSnapshot = () => false;
+
+function isRefreshNavigation() {
+  const navigation = performance.getEntriesByType("navigation")[0];
+  return navigation !== undefined && "type" in navigation && navigation.type === "reload";
+}
+
 export function PageLoadingScreen() {
+  const refreshed = useSyncExternalStore(subscribeToNavigation, isRefreshNavigation, serverNavigationSnapshot);
+  return refreshed ? <RefreshLoadingScreen /> : null;
+}
+
+function RefreshLoadingScreen() {
   const [progress, setProgress] = useState(0);
   const [phase, setPhase] = useState<LoadingPhase>("loading");
 
@@ -29,7 +43,7 @@ export function PageLoadingScreen() {
     });
 
     function tick(now: number) {
-      const elapsed = now - startedAt;
+      const elapsed = Math.max(0, now - startedAt);
       const reduce = reducedMotion.matches;
       const minimumDuration = reduce ? 0 : 1250;
       const ready = documentReady && fontsReady;

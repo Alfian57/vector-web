@@ -2,6 +2,8 @@
 
 VECTOR menerima laporan temuan padi di Karawang, termasuk saat perangkat kehilangan koneksi. Petugas penyuluh lapangan (PPL) memverifikasi laporan dan memantau klaster teramati pada radar. Layanan Vector AI dapat memberi saran dugaan dari foto. Petani juga dapat mengisi dugaan dan catatan gejala secara manual.
 
+Animasi loading radar 0–100% hanya ditampilkan ketika halaman direfresh. Kunjungan biasa, perpindahan setelah login, navigasi antarmenu, serta tombol kembali/maju browser tidak memutar ulang animasi ini.
+
 ## Pengembangan lokal dengan Bun dan Docker
 
 Gunakan Bun sesuai `package.json` dan Node.js 24.11 atau lebih baru pada seri 24 untuk Prisma 7. Jalankan perintah berikut dari root repository.
