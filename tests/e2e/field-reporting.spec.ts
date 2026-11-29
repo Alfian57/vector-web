@@ -330,6 +330,30 @@ test("mobile offline reporting, private photos, live review and area alerts", as
     await expect(mobilePage).toHaveURL(/\/masuk$/);
     await loginInBrowser(phones[0]);
     await mobilePage.getByRole("button", { name: /Buka antrean perangkat/ }).click();
+    await mobilePage.evaluate(
+      (id) =>
+        new Promise<void>((resolve, reject) => {
+          const open = indexedDB.open("vektor");
+          open.onerror = () => reject(open.error);
+          open.onsuccess = () => {
+            const database = open.result;
+            const transaction = database.transaction("queue", "readwrite");
+            const store = transaction.objectStore("queue");
+            const lookup = store.get(id);
+            lookup.onerror = () => reject(lookup.error);
+            lookup.onsuccess = () => {
+              const report = lookup.result as QueuedReport | undefined;
+              if (report) store.put({ ...report, claimedUntil: Date.now() - 1 });
+            };
+            transaction.oncomplete = () => {
+              database.close();
+              resolve();
+            };
+            transaction.onabort = () => reject(transaction.error);
+          };
+        }),
+      queuedId,
+    );
     await mobilePage.getByRole("button", { name: "Sinkronkan antrean" }).click();
     await expect(mobilePage.getByText("Antrean kosong.")).toBeVisible({ timeout: 25_000 });
     await mobilePage.getByRole("button", { name: "Tutup antrean perangkat" }).click();
