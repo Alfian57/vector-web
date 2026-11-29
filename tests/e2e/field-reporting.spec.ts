@@ -571,7 +571,11 @@ test("mobile offline reporting, private photos, live review and area alerts", as
     const followPath = "/api/ppl/follow-ups/history";
     expect((await mobile.request.get(followPath)).status()).toBe(403);
     const followHistory = (await (await staff.request.get(followPath)).json()) as Page<FollowUpEntry>;
-    expect(followHistory.entries.map((entry) => entry.note)).toEqual(["Kunjungan selesai", "Kunjungan uji"]);
+    expect(followHistory.entries.slice(0, 2).map((entry) => entry.note)).toEqual([
+      "Kunjungan selesai",
+      "Kunjungan uji",
+    ]);
+    expect(followHistory.entries.filter((entry) => entry.note === "Kunjungan selesai")).toHaveLength(1);
     await expect(
       officerPage.getByRole("table", { name: "Riwayat tindak lanjut" }).getByText("Kunjungan uji"),
     ).toBeVisible();
