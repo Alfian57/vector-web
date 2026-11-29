@@ -330,6 +330,7 @@ test("mobile offline reporting, private photos, live review and area alerts", as
     await expect(mobilePage).toHaveURL(/\/masuk$/);
     await loginInBrowser(phones[0]);
     await mobilePage.getByRole("button", { name: /Buka antrean perangkat/ }).click();
+    await mobilePage.getByRole("button", { name: "Sinkronkan antrean" }).click();
     await expect(mobilePage.getByText("Antrean kosong.")).toBeVisible({ timeout: 25_000 });
     await mobilePage.getByRole("button", { name: "Tutup antrean perangkat" }).click();
     const submittedReview = officerPage
