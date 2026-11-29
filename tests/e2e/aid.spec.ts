@@ -107,7 +107,7 @@ test("PPL records aid allocations and concurrent deliveries stay within the bala
     ).toBe(409);
     const detail = aid;
     await detail.getByRole("button", { name: "Koreksi alokasi", exact: true }).click();
-    const allocationEditDialog = page.getByRole("dialog", { name: "Koreksi alokasi" });
+    const allocationEditDialog = page.getByRole("dialog", { name: "Koreksi alokasi", exact: true });
     await expect(allocationEditDialog.getByLabel("Kecamatan penerima")).toHaveValue(districtId);
     await expect(allocationEditDialog.getByLabel("Kecamatan penerima")).toBeDisabled();
     await expect(allocationEditDialog.getByLabel("Nama barang")).toHaveAttribute("readonly", "");

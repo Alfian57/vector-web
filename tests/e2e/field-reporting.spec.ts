@@ -130,7 +130,7 @@ test("mobile offline reporting, private photos, live review and area alerts", as
     ).toBeVisible();
     await expect(mobilePage.getByLabel("Dugaan temuan")).toHaveValue("blast");
     await mobilePage.unroute(analysisRoute);
-    await mobilePage.goto("/radar");
+    await mobilePage.goto("/radar/reports");
 
     await mobilePage.getByRole("button", { name: "Siapkan offline" }).click();
     await expect(mobilePage.getByText("Peta Karawang siap dibuka offline.")).toBeVisible({ timeout: 25_000 });
