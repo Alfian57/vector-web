@@ -1,4 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { createHash } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import sharp from "sharp";
 import { aiPredictionSchema } from "../../lib/domain";
 import { inferPlantImage, predictPlantImage, verifyPredictionProof } from "../../lib/server/plant-ai";
@@ -24,6 +27,18 @@ afterAll(() => {
 });
 
 describe("ONNX plant AI runtime", () => {
+  test("uses the repository model and label map matching their pinned manifest digests", async () => {
+    const directory = join(process.cwd(), "models/plant-disease");
+    const manifest = JSON.parse(await readFile(join(directory, "manifest.json"), "utf8")) as {
+      model: { file: string; sha256: string };
+      labels: { file: string; sha256: string };
+    };
+    for (const entry of [manifest.model, manifest.labels]) {
+      const digest = createHash("sha256").update(await readFile(join(directory, entry.file))).digest("hex");
+      expect(digest).toBe(entry.sha256);
+    }
+  }, 60_000);
+
   test("loads the model, returns finite crop and top-three condition scores for supported formats", async () => {
     for (const format of ["jpeg", "png", "webp"] as const) {
       const photo = await image(format, { r: 41, g: 112, b: 57 });

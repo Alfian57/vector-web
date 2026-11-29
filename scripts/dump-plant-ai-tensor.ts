@@ -8,7 +8,7 @@ async function main() {
   if (!imagePath || !tensorPath)
     throw new Error("Usage: bun scripts/dump-plant-ai-tensor.ts IMAGE_PATH OUTPUT_FLOAT32_PATH");
   const modelPath = resolve(
-    process.env.PLANT_AI_MODEL_PATH ?? join(process.cwd(), "../vector-ai/checkpoints/plant_convnext_multihead.onnx"),
+    process.env.PLANT_AI_MODEL_PATH ?? join(process.cwd(), "models/plant-disease/plant_convnext_multihead.onnx"),
   );
   const labelMapPath = resolve(process.env.PLANT_AI_LABEL_MAPS_PATH ?? join(dirname(modelPath), "label_maps.json"));
   const labels: unknown = JSON.parse(await readFile(labelMapPath, "utf8"));

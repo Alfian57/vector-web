@@ -42,7 +42,7 @@ const globals = globalThis as PlantAiGlobals;
 function modelPath() {
   return resolve(
     /*turbopackIgnore: true*/ process.env.PLANT_AI_MODEL_PATH ||
-      join(process.cwd(), "../vector-ai/checkpoints/plant_convnext_multihead.onnx"),
+      join(process.cwd(), "models/plant-disease/plant_convnext_multihead.onnx"),
   );
 }
 

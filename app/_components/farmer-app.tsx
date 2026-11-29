@@ -8,6 +8,7 @@ import { disconnectDevicePush } from "@/lib/pwa/push";
 import { dashboardForRole, radarReportsPath, radarScreen, whatsappLinkPath, type RadarScreen } from "@/lib/routes";
 import { DashboardWorkspace } from "./dashboard-workspace";
 import { DashboardPageSkeleton, DashboardSkeleton, DashboardState } from "./dashboard-state";
+import { DashboardWorkspaceLoading } from "./dashboard-workspace-loading";
 import { Plots } from "./plots";
 import { FarmerReports } from "./farmer-reports";
 import { RadarView } from "./radar-view";
@@ -77,8 +78,9 @@ export function FarmerApp({ initialScreen }: { initialScreen: RadarScreen }) {
       );
     }
     return (
-      <DashboardPageSkeleton
+      <DashboardWorkspaceLoading
         label="Memeriksa sesi…"
+        workspace="radar"
         kind={initialScreen.section === "radar" ? "map" : initialScreen.section === "edit" ? "report-form" : "table"}
       />
     );

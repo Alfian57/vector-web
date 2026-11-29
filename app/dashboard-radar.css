@@ -25,7 +25,7 @@
 }
 
 .dashboard-radar-detail-grid {
-  grid-template-columns: minmax(225px, 3fr) minmax(0, 9fr);
+  grid-template-columns: minmax(430px, 4fr) minmax(0, 8fr);
   align-items: stretch;
 }
 
@@ -214,8 +214,17 @@
   width: 100%;
   max-width: 100%;
   min-width: 0;
-  padding: 0 8px;
+  min-height: var(--dashboard-control-size);
+  appearance: none;
+  padding: 0 31px 0 8px;
   border: 1px solid var(--line);
+  border-radius: 6px;
+  background-color: var(--surface);
+  background-image: var(--select-chevron);
+  background-repeat: no-repeat;
+  background-position: right 8px center;
+  background-size: 14px 14px;
+  color: var(--ink);
   font-size: 0.79rem;
 }
 

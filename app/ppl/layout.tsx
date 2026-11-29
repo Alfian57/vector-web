@@ -1,4 +1,5 @@
 import { DashboardPageSkeleton } from "../_components/dashboard-state";
+import { DashboardWorkspaceLoading } from "../_components/dashboard-workspace-loading";
 import { Suspense, type ReactNode } from "react";
 import { connection } from "next/server";
 import { requireDashboardAccount } from "@/lib/server/dashboard-access";
@@ -13,7 +14,11 @@ async function ProtectedLayout({ children }: { children: ReactNode }) {
 
 export default function OfficerLayout({ children }: LayoutProps<"/ppl">) {
   return (
-    <Suspense fallback={<DashboardPageSkeleton label="Memeriksa akses PPL…" kind="workspace" />}>
+    <Suspense
+      fallback={
+        <DashboardWorkspaceLoading label="Memeriksa akses PPL…" workspace="officer" />
+      }
+    >
       <ProtectedLayout>
         <Suspense fallback={<DashboardPageSkeleton label="Memuat halaman PPL…" />}>{children}</Suspense>
       </ProtectedLayout>

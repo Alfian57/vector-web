@@ -1,4 +1,4 @@
-"""Compare the web server's Sharp preprocessing tensor with vector-ai's PyTorch evaluation transform."""
+"""Compare the server tensor with vector-ai's PyTorch transform when its source is available."""
 import json
 import os
 import subprocess
@@ -15,7 +15,7 @@ def main() -> None:
         raise SystemExit("Usage: python scripts/compare-plant-ai-preprocessing.py IMAGE_PATH")
 
     web_root = Path(__file__).resolve().parents[1]
-    vector_ai_root = web_root.parent / "vector-ai"
+    vector_ai_root = Path(os.environ.get("VECTOR_AI_SOURCE_DIR", web_root.parent / "vector-ai")).resolve()
     image_path = Path(sys.argv[1]).resolve()
     if not image_path.is_file():
         raise SystemExit(f"Image not found: {image_path}")
@@ -31,7 +31,9 @@ def main() -> None:
         sys.path.insert(0, str(vector_ai_root / "src"))
         from dataset import build_transforms  # pylint: disable=import-outside-toplevel
 
-        label_maps = json.loads((vector_ai_root / "checkpoints" / "label_maps.json").read_text(encoding="utf-8"))
+        label_maps = json.loads(
+            (web_root / "models" / "plant-disease" / "label_maps.json").read_text(encoding="utf-8")
+        )
         image_size = int(label_maps["img_size"])
         _, eval_transform = build_transforms(image_size)
         with Image.open(image_path) as source:

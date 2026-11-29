@@ -1,0 +1,80 @@
+name: Plant AI benchmark
+
+on:
+  workflow_dispatch:
+    inputs:
+      rounds:
+        description: Warm benchmark requests for each mode
+        required: true
+        default: "30"
+        type: string
+      concurrency:
+        description: Concurrent HTTP benchmark requests
+        required: true
+        default: "1"
+        type: choice
+        options:
+          - "1"
+          - "2"
+          - "4"
+
+permissions:
+  contents: read
+
+env:
+  DATABASE_URL: postgresql://vektor_test:vektor_test@127.0.0.1:5432/vektor_test
+
+jobs:
+  benchmark:
+    name: ONNX inference and authenticated HTTP
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgis/postgis:17-3.5
+        env:
+          POSTGRES_USER: vektor_test
+          POSTGRES_PASSWORD: vektor_test
+          POSTGRES_DB: vektor_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U vektor_test -d vektor_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - uses: actions/cache@v5
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+      - run: bun install --frozen-lockfile
+      - run: bun run build
+      - name: Benchmark the repository model and local HTTP API
+        env:
+          DATABASE_URL: postgresql://vektor_test:vektor_test@127.0.0.1:5432/vektor_test
+          E2E_BASE_URL: http://127.0.0.1:3000
+          E2E_BENCHMARK_ONLY: "1"
+          PLANT_AI_BENCH_ROUNDS: ${{ inputs.rounds }}
+          PLANT_AI_BENCH_CONCURRENCY: ${{ inputs.concurrency }}
+          PLANT_AI_BENCH_WARMUPS: "2"
+          NODE_ENV: production
+        run: bun run test:e2e:ci
+      - name: Summarize measurements
+        run: |
+          jq -r '"### In-process ONNX\n\n- Model: `\(.modelVersion)`\n- Cold start: \(.coldStartMs | round) ms\n- Warm p50 / p95: \(.p50Ms | round) / \(.p95Ms | round) ms\n- RSS change: \(.memoryBytes.rssDelta) bytes"' artifacts/plant-ai-benchmark-in-process.json >> "$GITHUB_STEP_SUMMARY"
+          jq -r '"### HTTP endpoint\n\n- Model: `\(.modelVersion)`\n- First request: \(.firstRequestMs | round) ms\n- Request p50 / p95: \(.p50Ms | round) / \(.p95Ms | round) ms\n- Concurrency: \(.concurrency)"' artifacts/plant-ai-benchmark.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: plant-ai-benchmark-${{ github.run_id }}
+          path: artifacts/plant-ai-benchmark*.json
+          if-no-files-found: ignore
+          retention-days: 30

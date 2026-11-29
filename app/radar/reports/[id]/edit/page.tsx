@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { DashboardPageSkeleton } from "../../../../_components/dashboard-state";
+import { DashboardWorkspaceLoading } from "../../../../_components/dashboard-workspace-loading";
 import { RadarContent } from "../../../radar-content";
 
 async function EditReportRoute({ params }: PageProps<"/radar/reports/[id]/edit">) {
@@ -9,7 +9,11 @@ async function EditReportRoute({ params }: PageProps<"/radar/reports/[id]/edit">
 
 export default function RadarReportEditPage(props: PageProps<"/radar/reports/[id]/edit">) {
   return (
-    <Suspense fallback={<DashboardPageSkeleton label="Memuat laporan lokal…" kind="report-form" />}>
+    <Suspense
+      fallback={
+        <DashboardWorkspaceLoading label="Memuat laporan lokal…" workspace="radar" kind="report-form" />
+      }
+    >
       <EditReportRoute {...props} />
     </Suspense>
   );

@@ -26,13 +26,20 @@ function requireLocalDatabase() {
     process.env.VEKTOR_SEED_TEST_URL === process.env.DATABASE_URL &&
     url?.port === "5433" &&
     url.pathname === "/vektor";
+  const isolatedE2ESeed =
+    process.env.VEKTOR_E2E_SEED === "1" &&
+    process.env.VEKTOR_E2E_SEED_URL === process.env.DATABASE_URL &&
+    url &&
+    ["localhost", "127.0.0.1"].includes(url.hostname) &&
+    url.port !== "5433" &&
+    url.pathname === "/vektor_test";
   const localSeed =
     process.env.NODE_ENV !== "production" &&
     url &&
     ["localhost", "127.0.0.1"].includes(url.hostname) &&
     url.port === "5433" &&
     url.pathname === "/vektor";
-  if (!deploymentSeed && !isolatedTestSeed && !localSeed) {
+  if (!deploymentSeed && !isolatedTestSeed && !isolatedE2ESeed && !localSeed) {
     throw new Error("Seeder memerlukan database lokal VEKTOR :5433 atau flag deployment demo di Compose.");
   }
 }

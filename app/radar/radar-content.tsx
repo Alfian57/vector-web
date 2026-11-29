@@ -4,7 +4,7 @@ import { requireDashboardAccount } from "@/lib/server/dashboard-access";
 import { recordPageView } from "@/lib/server/activity-log";
 import { uuid } from "@/lib/domain";
 import { radarReportEditPath, radarReportsPath, radarSectionPath, type RadarScreen } from "@/lib/routes";
-import { DashboardPageSkeleton } from "../_components/dashboard-state";
+import { DashboardWorkspaceLoading } from "../_components/dashboard-workspace-loading";
 import { FarmerApp } from "../_components/farmer-app";
 
 async function ProtectedRadar({ screen }: { screen: RadarScreen }) {
@@ -19,9 +19,10 @@ export function RadarContent({ screen }: { screen: RadarScreen }) {
   return (
     <Suspense
       fallback={
-        <DashboardPageSkeleton
+        <DashboardWorkspaceLoading
           label="Memeriksa sesi akun…"
-          kind={screen.section === "radar" ? "map" : screen.section === "edit" ? "form" : "table"}
+          workspace="radar"
+          kind={screen.section === "radar" ? "map" : screen.section === "edit" ? "report-form" : "table"}
         />
       }
     >

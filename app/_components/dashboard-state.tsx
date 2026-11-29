@@ -23,7 +23,8 @@ type DashboardSkeletonKind =
   | "inline"
   | "panel";
 
-type PageSkeletonKind =
+export type PageSkeletonKind =
+  | "generic"
   | "map"
   | "officer"
   | "table"
@@ -437,6 +438,8 @@ export function DashboardPageSkeleton({
         <OfficerPageArt />
       ) : kind === "overview" ? (
         <OverviewPageArt />
+      ) : kind === "generic" ? (
+        <GenericPageArt />
       ) : kind === "review" ? (
         <ReviewPageArt />
       ) : kind === "allocation" ? (
@@ -450,6 +453,22 @@ export function DashboardPageSkeleton({
       ) : (
         <DashboardSkeleton kind="report-form" announce={false} />
       )}
+    </div>
+  );
+}
+
+function GenericPageArt() {
+  return (
+    <div className="dashboard-page-skeleton-generic" aria-hidden="true">
+      <div className="dashboard-page-skeleton-generic-widgets">
+        {[0, 1, 2].map((item) => (
+          <DashboardSkeleton key={item} kind="panel" rows={2} announce={false} />
+        ))}
+      </div>
+      <div className="dashboard-page-skeleton-table-card">
+        <i className="dashboard-page-skeleton-card-title" />
+        <DashboardSkeleton kind="table" columns={4} rows={4} announce={false} />
+      </div>
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { DashboardPageSkeleton } from "../_components/dashboard-state";
+import { DashboardWorkspaceLoading } from "../_components/dashboard-workspace-loading";
 import { Suspense } from "react";
 import { ProtectedProfile } from "./protected-profile";
 
@@ -7,7 +7,11 @@ export const metadata: Metadata = { title: "Profil akun · VECTOR" };
 
 export default function ProfilePage() {
   return (
-    <Suspense fallback={<DashboardPageSkeleton label="Memeriksa sesi akun…" kind="profile" />}>
+    <Suspense
+      fallback={
+        <DashboardWorkspaceLoading label="Memeriksa sesi akun…" workspace="profile" kind="profile" />
+      }
+    >
       <ProtectedProfile />
     </Suspense>
   );

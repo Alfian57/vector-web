@@ -81,7 +81,14 @@ async function main() {
       externalAfter: after.external,
     },
   };
-  process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+  const json = `${JSON.stringify(result, null, 2)}\n`;
+  if (process.env.PLANT_AI_BENCH_OUT) {
+    const { mkdir, writeFile } = await import("node:fs/promises");
+    const { dirname } = await import("node:path");
+    await mkdir(dirname(process.env.PLANT_AI_BENCH_OUT), { recursive: true });
+    await writeFile(process.env.PLANT_AI_BENCH_OUT, json);
+  }
+  process.stdout.write(json);
 }
 
 await main();
