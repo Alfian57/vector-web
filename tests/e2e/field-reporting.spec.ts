@@ -100,17 +100,20 @@ test("mobile offline reporting, private photos, live review and area alerts", as
     expect(add.status(), await add.text()).toBe(201);
 
     let analysisAvailable = true;
-    const analysisRoute = "**/api/reports/analysis";
+    const analysisRoute = "**/api/ai/predict";
     await mobilePage.route(analysisRoute, async (route) => {
       if (analysisAvailable) {
         await route.fulfill({
           json: {
+            modelVersion: "test-model",
             crop: { label: "rice", confidence: 0.98 },
-            candidates: [{ label: "disease_leaf_blast", confidence: 0.81, finding: "blast" }],
+            condition: { label: "disease_leaf_blast", category: "disease", confidence: 0.81 },
+            topConditions: [{ label: "disease_leaf_blast", category: "disease", confidence: 0.81 }],
+            proof: "test-only-proof",
           },
         });
       } else {
-        await route.fulfill({ status: 503, json: { message: "Layanan analisis foto sedang tidak tersedia." } });
+        await route.fulfill({ status: 503, json: { message: "AI sementara tidak tersedia." } });
       }
     });
     await mobilePage.goto("/radar/reports");
@@ -121,18 +124,18 @@ test("mobile offline reporting, private photos, live review and area alerts", as
       mimeType: "image/jpeg",
       buffer: photo,
     });
-    await mobilePage.getByRole("button", { name: "Analisis foto" }).click();
-    const suggestion = mobilePage.getByRole("button", { name: "Gunakan Blas daun (81%)" });
-    await expect(suggestion).toBeVisible();
+    await expect(mobilePage.getByText("Saran AI:", { exact: false })).toBeVisible();
+    await expect(mobilePage.getByText("Padi · Blas daun", { exact: true })).toBeVisible();
     await expect(mobilePage.getByLabel("Dugaan temuan")).toHaveValue("unknown");
-    await suggestion.click();
-    await expect(mobilePage.getByLabel("Dugaan temuan")).toHaveValue("blast");
     analysisAvailable = false;
-    await mobilePage.getByRole("button", { name: "Analisis foto" }).click();
-    await expect(
-      mobilePage.getByText("Anda tetap bisa mengisi laporan secara manual.", { exact: false }),
-    ).toBeVisible();
-    await expect(mobilePage.getByLabel("Dugaan temuan")).toHaveValue("blast");
+    await reportDialog.locator('input[type="file"]').first().setInputFiles({
+      name: "daun.jpg",
+      mimeType: "image/jpeg",
+      buffer: photo,
+    });
+    await expect(mobilePage.getByText("AI sementara tidak tersedia.", { exact: true })).toBeVisible();
+    await expect(mobilePage.getByLabel("Dugaan temuan")).toHaveValue("unknown");
+    await expect(mobilePage.getByRole("button", { name: "Simpan laporan" })).toBeEnabled();
     await mobilePage.unroute(analysisRoute);
     await mobilePage.goto("/radar");
 
@@ -186,8 +189,8 @@ test("mobile offline reporting, private photos, live review and area alerts", as
       mimeType: "image/jpeg",
       buffer: photo,
     });
-    await expect(mobilePage.getByRole("button", { name: "Analisis foto" })).toBeDisabled();
-    await expect(mobilePage.getByText("Analisis foto memerlukan koneksi.", { exact: false })).toBeVisible();
+    await expect(mobilePage.getByText("Analisis AI tersedia saat perangkat tersambung ke internet.")).toBeVisible();
+    await expect(mobilePage.getByLabel("Dugaan temuan")).toBeEnabled();
     await mobilePage.evaluate(() => {
       Object.defineProperty(navigator.geolocation, "getCurrentPosition", {
         configurable: true,
