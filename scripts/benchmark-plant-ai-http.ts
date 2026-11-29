@@ -1,8 +1,11 @@
 import { readFile } from "node:fs/promises";
+import sharp from "sharp";
 import { aiPredictionResponseSchema, maxPhotoBytes } from "../lib/domain";
 
 const baseUrl = process.env.PLANT_AI_BENCH_URL?.trim();
-const cookie = process.env.PLANT_AI_BENCH_COOKIE?.trim();
+let cookie = process.env.PLANT_AI_BENCH_COOKIE?.trim();
+const email = process.env.PLANT_AI_BENCH_EMAIL?.trim();
+const password = process.env.PLANT_AI_BENCH_PASSWORD;
 const imagePath = process.env.PLANT_AI_BENCH_IMAGE?.trim();
 const rounds = Number(process.env.PLANT_AI_BENCH_ROUNDS ?? "30");
 const concurrency = Number(process.env.PLANT_AI_BENCH_CONCURRENCY ?? "1");
@@ -42,10 +45,31 @@ async function sendImage(url: URL, photo: Buffer) {
   return { elapsedMs, modelVersion: parsed.data.modelVersion };
 }
 
-async function main() {
-  if (!baseUrl || !cookie || !imagePath) {
+async function signIn(url: URL) {
+  if (cookie) return;
+  if (!email || !password) {
     throw new Error(
-      "Set PLANT_AI_BENCH_URL, PLANT_AI_BENCH_COOKIE (short-lived test account), and PLANT_AI_BENCH_IMAGE.",
+      "Set PLANT_AI_BENCH_COOKIE, or PLANT_AI_BENCH_EMAIL and PLANT_AI_BENCH_PASSWORD for a short-lived test account.",
+    );
+  }
+  const response = await fetch(new URL("/api/auth/sign-in/email", url), {
+    method: "POST",
+    headers: { origin: url.origin, "content-type": "application/json" },
+    body: JSON.stringify({ email, password }),
+  });
+  if (!response.ok) throw new Error(`AI benchmark sign-in failed (${response.status}).`);
+  cookie = response.headers
+    .getSetCookie()
+    .map((value) => value.split(";", 1)[0])
+    .filter(Boolean)
+    .join("; ");
+  if (!cookie) throw new Error("AI benchmark sign-in did not issue a session cookie.");
+}
+
+async function main() {
+  if (!baseUrl) {
+    throw new Error(
+      "Set PLANT_AI_BENCH_URL and provide a short-lived session cookie or test account credentials.",
     );
   }
   positiveInteger("PLANT_AI_BENCH_ROUNDS", rounds, 10_000);
@@ -55,7 +79,14 @@ async function main() {
   }
   const url = new URL("/api/ai/predict", baseUrl);
   if (url.protocol !== "http:" && url.protocol !== "https:") throw new Error("Benchmark URL must use HTTP or HTTPS.");
-  const photo = await readFile(imagePath);
+  await signIn(url);
+  const photo = imagePath
+    ? await readFile(imagePath)
+    : await sharp({
+        create: { width: 512, height: 384, channels: 3, background: { r: 49, g: 118, b: 55 } },
+      })
+        .jpeg({ quality: 85 })
+        .toBuffer();
   if (photo.byteLength > maxPhotoBytes) throw new Error("Input benchmark melebihi batas produksi 1,5 MB.");
 
   const first = await sendImage(url, photo);
@@ -71,9 +102,7 @@ async function main() {
     }
   }
   const after = process.memoryUsage();
-  process.stdout.write(
-    `${JSON.stringify(
-      {
+  const output = {
         mode: "http-api",
         endpoint: url.origin + url.pathname,
         note: "Includes HTTP, multipart, authentication, preprocessing, and inference; excludes network distance outside this client.",
@@ -93,11 +122,15 @@ async function main() {
           heapUsedBefore: before.heapUsed,
           heapUsedAfter: after.heapUsed,
         },
-      },
-      null,
-      2,
-    )}\n`,
-  );
+      };
+  const json = `${JSON.stringify(output, null, 2)}\n`;
+  if (process.env.PLANT_AI_BENCH_OUT) {
+    const { mkdir, writeFile } = await import("node:fs/promises");
+    const { dirname } = await import("node:path");
+    await mkdir(dirname(process.env.PLANT_AI_BENCH_OUT), { recursive: true });
+    await writeFile(process.env.PLANT_AI_BENCH_OUT, json);
+  }
+  process.stdout.write(json);
 }
 
 await main();

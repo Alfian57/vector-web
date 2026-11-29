@@ -26,7 +26,7 @@ Untuk mencoba web lokal tanpa konfigurasi Fonnte, jalankan `bun run db:seed` dar
 
 ### Saran AI tanaman
 
-Model ConvNeXt-Tiny ONNX dan `label_maps.json` berada di checkout sibling `../vector-ai/checkpoints`. Next.js menjalankan inferensi dengan ONNX Runtime CPU, jadi API Python terpisah tidak diperlukan. Jika path berbeda, atur `PLANT_AI_MODEL_PATH` dan `PLANT_AI_LABEL_MAPS_PATH` di `.env.local`. Compose memasang kedua berkas dari sibling `vector-ai` ke `/models` di container.
+Model ConvNeXt-Tiny ONNX dan `label_maps.json` yang dipakai aplikasi dilacak langsung di [`models/plant-disease`](models/plant-disease). Next.js menjalankan inferensi dengan ONNX Runtime CPU, jadi checkout `vector-ai` dan API Python terpisah tidak diperlukan saat aplikasi berjalan. Path default ditetapkan lewat `PLANT_AI_MODEL_PATH` dan `PLANT_AI_LABEL_MAPS_PATH` di `.env.example`; Compose memakai salinan yang ikut dalam image.
 
 Endpoint `POST /api/ai/predict` hanya menerima akun Petani dan foto maksimal 1,5 MB. Model mengklasifikasikan cabai, jagung, atau padi, lalu memakai condition head untuk tanaman teratas. Saran tidak mengubah formulir sampai petani memilih **Gunakan saran AI**. Nilai confidence belum dikalibrasi dan model belum memeriksa objek di luar kelas atau menolak foto buram.
 
@@ -144,12 +144,14 @@ Lihat [sumber dan lisensi peta](public/maps/README.md) dan [blueprint konsep VEC
 
 ## Pemeriksaan
 
-- `bun run lint`, `bun run typecheck`, `bun run test` (`bun test tests/unit`), dan `bun run build`.
-- `bun run test:ai` memuat model ONNX sibling dan menguji format gambar serta bukti prediksi. `bun run test:integration` mencakup endpoint AI dan persistensi saran bersama tes API lain; runner juga menjalankan browser test form AI dengan response endpoint tiruan.
-- `bun run ai:evaluate` mengukur test split lewat preprocessing server; `bun run ai:evaluate:ood` meringkas score pada gambar tak berlabel; `bun run ai:benchmark` mengukur ONNX in-process dan `bun run ai:benchmark:http` mengukur endpoint lokal/staging. Persyaratan dataset, akun test, dan environment dijelaskan di [panduan uji AI](docs/engineering/plant-ai-testing.md).
-- `bun run test:integration` menjalankan pengujian P0 dan P1 pada container PostGIS disposable tersendiri (port default `55433`, database `vektor_test`), stub loopback Fonnte, server Next.js (`127.0.0.1:3101`), harness antrean IndexedDB, dan browser test form AI. Runner tidak membaca database development/demo di port `5433` dan menghapus container disposable setelah selesai. Uji eksekusi ganda `scripts/seed.ts` memakai target `:5433/vektor` hanya jika `VEKTOR_SEED_TEST_ISOLATED=1` dan `VEKTOR_SEED_TEST_URL` diatur eksplisit.
-- Untuk pengujian browser, jalankan `bunx playwright install chromium` dan `bun run test:fonnte` di terminal terpisah. Ekspor `FONNTE_TEST_URL=http://127.0.0.1:18080/send` untuk aplikasi dan runner. Gunakan database PostGIS tersendiri yang baru dimigrasikan, jalankan aplikasi dari build produksi dengan `BETTER_AUTH_URL` mengarah ke localhost, dan samakan `E2E_BASE_URL` dengan origin tersebut. Jalankan `bun --env-file=.env.local run test:e2e` jika konfigurasi VAPID aplikasi ada di `.env.local`. Stub OTP dan pengujian Web Push tidak menghubungi layanan eksternal.
-- Skrip browser mencatat waktu respons verifikasi yang pertama kali mengaktifkan klaster untuk tiga laporan uji. Ukur kembali pada perangkat dan data pilot untuk menilai target latensi. Dataset lapangan dan metrik produksi belum tersedia.
+Gunakan GitHub Actions untuk menjalankan pemeriksaan branch ini; rangkaian PostGIS, browser, dan ONNX tidak perlu dijalankan pada PC pengembangan.
+
+- CI menjalankan static check, unit, ONNX runtime, lima kelompok API/migrasi, offline browser, production build, empat shard Chromium, dan smoke WebKit sebagai job terpisah. Rincian environment serta tanggung jawab setiap job ada di [panduan CI](docs/engineering/ci.md).
+- Job tersebut menggunakan `bun run lint`, `bun run typecheck`, `bun run test` (`bun test tests/unit`), `bun run build`, dan `bun run test:ai`. Tes model memverifikasi digest manifest, inferensi JPEG/PNG/WebP, input rusak, dan bukti prediksi.
+- `bun run test:integration` membuat PostGIS disposable pada port default `55433`, menjalankan stub Fonnte dan Next.js di `127.0.0.1:3101`, lalu menjalankan API, migrasi, harness antrean IndexedDB, dan test browser form AI. Tahap yang sama dengan job CI dapat dipilih melalui `VEKTOR_TEST_INTEGRATION_STAGE`; daftar nilai ada di [panduan CI](docs/engineering/ci.md). Runner menolak port pengembangan `5433` dan menghapus container setelah selesai.
+- `bun run test:e2e:ci` adalah pengatur E2E produksi untuk CI. Ia memerlukan database lokal disposable bernama `vektor_test`, menjalankan migrasi dan data demo test, lalu memulai stub OTP serta aplikasi produksi. Untuk GitHub Actions, job menyiapkan DB dan shard otomatis; jangan arahkan script ini ke database pengembangan atau produksi.
+- `bun run ai:evaluate` mengukur test split lewat preprocessing server; `bun run ai:evaluate:ood` meringkas score pada gambar tak berlabel; benchmark otomatis dijalankan manual dari GitHub Actions. Input dataset, foto luar domain, serta akun benchmark dijelaskan di [panduan uji AI](docs/engineering/plant-ai-testing.md). Benchmark CI memakai foto sintetis dan database disposable, bukan produksi.
+- Dataset foto lapangan dan metrik produksi belum tersedia. Smoke test WebKit dan benchmark runner GitHub memberi sinyal regresi, bukan pengganti uji kamera, GPS, offline, dan latensi pada perangkat pilot.
 
 Landing page dibuka dengan video sawah layar penuh dari `public/hero-vector.mp4` yang diputar tanpa suara. Judul ?Pantau sawah. Jaga panen.? dan deskripsi tetap di tengah video. Kontrol putar/jeda berada di kiri bawah, petunjuk gulir di kanan bawah, dan tombol Buka Radar di navbar. Judul memudar dan bergerak naik pada jarak gulir yang sama dengan sebelumnya.
 

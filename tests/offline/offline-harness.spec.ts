@@ -184,7 +184,85 @@ test("IndexedDB sync queue retains reports on connection failure, isolates accou
     expect(syncedOutcome.sent[0]).toMatchObject({ id: queuedId, ownerId: accountA.id });
     expect(await db().report.count({ where: { ownerId: accountA.id, clientId: queuedId } })).toBe(1);
 
-    // 4. Non-retryable 422 response records error on queue item instead of dropping it
+    // The server commits this report, but the browser loses the success response.
+    const lostAckId = randomUUID();
+    await page.evaluate(
+      async ({ account, id, photoBytes }) => {
+        await window.__vektorOffline.offlineDb().queue.put({
+          id,
+          ownerId: account.id,
+          report: {
+            id,
+            observedAt: new Date(Date.now() - 4000).toISOString(),
+            longitude: 107.348,
+            latitude: -6.31,
+            crop: "rice",
+            finding: "blast",
+            notes: "Konfirmasi hilang setelah tersimpan",
+          },
+          photo: new Blob([new Uint8Array(photoBytes)], { type: "image/jpeg" }),
+        });
+      },
+      { account: { id: accountA.id, name: accountA.name, role: accountA.role }, id: lostAckId, photoBytes: [...photo] },
+    );
+    await page.route("**/api/reports", async (route) => {
+      await route.fetch();
+      await route.abort("failed");
+    });
+    const lostAckFailed = await page.evaluate(async () => {
+      try {
+        await window.__vektorOffline.syncReports();
+        return false;
+      } catch {
+        return true;
+      }
+    });
+    expect(lostAckFailed).toBe(true);
+    const lostAckQueue = await page.evaluate(async (id) => window.__vektorOffline.offlineDb().queue.get(id), lostAckId);
+    expect(lostAckQueue).toMatchObject({ id: lostAckId });
+    expect(lostAckQueue).not.toHaveProperty("claimedUntil");
+    expect(lostAckQueue).not.toHaveProperty("error");
+    expect(await db().report.count({ where: { ownerId: accountA.id, clientId: lostAckId } })).toBe(1);
+    await page.unroute("**/api/reports");
+    await page.evaluate(() => window.__vektorOffline.syncReports());
+    expect(await db().report.count({ where: { ownerId: accountA.id, clientId: lostAckId } })).toBe(1);
+    expect(await page.evaluate((id) => window.__vektorOffline.offlineDb().queue.get(id), lostAckId)).toBeUndefined();
+
+    // Concurrent sync callers claim the same row once and only submit once.
+    const concurrentId = randomUUID();
+    await page.evaluate(
+      async ({ account, id, photoBytes }) => {
+        await window.__vektorOffline.offlineDb().queue.put({
+          id,
+          ownerId: account.id,
+          report: {
+            id,
+            observedAt: new Date(Date.now() - 3000).toISOString(),
+            longitude: 107.349,
+            latitude: -6.311,
+            crop: "rice",
+            finding: "blast",
+            notes: "Sinkronisasi bersamaan",
+          },
+          photo: new Blob([new Uint8Array(photoBytes)], { type: "image/jpeg" }),
+        });
+      },
+      { account: { id: accountA.id, name: accountA.name, role: accountA.role }, id: concurrentId, photoBytes: [...photo] },
+    );
+    let concurrentPosts = 0;
+    await page.route("**/api/reports", async (route) => {
+      concurrentPosts++;
+      await route.continue();
+    });
+    await page.evaluate(async () => {
+      const { syncReports } = window.__vektorOffline;
+      await Promise.all([syncReports(), syncReports()]);
+    });
+    expect(concurrentPosts).toBe(1);
+    expect(await db().report.count({ where: { ownerId: accountA.id, clientId: concurrentId } })).toBe(1);
+    await page.unroute("**/api/reports");
+
+    // 5. Non-retryable 422 response records error on queue item instead of dropping it.
     const badId = randomUUID();
     await page.evaluate(
       async ({ account, id, photoBytes }) => {
@@ -210,6 +288,48 @@ test("IndexedDB sync queue retains reports on connection failure, isolates accou
     );
     const badQueueItem = await page.evaluate(async (id) => window.__vektorOffline.offlineDb().queue.get(id), badId);
     expect(badQueueItem?.error).toContain("Karawang");
+
+    // Malformed successful acknowledgements cannot remove a queued report.
+    const invalidAckId = randomUUID();
+    await page.evaluate(
+      async ({ account, id, photoBytes }) => {
+        await window.__vektorOffline.offlineDb().queue.put({
+          id,
+          ownerId: account.id,
+          report: {
+            id,
+            observedAt: new Date(Date.now() - 2000).toISOString(),
+            longitude: 107.35,
+            latitude: -6.312,
+            crop: "rice",
+            finding: "blast",
+            notes: "Respons sukses tidak valid",
+          },
+          photo: new Blob([new Uint8Array(photoBytes)], { type: "image/jpeg" }),
+        });
+      },
+      { account: { id: accountA.id, name: accountA.name, role: accountA.role }, id: invalidAckId, photoBytes: [...photo] },
+    );
+    await page.route("**/api/reports", (route) =>
+      route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ accepted: true }) }),
+    );
+    const malformedAckFailed = await page.evaluate(async () => {
+      try {
+        await window.__vektorOffline.syncReports();
+        return false;
+      } catch {
+        return true;
+      }
+    });
+    expect(malformedAckFailed).toBe(true);
+    const invalidAcknowledgement = await page.evaluate(async (id) => {
+      const database = window.__vektorOffline.offlineDb();
+      return { queued: await database.queue.get(id), sent: await database.sent.get(id) };
+    }, invalidAckId);
+    expect(invalidAcknowledgement.queued).toMatchObject({ id: invalidAckId });
+    expect(invalidAcknowledgement.queued).not.toHaveProperty("claimedUntil");
+    expect(invalidAcknowledgement.queued).not.toHaveProperty("error");
+    expect(invalidAcknowledgement.sent).toBeUndefined();
   } finally {
     await page.unrouteAll({ behavior: "wait" });
     await context.close();

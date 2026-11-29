@@ -43,6 +43,14 @@ test("mobile offline reporting, private photos, live review and area alerts", as
     await expect(hero.getByRole("link", { name: "Buka Radar" })).toHaveCount(0);
     await hero.getByRole("link", { name: "Gulir ke pengantar VECTOR" }).click();
     await expect(mobilePage.getByRole("heading", { name: "Dari laporan petani ke peta bersama." })).toBeInViewport();
+    await mobilePage.locator("[data-hero]").evaluate((hero) => {
+      const stage = hero.querySelector<HTMLElement>("[data-stage]");
+      if (!stage) throw new Error("Hero video stage must be present.");
+      const heroRect = hero.getBoundingClientRect();
+      const stageRect = stage.getBoundingClientRect();
+      const release = heroRect.top + window.scrollY + heroRect.height - stageRect.height + 2;
+      window.scrollTo({ top: release, behavior: "instant" });
+    });
     await expect
       .poll(() => hero.locator("video").evaluate((video) => video instanceof HTMLVideoElement && video.paused))
       .toBe(true);
@@ -55,9 +63,7 @@ test("mobile offline reporting, private photos, live review and area alerts", as
       "placeholder",
       "Contoh: 081234567890",
     );
-    await expect(
-      mobilePage.locator("label").filter({ hasText: "Nomor WhatsApp atau email" }).locator(".field-required"),
-    ).toHaveText("*");
+    await expect(mobilePage.getByLabel("Nomor WhatsApp atau email")).toHaveAttribute("required", "");
     await mobilePage.getByRole("button", { name: "Daftar akun petani" }).click();
     await mobilePage.getByLabel("Nomor WhatsApp").fill(phones[0]);
     await mobilePage.getByRole("button", { name: "Kirim kode WhatsApp", exact: true }).click();
@@ -70,7 +76,7 @@ test("mobile offline reporting, private photos, live review and area alerts", as
     await mobilePage.getByRole("button", { name: "Buat akun", exact: true }).click();
     await expect(mobilePage).toHaveURL(/\/radar$/);
     await expect(mobilePage.getByRole("heading", { name: "Radar hama tanaman" })).toBeVisible();
-    await expect(mobilePage.getByText("Petani uji", { exact: true })).toBeVisible();
+    await expect(mobilePage.getByRole("button", { name: "Akun Petani uji, Petani" })).toBeVisible();
     const owner = (await (await mobile.request.get("/api/session")).json()) as { id: string };
 
     await account(other, phones[1], "Petani lain");
@@ -79,7 +85,7 @@ test("mobile offline reporting, private photos, live review and area alerts", as
     expect(deniedDashboard.status()).toBe(307);
     expect(new URL(deniedDashboard.headers().location, baseURL).searchParams.get("notice")).toBe("ppl-required");
     await officerPage.goto("/ppl");
-    await expect(officerPage.getByText("Terhubung langsung")).toBeVisible();
+    await expect(officerPage.getByRole("banner").getByText("Daring", { exact: true })).toBeVisible();
     await officerPage
       .getByRole("navigation", { name: "Navigasi PPL" })
       .getByRole("link", { name: "Antrean laporan" })
@@ -94,35 +100,42 @@ test("mobile offline reporting, private photos, live review and area alerts", as
     expect(add.status(), await add.text()).toBe(201);
 
     let analysisAvailable = true;
-    const analysisRoute = "**/api/reports/analysis";
+    const analysisRoute = "**/api/ai/predict";
     await mobilePage.route(analysisRoute, async (route) => {
       if (analysisAvailable) {
         await route.fulfill({
           json: {
+            modelVersion: "test-model",
             crop: { label: "rice", confidence: 0.98 },
-            candidates: [{ label: "disease_leaf_blast", confidence: 0.81, finding: "blast" }],
+            condition: { label: "disease_leaf_blast", category: "disease", confidence: 0.81 },
+            topConditions: [{ label: "disease_leaf_blast", category: "disease", confidence: 0.81 }],
+            proof: "test-only-proof",
           },
         });
       } else {
-        await route.fulfill({ status: 503, json: { message: "Layanan analisis foto sedang tidak tersedia." } });
+        await route.fulfill({ status: 503, json: { message: "AI sementara tidak tersedia." } });
       }
     });
+    await mobilePage.goto("/radar/reports");
     await mobilePage.getByRole("button", { name: "Buat laporan" }).click();
-    await mobilePage
-      .getByLabel("Pilih dari galeri")
-      .setInputFiles({ name: "daun.jpg", mimeType: "image/jpeg", buffer: photo });
-    await mobilePage.getByRole("button", { name: "Analisis foto" }).click();
-    const suggestion = mobilePage.getByRole("button", { name: "Gunakan Blas daun (81%)" });
-    await expect(suggestion).toBeVisible();
+    const reportDialog = mobilePage.getByRole("dialog", { name: "Buat laporan" });
+    await reportDialog.locator('input[type="file"]').first().setInputFiles({
+      name: "daun.jpg",
+      mimeType: "image/jpeg",
+      buffer: photo,
+    });
+    await expect(mobilePage.getByText("Saran AI:", { exact: false })).toBeVisible();
+    await expect(mobilePage.getByText("Padi · Blas daun", { exact: true })).toBeVisible();
     await expect(mobilePage.getByLabel("Dugaan temuan")).toHaveValue("unknown");
-    await suggestion.click();
-    await expect(mobilePage.getByLabel("Dugaan temuan")).toHaveValue("blast");
     analysisAvailable = false;
-    await mobilePage.getByRole("button", { name: "Analisis foto" }).click();
-    await expect(
-      mobilePage.getByText("Anda tetap bisa mengisi laporan secara manual.", { exact: false }),
-    ).toBeVisible();
-    await expect(mobilePage.getByLabel("Dugaan temuan")).toHaveValue("blast");
+    await reportDialog.locator('input[type="file"]').first().setInputFiles({
+      name: "daun.jpg",
+      mimeType: "image/jpeg",
+      buffer: photo,
+    });
+    await expect(mobilePage.getByText("AI sementara tidak tersedia.", { exact: true })).toBeVisible();
+    await expect(mobilePage.getByLabel("Dugaan temuan")).toHaveValue("unknown");
+    await expect(mobilePage.getByRole("button", { name: "Simpan laporan" })).toBeEnabled();
     await mobilePage.unroute(analysisRoute);
     await mobilePage.goto("/radar");
 
@@ -167,14 +180,17 @@ test("mobile offline reporting, private photos, live review and area alerts", as
     await expect(mobilePage.getByLabel("Waktu pengamatan")).toHaveAccessibleDescription(
       "Pilih tanggal dan jam saat temuan diamati.",
     );
-    await expect(mobilePage.getByLabel("Pilih dari galeri")).toHaveAccessibleDescription(
-      "Ambil satu foto daun atau pilih foto dari galeri.",
+    const offlineReportDialog = mobilePage.getByRole("dialog", { name: "Buat laporan" });
+    await expect(offlineReportDialog.getByRole("button", { name: "Pilih foto daun" })).toHaveAccessibleDescription(
+      /Seret foto daun ke area ini, pilih dari galeri, atau gunakan kamera\./,
     );
-    await mobilePage
-      .getByLabel("Pilih dari galeri")
-      .setInputFiles({ name: "daun.jpg", mimeType: "image/jpeg", buffer: photo });
-    await expect(mobilePage.getByRole("button", { name: "Analisis foto" })).toBeDisabled();
-    await expect(mobilePage.getByText("Analisis foto memerlukan koneksi.", { exact: false })).toBeVisible();
+    await offlineReportDialog.locator('input[type="file"]').first().setInputFiles({
+      name: "daun.jpg",
+      mimeType: "image/jpeg",
+      buffer: photo,
+    });
+    await expect(mobilePage.getByText("Analisis AI tersedia saat perangkat tersambung ke internet.")).toBeVisible();
+    await expect(mobilePage.getByLabel("Dugaan temuan")).toBeEnabled();
     await mobilePage.evaluate(() => {
       Object.defineProperty(navigator.geolocation, "getCurrentPosition", {
         configurable: true,
@@ -182,15 +198,14 @@ test("mobile offline reporting, private photos, live review and area alerts", as
       });
     });
     await mobilePage.getByRole("button", { name: "Gunakan GPS" }).click();
-    await expect(mobilePage.getByText("Lokasi belum ditemukan. Pilih pin atau isi koordinat.")).toBeVisible();
-    await mobilePage.getByRole("button", { name: "Pilih pin di peta" }).click();
-    await mobilePage.locator(".map-picker canvas").click({ position: { x: 150, y: 130 } });
-    await expect(mobilePage.getByLabel("Lintang")).not.toHaveValue("");
+    await expect(
+      mobilePage.getByText("Lokasi belum ditemukan. Pilih titik di peta atau isi koordinat."),
+    ).toBeVisible();
     await mobilePage.getByLabel("Lintang").fill(String(point.latitude));
     await mobilePage.getByLabel("Bujur").fill(String(point.longitude));
     await mobilePage.getByLabel("Catatan gejala").fill("Laporan offline");
     await mobilePage.getByRole("button", { name: "Simpan laporan" }).click();
-    await expect(mobilePage.getByText("Menunggu sinkronisasi")).toBeVisible();
+    await expect(offlineReportDialog).toBeHidden();
     await expect(mobilePage).toHaveURL(/\/radar\/reports(?:\?|$)/);
     const queuedId = await mobilePage.evaluate(
       () =>
@@ -199,7 +214,7 @@ test("mobile offline reporting, private photos, live review and area alerts", as
           open.onerror = () => reject(open.error);
           open.onsuccess = () => {
             const database = open.result;
-            const transaction = database.transaction("queue", "readwrite");
+            const transaction = database.transaction("queue", "readonly");
             const lookup = transaction.objectStore("queue").openCursor();
             let id = "";
             lookup.onsuccess = () => {
@@ -207,7 +222,6 @@ test("mobile offline reporting, private photos, live review and area alerts", as
               if (!cursor) return;
               const report = cursor.value as QueuedReport;
               id = report.id;
-              cursor.update({ ...report, error: "Periksa kembali data laporan." });
             };
             transaction.oncomplete = () => {
               database.close();
@@ -219,18 +233,60 @@ test("mobile offline reporting, private photos, live review and area alerts", as
         }),
     );
     await mobilePage.reload();
-    await mobilePage.getByRole("link", { name: "Perbaiki", exact: true }).click();
+    await mobilePage.getByRole("button", { name: /Buka antrean perangkat/ }).click();
+    const queueTable = mobilePage.getByRole("table", { name: "Antrean perangkat" });
+    await expect(queueTable.getByText("Menunggu sinkronisasi")).toBeVisible();
+    await mobilePage.getByRole("button", { name: "Tutup antrean perangkat" }).click();
+    await mobilePage.evaluate(
+      (id) =>
+        new Promise<void>((resolve, reject) => {
+          const open = indexedDB.open("vektor");
+          open.onerror = () => reject(open.error);
+          open.onsuccess = () => {
+            const database = open.result;
+            const transaction = database.transaction("queue", "readwrite");
+            const store = transaction.objectStore("queue");
+            const lookup = store.get(id);
+            lookup.onerror = () => reject(lookup.error);
+            lookup.onsuccess = () => {
+              const report = lookup.result as QueuedReport | undefined;
+              if (!report) {
+                transaction.abort();
+                return;
+              }
+              store.put({ ...report, error: "Periksa kembali data laporan." });
+            };
+            transaction.oncomplete = () => {
+              database.close();
+              resolve();
+            };
+            transaction.onabort = () => reject(transaction.error);
+          };
+        }),
+      queuedId,
+    );
+    await mobilePage.reload();
+    await mobilePage.getByRole("button", { name: /Buka antrean perangkat/ }).click();
+    await expect(queueTable.getByText("Periksa kembali data laporan.")).toBeVisible();
+    await mobilePage.getByRole("link", { name: "Perbaiki laporan", exact: true }).click();
     await expect(mobilePage).toHaveURL(`/radar/reports/${queuedId}/edit`);
     await mobilePage.reload();
     await expect(mobilePage.getByLabel("Catatan gejala")).toHaveValue("Laporan offline");
     await mobilePage.getByLabel("Catatan gejala").fill("Laporan offline diperbaiki");
     await mobilePage.getByRole("button", { name: "Simpan laporan" }).click();
+    await expect(mobilePage.getByRole("dialog", { name: "Laporan tersimpan di perangkat." })).toBeVisible();
+    await mobilePage.getByRole("button", { name: /Buka antrean perangkat/ }).click();
     await expect(
       mobilePage.getByRole("table", { name: "Antrean perangkat" }).getByText("Menunggu sinkronisasi"),
     ).toBeVisible();
+    await mobilePage.getByRole("button", { name: "Tutup antrean perangkat" }).click();
     await mobilePage.reload();
     await mobilePage.getByRole("link", { name: "Laporan", exact: true }).click();
-    await expect(mobilePage.getByText("Menunggu sinkronisasi")).toBeVisible();
+    await mobilePage.getByRole("button", { name: /Buka antrean perangkat/ }).click();
+    await expect(
+      mobilePage.getByRole("table", { name: "Antrean perangkat" }).getByText("Menunggu sinkronisasi"),
+    ).toBeVisible();
+    await mobilePage.getByRole("button", { name: "Tutup antrean perangkat" }).click();
     await expect(mobilePage.getByText("Riwayat laporan terkirim tersedia saat perangkat terhubung.")).toBeVisible();
     await expect(mobilePage.getByText("Memuat laporan…")).toBeHidden();
 
@@ -263,13 +319,50 @@ test("mobile offline reporting, private photos, live review and area alerts", as
     }
 
     await loginInBrowser(phones[1]);
+    await mobilePage.getByRole("button", { name: /Buka antrean perangkat/ }).click();
     await expect(mobilePage.getByText("Antrean kosong.")).toBeVisible();
-    await expect(mobilePage.getByText("Menunggu sinkronisasi")).toBeHidden();
+    await expect(mobilePage.getByRole("table", { name: "Antrean perangkat" })).toHaveCount(0);
+    await mobilePage.getByRole("button", { name: "Tutup antrean perangkat" }).click();
+    await mobilePage.getByRole("button", { name: "Akun Petani lain, Petani" }).click();
+    await mobilePage.getByRole("region", { name: "Menu akun" }).getByRole("button", { name: "Keluar" }).click();
+    const signOutConfirmation = mobilePage.getByRole("alertdialog", { name: "Keluar dari VECTOR?" });
+    await signOutConfirmation.getByRole("button", { name: "Ya, keluar" }).click();
+    await expect(mobilePage).toHaveURL(/\/masuk$/);
     await loginInBrowser(phones[0]);
+    await mobilePage.getByRole("button", { name: /Buka antrean perangkat/ }).click();
+    await mobilePage.evaluate(
+      (id) =>
+        new Promise<void>((resolve, reject) => {
+          const open = indexedDB.open("vektor");
+          open.onerror = () => reject(open.error);
+          open.onsuccess = () => {
+            const database = open.result;
+            const transaction = database.transaction("queue", "readwrite");
+            const store = transaction.objectStore("queue");
+            const lookup = store.get(id);
+            lookup.onerror = () => reject(lookup.error);
+            lookup.onsuccess = () => {
+              const report = lookup.result as QueuedReport | undefined;
+              if (report) store.put({ ...report, claimedUntil: Date.now() - 1 });
+            };
+            transaction.oncomplete = () => {
+              database.close();
+              resolve();
+            };
+            transaction.onabort = () => reject(transaction.error);
+          };
+        }),
+      queuedId,
+    );
+    await mobilePage.getByRole("button", { name: "Sinkronkan antrean" }).click();
     await expect(mobilePage.getByText("Antrean kosong.")).toBeVisible({ timeout: 25_000 });
-    await expect(officerPage.getByRole("link", { name: `Tinjau Belum diketahui di ${point.name}` })).toBeVisible({
-      timeout: 12_000,
-    });
+    await mobilePage.getByRole("button", { name: "Tutup antrean perangkat" }).click();
+    const submittedReview = officerPage
+      .getByRole("table", { name: "Antrean laporan" })
+      .getByRole("row")
+      .filter({ hasText: point.name })
+      .filter({ hasText: "Belum diketahui" });
+    await expect(submittedReview.getByRole("button", { name: "Tinjau laporan" })).toBeVisible({ timeout: 12_000 });
     const pending = (await (await mobile.request.get("/api/reports")).json()) as { reports: { id: string }[] };
     expect(pending.reports).toHaveLength(1);
     const first = pending.reports[0].id;
@@ -279,7 +372,7 @@ test("mobile offline reporting, private photos, live review and area alerts", as
       (await other.request.patch(`/api/reports/${first}/review`, { headers: origin, data: verified })).status(),
     ).toBe(403);
 
-    await officerPage.getByRole("link", { name: `Tinjau Belum diketahui di ${point.name}` }).click();
+    await submittedReview.getByRole("button", { name: "Tinjau laporan" }).click();
     await expect(officerPage.getByAltText("Foto daun dari laporan petani")).toBeVisible();
     await expect(officerPage.getByLabel("Keputusan")).toHaveValue("");
     await officerPage.getByLabel("Keputusan").selectOption("rejected");
@@ -288,7 +381,7 @@ test("mobile offline reporting, private photos, live review and area alerts", as
     await expect(officerPage.getByLabel("Alasan penolakan")).toBeFocused();
     await officerPage.getByLabel("Keputusan").selectOption("verified");
     await expect(officerPage.getByText("Catatan verifikasi (opsional)")).toBeVisible();
-    await officerPage.getByLabel("Temuan terverifikasi").selectOption("blast");
+    await officerPage.getByLabel("Temuan terverifikasi").selectOption("disease_leaf_blast");
     await officerPage.getByLabel("Keparahan").selectOption("mild");
     await officerPage.getByRole("button", { name: "Verifikasi laporan" }).click();
     await expect(officerPage.getByText("Keputusan verifikasi tersimpan.")).toBeVisible();
@@ -334,10 +427,12 @@ test("mobile offline reporting, private photos, live review and area alerts", as
     expect((await approve(old)).status()).toBe(200);
     const far = await addReport(point.longitude + 0.008);
     expect((await approve(far)).status()).toBe(200);
-    const before = (await (await mobile.request.get("/api/radar")).json()) as {
-      summaries: { id: string; clustered: boolean }[];
-    };
-    expect(before.summaries.find((row) => row.id === point.id)?.clustered).toBe(false);
+    const before = (await (await mobile.request.get("/api/radar")).json()) as RadarSnapshot;
+    expect(
+      before.summaries.find(
+        (row) => row.id === point.id && row.crop === "rice" && row.finding === "disease_leaf_blast",
+      )?.clustered,
+    ).toBe(false);
     const third = await addReport(point.longitude + 0.001);
     const start = performance.now();
     const reviewed = await approve(third);
@@ -350,15 +445,19 @@ test("mobile offline reporting, private photos, live review and area alerts", as
     expect(await (await other.request.get("/api/alerts")).json()).toEqual([]);
 
     const radar = (await (await mobile.request.get("/api/radar")).json()) as RadarSnapshot;
-    expect(radar.summaries.find((row) => row.id === point.id)).toMatchObject({ clustered: true, count: 4 });
+    expect(
+      radar.summaries.find(
+        (row) => row.id === point.id && row.crop === "rice" && row.finding === "disease_leaf_blast",
+      ),
+    ).toMatchObject({ clustered: true, count: 4 });
     expect(JSON.stringify(radar)).not.toMatch(/latitude|longitude|ownerId/);
     expect(radar.trend).toHaveLength(4);
-    expect(radar.trend?.reduce((total, week) => total + week.count, 0)).toBe(5);
+    expect(radar.trend?.at(-1)?.count).toBe((before.trend?.at(-1)?.count ?? 0) + 1);
     const another = await addReport(point.longitude + 0.0002);
     expect((await approve(another)).status()).toBe(200);
     expect(await (await mobile.request.get("/api/alerts")).json()).toHaveLength(1);
 
-    await officerPage.goto("/ppl/follow-ups/broadcast");
+    await officerPage.goto("/ppl/follow-ups?dialog=broadcast");
     let dropped = false;
     await officerPage.route("**/api/ppl/broadcasts", async (route) => {
       if (dropped) return route.continue();
@@ -378,7 +477,7 @@ test("mobile offline reporting, private photos, live review and area alerts", as
     await mobilePage.getByRole("button", { name: /Notifikasi/ }).click();
     await expect(mobilePage.getByText("Siaran PPL")).toHaveCount(1);
     await expect(mobilePage.getByText("Siaran PPL")).toBeVisible();
-    await expect(mobilePage.getByText("Klaster terverifikasi")).toBeVisible();
+    await expect(mobilePage.getByText("Klaster Padi terverifikasi")).toBeVisible();
     await mobilePage.evaluate(() => {
       Object.defineProperty(Notification, "requestPermission", { configurable: true, value: async () => "denied" });
     });
@@ -446,16 +545,16 @@ test("mobile offline reporting, private photos, live review and area alerts", as
     await expect(mobilePage.getByText("Notifikasi perangkat dinonaktifkan.")).toBeVisible();
     expect(await (await mobile.request.post("/api/push/status", ownsPush)).json()).toEqual({ subscribed: false });
 
-    await officerPage.getByRole("link", { name: "Kembali ke tindak lanjut" }).click();
-    await officerPage.getByRole("link", { name: "Catat tindak lanjut" }).click();
-    await expect(officerPage).toHaveURL(/\/ppl\/follow-ups\/create$/);
+    await officerPage.getByRole("button", { name: "Tutup dialog" }).click();
+    await officerPage.getByRole("button", { name: "Catat tindak lanjut" }).click();
+    await expect(officerPage).toHaveURL(/\/ppl\/follow-ups\?dialog=follow-up$/);
     await officerPage.getByLabel("Kecamatan tindak lanjut").selectOption(point.id);
     await officerPage.getByLabel("Jenis").selectOption("outreach");
     await officerPage.getByLabel("Status tindak lanjut").selectOption("planned");
     await officerPage.getByLabel("Catatan tindak lanjut").fill("Kunjungan uji");
     await officerPage.getByRole("button", { name: "Simpan tindak lanjut" }).click();
     await expect(officerPage.getByText("Tindak lanjut tersimpan.")).toBeVisible();
-    await officerPage.getByRole("link", { name: "Kembali ke tindak lanjut" }).click();
+    await officerPage.getByRole("button", { name: "Tutup dialog" }).click();
     await expect(
       officerPage.getByRole("table", { name: "Tindak lanjut per kecamatan" }).getByText("Kunjungan uji"),
     ).toBeVisible({ timeout: 12_000 });
@@ -472,7 +571,11 @@ test("mobile offline reporting, private photos, live review and area alerts", as
     const followPath = "/api/ppl/follow-ups/history";
     expect((await mobile.request.get(followPath)).status()).toBe(403);
     const followHistory = (await (await staff.request.get(followPath)).json()) as Page<FollowUpEntry>;
-    expect(followHistory.entries.map((entry) => entry.note)).toEqual(["Kunjungan selesai", "Kunjungan uji"]);
+    expect(followHistory.entries.slice(0, 2).map((entry) => entry.note)).toEqual([
+      "Kunjungan selesai",
+      "Kunjungan uji",
+    ]);
+    expect(followHistory.entries.filter((entry) => entry.note === "Kunjungan selesai")).toHaveLength(1);
     await expect(
       officerPage.getByRole("table", { name: "Riwayat tindak lanjut" }).getByText("Kunjungan uji"),
     ).toBeVisible();
@@ -481,10 +584,17 @@ test("mobile offline reporting, private photos, live review and area alerts", as
       .getByRole("navigation", { name: "Navigasi PPL" })
       .getByRole("link", { name: "Antrean laporan" })
       .click();
-    await officerPage.getByLabel("Status laporan").selectOption("verified");
+    await officerPage.getByRole("button", { name: "Filter" }).click();
+    const filterDialog = officerPage.getByRole("dialog", { name: "Filter laporan" });
+    await filterDialog.getByLabel(/Status/).selectOption("verified");
+    await filterDialog.getByRole("button", { name: "Terapkan filter" }).click();
     await officerPage
-      .getByRole("link", { name: `Tinjau Blas daun di ${point.name}` })
+      .getByRole("table", { name: "Antrean laporan" })
+      .getByRole("row")
+      .filter({ hasText: point.name })
+      .filter({ hasText: "Blas daun" })
       .first()
+      .getByRole("button", { name: "Tinjau laporan" })
       .click();
     await officerPage.getByRole("link", { name: "Koreksi keputusan" }).click();
     await officerPage.getByLabel("Keparahan").selectOption("severe");
@@ -496,8 +606,15 @@ test("mobile offline reporting, private photos, live review and area alerts", as
     const reportsPage = await mobile.newPage();
     await reportsPage.goto("/radar/reports");
     const sentReports = reportsPage.getByRole("table", { name: "Laporan terkirim" });
-    await expect(sentReports.getByRole("columnheader", { name: "Saran tindak lanjut" })).toBeVisible();
-    await expect(sentReports.getByRole("cell", { name: /Periksa kembali petak/ }).first()).toBeVisible();
+    await sentReports
+      .getByRole("row")
+      .filter({ hasText: "Ringan" })
+      .first()
+      .getByRole("button", { name: "Lihat detail" })
+      .click();
+    const detailDialog = reportsPage.getByRole("dialog", { name: "Detail laporan" });
+    await expect(detailDialog.getByText("Saran tindak lanjut")).toBeVisible();
+    await expect(detailDialog.getByText(/Periksa kembali petak/)).toBeVisible();
     await reportsPage.close();
     const reviews = `/api/reports/${another}/reviews`;
     await expect
@@ -522,7 +639,11 @@ test("mobile offline reporting, private photos, live review and area alerts", as
       ).toBe(200);
     }
     const recomputed = (await (await mobile.request.get("/api/radar")).json()) as RadarSnapshot;
-    expect(recomputed.summaries.find((row) => row.id === point.id)).toMatchObject({ clustered: false, count: 3 });
+    expect(
+      recomputed.summaries.find(
+        (row) => row.id === point.id && row.crop === "rice" && row.finding === "disease_leaf_blast",
+      ),
+    ).toMatchObject({ clustered: false, count: 3 });
     expect((await (await mobile.request.get("/api/alerts")).json()) as unknown[]).toContainEqual(
       expect.objectContaining({ title: "Koreksi data radar" }),
     );
@@ -532,10 +653,16 @@ test("mobile offline reporting, private photos, live review and area alerts", as
     await mobilePage.route("**/api/push", (route) =>
       route.fulfill({ status: 503, json: { message: "Pembersihan notifikasi gagal." } }),
     );
+    await mobilePage.keyboard.press("Escape");
+    await mobilePage.getByRole("button", { name: "Akun Petani uji, Petani" }).click();
+    await mobilePage.getByRole("region", { name: "Menu akun" }).getByRole("button", { name: "Keluar" }).click();
     const signedOut = mobilePage.waitForResponse(
       (response) => new URL(response.url()).pathname === "/api/auth/sign-out",
     );
-    await mobilePage.getByRole("button", { name: "Keluar", exact: true }).click();
+    await mobilePage
+      .getByRole("alertdialog", { name: "Keluar dari VECTOR?" })
+      .getByRole("button", { name: "Ya, keluar" })
+      .click();
     expect((await signedOut).ok()).toBe(true);
     await expect(mobilePage.getByText("Petani uji", { exact: true })).toBeHidden();
     expect(await (await mobile.request.get("/api/session")).json()).toBeNull();

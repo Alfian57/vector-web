@@ -1,0 +1,268 @@
+name: VECTOR checks
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DATABASE_URL: postgresql://vektor_test:vektor_test@127.0.0.1:5432/vektor_test
+
+concurrency:
+  group: vector-checks-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  static:
+    name: Static checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - uses: actions/cache@v5
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+      - run: bun install --frozen-lockfile
+      - run: bun run lint
+      - run: bun run typecheck
+
+  unit:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - uses: actions/cache@v5
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+      - run: bun install --frozen-lockfile
+      - run: bun run test
+
+  ai-runtime:
+    name: ONNX model runtime
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - uses: actions/cache@v5
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+      - run: bun install --frozen-lockfile
+      - run: bun run test:ai
+
+  integration:
+    name: Integration · ${{ matrix.stage }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        stage:
+          - api-auth-profile
+          - api-reports-radar
+          - api-admin-aid
+          - api-alerts-ai
+          - api-migrations
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - uses: actions/cache@v5
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+      - run: bun install --frozen-lockfile
+      - name: Run integration group on disposable PostGIS
+        env:
+          VEKTOR_TEST_INTEGRATION_STAGE: ${{ matrix.stage }}
+        run: bun run test:integration
+
+  offline-browser:
+    name: Offline browser tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - uses: actions/cache@v5
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+      - run: bun install --frozen-lockfile
+      - run: bun x playwright install --with-deps chromium
+      - name: Run offline harness on disposable PostGIS
+        env:
+          VEKTOR_TEST_INTEGRATION_STAGE: offline
+        run: bun run test:integration
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: offline-browser-results
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  build:
+    name: Production build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - uses: actions/cache@v5
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+      - run: bun install --frozen-lockfile
+      - run: bun run build
+      - name: Package the production build for browser shards
+        run: tar -czf next-build.tar.gz --exclude='.next/cache' .next public/sw.js public/maplibre-worker.mjs
+      - uses: actions/upload-artifact@v7
+        with:
+          name: next-production-build
+          path: next-build.tar.gz
+          if-no-files-found: error
+          retention-days: 1
+
+  e2e-chromium:
+    name: Chromium E2E shard ${{ matrix.shard }}/4
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    services:
+      postgres:
+        image: postgis/postgis:17-3.5
+        env:
+          POSTGRES_USER: vektor_test
+          POSTGRES_PASSWORD: vektor_test
+          POSTGRES_DB: vektor_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U vektor_test -d vektor_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - uses: actions/cache@v5
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+      - run: bun install --frozen-lockfile
+      - uses: actions/download-artifact@v8
+        with:
+          name: next-production-build
+      - run: tar -xzf next-build.tar.gz
+      - run: bun x playwright install --with-deps chromium
+      - name: Run isolated production E2E shard
+        env:
+          DATABASE_URL: postgresql://vektor_test:vektor_test@127.0.0.1:5432/vektor_test
+          E2E_BASE_URL: http://127.0.0.1:3000
+          E2E_SHARD: ${{ matrix.shard }}/4
+          NODE_ENV: production
+        run: bun run test:e2e:ci
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: e2e-chromium-shard-${{ matrix.shard }}
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  e2e-webkit:
+    name: WebKit smoke
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgis/postgis:17-3.5
+        env:
+          POSTGRES_USER: vektor_test
+          POSTGRES_PASSWORD: vektor_test
+          POSTGRES_DB: vektor_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U vektor_test -d vektor_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - uses: actions/cache@v5
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+      - run: bun install --frozen-lockfile
+      - uses: actions/download-artifact@v8
+        with:
+          name: next-production-build
+      - run: tar -xzf next-build.tar.gz
+      - run: bun x playwright install --with-deps webkit
+      - name: Run WebKit public-page smoke
+        env:
+          DATABASE_URL: postgresql://vektor_test:vektor_test@127.0.0.1:5432/vektor_test
+          E2E_BASE_URL: http://127.0.0.1:3000
+          E2E_PROJECT: webkit
+          E2E_SMOKE_ONLY: "1"
+          NODE_ENV: production
+        run: bun run test:e2e:ci
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: e2e-webkit-results
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7

@@ -1,0 +1,13 @@
+{
+  "name": "ConvNeXt-Tiny multi-head plant classifier",
+  "source": "https://github.com/Rafli0m/vector-AI.git",
+  "sourceCommit": "a0e2441ff00b396f8a96247bb15b4e63a10ddb7d",
+  "model": {
+    "file": "plant_convnext_multihead.onnx",
+    "sha256": "b5a3f505c3c7a79ae0fcaa524e942ad850e78b93ecb230e43595dd12307ad783"
+  },
+  "labels": {
+    "file": "label_maps.json",
+    "sha256": "9dfa641650b5f363f947396b431279c5b850af116fe5ea2f2c54275a2a861ae4"
+  }
+}

@@ -8,13 +8,13 @@ Jalankan dari root `vector-web`:
 
 | Perintah | Cakupan | Prasyarat |
 |---|---|---|
-| `bun run test:ai` | Memuat ONNX di ONNX Runtime CPU, mencoba JPEG/PNG/WebP dan input rusak, memeriksa bentuk keluaran serta HMAC bukti yang terikat ke foto dan pemilik. | Checkout sibling `vector-ai` berisi model dan `label_maps.json`, atau atur `PLANT_AI_MODEL_PATH` dan `PLANT_AI_LABEL_MAPS_PATH`. |
+| `bun run test:ai` | Memuat ONNX di ONNX Runtime CPU, mencoba JPEG/PNG/WebP dan input rusak, memeriksa bentuk keluaran serta HMAC bukti yang terikat ke foto dan pemilik. | Model dan label map terikat versi di `models/plant-disease`; ONNX Runtime CPU tersedia dari dependency proyek. |
 | `bun run test:integration` | Tes API nyata untuk akses Petani/PPL, format dan ukuran file, prediksi konkuren, bukti laporan, ownership, laporan tanpa AI valid, dan keputusan PPL. Runner juga menjalankan tes browser form AI dengan endpoint tiruan. | Docker, PostGIS, dan Chromium tersedia. Runner memakai database test disposable, bukan database pengembangan. |
 | `bun run test:e2e` | Suite browser aplikasi; tes AI memeriksa saran opsional dan fallback manual dengan respons tiruan. | Server E2E, akun/database test, serta stub Fonnte mengikuti [petunjuk E2E di README](../../README.md#pemeriksaan). |
 
-Untuk mengulang satu tahap pada environment disposable yang sama, gunakan `VEKTOR_TEST_INTEGRATION_STAGE=api`, `offline`, atau `ai-browser` sebelum `bun run test:integration`. Default `all` menjalankan ketiga tahap.
+Untuk mengulang satu tahap, gunakan `VEKTOR_TEST_INTEGRATION_STAGE=api-auth-profile`, `api-reports-radar`, `api-admin-aid`, `api-alerts-ai`, `api-migrations`, `offline`, atau `ai-browser` sebelum `bun run test:integration`. Setiap job CI memulai database disposable sendiri. Default lokal `all` menjalankan seluruh tahap yang tersedia.
 
-`test:ai` memakai model lokal, tidak memerlukan dataset training. Tes E2E menyimulasikan response endpoint supaya hasil UI stabil; tes integrasi memanggil ONNX sebenarnya.
+`test:ai` memakai model repository dan tidak memerlukan dataset training. Tes E2E menyimulasikan respons endpoint supaya hasil UI stabil; tes integrasi memanggil ONNX sebenarnya.
 
 ## Evaluasi terlabel pada test split
 
@@ -30,7 +30,7 @@ dataset_split/
 Jalankan evaluasi penuh dengan:
 
 ```sh
-PLANT_AI_TEST_DATA_DIR=../vector-ai/dataset_split \
+PLANT_AI_TEST_DATA_DIR=/path/to/dataset_split \
 PLANT_AI_EVALUATION_OUT=artifacts/plant-ai-evaluation.json \
 bun run ai:evaluate
 ```
@@ -57,7 +57,7 @@ Perbandingan tensor server dengan transformasi validasi PyTorch dapat dijalankan
 python scripts/compare-plant-ai-preprocessing.py path/to/photo.jpg
 ```
 
-Skrip melaporkan selisih maksimum, p99, rata-rata, dan persetujuan nilai tensor. Tetapkan `PLANT_AI_PREPROCESS_MAX_ABS_ERROR` setelah mengevaluasi toleransi yang sesuai untuk resize Pillow/Sharp; jangan menyalin batas numerik tanpa memeriksa perbedaan hasil pada foto representatif. Uji beberapa rasio aspek dan orientasi EXIF, bukan hanya satu gambar.
+Skrip melaporkan selisih maksimum, p99, rata-rata, dan persetujuan nilai tensor. Label map diambil dari repository. Kode transformasi PyTorch pembanding memerlukan checkout sumber `vector-ai`; atur `VECTOR_AI_SOURCE_DIR` jika lokasinya bukan `../vector-ai`. Tetapkan `PLANT_AI_PREPROCESS_MAX_ABS_ERROR` setelah mengevaluasi toleransi yang sesuai untuk resize Pillow/Sharp; jangan menyalin batas numerik tanpa memeriksa perbedaan hasil pada foto representatif. Uji beberapa rasio aspek dan orientasi EXIF, bukan hanya satu gambar.
 
 ## Foto luar domain
 

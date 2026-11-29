@@ -47,12 +47,10 @@ services:
     ports:
       - "127.0.0.1:3000:3000"
     environment:
-      PLANT_AI_MODEL_PATH: /models/plant_convnext_multihead.onnx
-      PLANT_AI_LABEL_MAPS_PATH: /models/label_maps.json
+      PLANT_AI_MODEL_PATH: /app/models/plant-disease/plant_convnext_multihead.onnx
+      PLANT_AI_LABEL_MAPS_PATH: /app/models/plant-disease/label_maps.json
     volumes:
       - uploads:/app/uploads
-      - ../../vector-ai/checkpoints/plant_convnext_multihead.onnx:/models/plant_convnext_multihead.onnx:ro
-      - ../../vector-ai/checkpoints/label_maps.json:/models/label_maps.json:ro
     restart: unless-stopped
   worker:
     <<: *app

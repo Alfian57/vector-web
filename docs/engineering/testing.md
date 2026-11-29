@@ -38,6 +38,8 @@ Skrip `bun run test:integration` menjalankan database PostGIS dan server Next.js
 
 Pengujian model ONNX, endpoint AI, evaluasi test split, preprocessing, foto luar domain, dan benchmark tercantum di [panduan pengujian AI tanaman](plant-ai-testing.md).
 
+Pembagian job GitHub Actions, tahap integrasi, shard browser, benchmark manual, dan batas fixture CI dijelaskan di [panduan CI](ci.md).
+
 
 ## Penerapan pada stack yang terdeteksi
 

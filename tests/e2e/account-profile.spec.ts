@@ -3,6 +3,7 @@ import { hashPassword } from "better-auth/crypto";
 import sharp from "sharp";
 import { expect, test } from "@playwright/test";
 import { db } from "../../lib/server/db";
+import { testClientIp } from "./helpers/pilot-fixtures";
 
 const baseURL = process.env.E2E_BASE_URL ?? "http://localhost:3000";
 const origin = new URL(baseURL).origin;
@@ -42,7 +43,10 @@ test.afterAll(async () => {
 for (const entry of dashboardRoles) {
   test(`the ${entry.role} dashboard can manage its profile and confirm logout`, async ({ browser }) => {
     const user = await createAccount(entry.role, entry.name);
-    const context = await browser.newContext({ baseURL });
+    const context = await browser.newContext({
+      baseURL,
+      extraHTTPHeaders: { "x-forwarded-for": testClientIp(user.id) },
+    });
     try {
       const signIn = await context.request.post("/api/auth/sign-in/email", {
         headers: { origin },
@@ -63,7 +67,7 @@ for (const entry of dashboardRoles) {
       await expect(page.getByRole("heading", { name: "Profil akun" })).toBeVisible();
       await page.getByRole("textbox", { name: /Nama/ }).fill(`${entry.name} Baru`);
       await page.getByRole("button", { name: "Simpan nama" }).click();
-      await expect(page.getByRole("status").filter({ hasText: "Nama berhasil diperbarui" })).toBeVisible();
+      await expect(page.getByRole("dialog", { name: "Nama berhasil diperbarui." })).toBeVisible();
 
       if (entry.role === "farmer") {
         const avatar = await sharp({
@@ -71,7 +75,7 @@ for (const entry of dashboardRoles) {
         })
           .png()
           .toBuffer();
-        await page.getByLabel("Pilih foto profil (opsional)").setInputFiles({
+        await page.locator("#profile-avatar-file").setInputFiles({
           name: "avatar.png",
           mimeType: "image/png",
           buffer: avatar,
@@ -80,7 +84,7 @@ for (const entry of dashboardRoles) {
         await expect(cropDialog).toBeVisible();
         await cropDialog.getByRole("button", { name: "Putar 90 derajat ke kanan" }).click();
         await cropDialog.getByRole("button", { name: "Gunakan foto ini" }).click();
-        await expect(page.getByRole("status").filter({ hasText: "Foto profil berhasil diperbarui" })).toBeVisible();
+        await expect(page.getByRole("dialog", { name: "Foto profil berhasil diperbarui." })).toBeVisible();
       }
 
       await page.getByRole("link", { name: "Kembali ke dashboard" }).click();
@@ -117,10 +121,13 @@ for (const entry of dashboardRoles) {
   });
 }
 
-test("admin uses standalone account and article forms with their parent menu active", async ({ browser }) => {
+test("admin manages account access and article forms with their parent menu active", async ({ browser }) => {
   const admin = await createAccount("admin", "Admin Rute Uji");
   const farmer = await createAccount("farmer", "Petani Akses Uji");
-  const context = await browser.newContext({ baseURL });
+  const context = await browser.newContext({
+    baseURL,
+    extraHTTPHeaders: { "x-forwarded-for": testClientIp(admin.id) },
+  });
   const title = `Artikel rute uji ${randomUUID()}`;
   try {
     const signIn = await context.request.post("/api/auth/sign-in/email", {
@@ -130,40 +137,49 @@ test("admin uses standalone account and article forms with their parent menu act
     expect(signIn.ok(), await signIn.text()).toBeTruthy();
     const page = await context.newPage();
     await page.goto(`/admin/accounts?q=${encodeURIComponent(farmer.email)}`);
-    await page
+    const farmerRow = page
       .getByRole("table", { name: "Akun dan akses" })
-      .getByRole("link", { name: `Kelola akses ${farmer.name}` })
-      .click();
-    await expect(page).toHaveURL(`/admin/accounts/${farmer.id}`);
+      .getByRole("row")
+      .filter({ hasText: farmer.name });
     const nav = page.getByRole("navigation", { name: "Navigasi admin" });
     await expect(nav.getByRole("link", { name: "Akun dan akses" })).toHaveAttribute("aria-current", "page");
-    await page.getByLabel("Peran baru").selectOption("officer");
-    await page.getByRole("button", { name: "Simpan peran" }).click();
+    await farmerRow.getByRole("button", { name: "Kelola akses" }).click();
+    const accessDialog = page.getByRole("dialog", { name: "Kelola akses" });
+    await expect(accessDialog).toContainText(farmer.name);
+    await accessDialog.getByLabel("Peran baru").selectOption("officer");
+    await accessDialog.getByRole("button", { name: "Simpan peran" }).click();
     await expect(page.getByText("Perubahan akses tersimpan.")).toBeVisible();
-    await page.getByLabel("Alasan").fill("Uji akses sementara");
-    await page.getByRole("button", { name: "Nonaktifkan", exact: true }).click();
-    await page.getByRole("button", { name: "Konfirmasi penonaktifan" }).click();
-    await expect(page.getByRole("button", { name: "Aktifkan akun" })).toBeVisible();
+    await accessDialog.getByLabel("Alasan").fill("Uji akses sementara");
+    await accessDialog.getByRole("button", { name: "Nonaktifkan", exact: true }).click();
+    await accessDialog.getByRole("button", { name: "Konfirmasi penonaktifan" }).click();
+    await expect(accessDialog.getByRole("button", { name: "Aktifkan akun" })).toBeVisible();
+    await accessDialog.getByRole("button", { name: "Tutup dialog akses" }).click();
+    await expect(accessDialog).toBeHidden();
 
     await nav.getByRole("link", { name: "Edukasi", exact: true }).click();
-    await page.getByRole("link", { name: "Artikel baru" }).click();
-    await expect(page).toHaveURL(/\/admin\/education\/create$/);
     await expect(nav.getByRole("link", { name: "Edukasi", exact: true })).toHaveAttribute("aria-current", "page");
-    await page.getByLabel("Judul", { exact: false }).fill(title);
-    await page.getByLabel("Kategori").fill("Pemantauan padi");
-    await page.getByRole("textbox", { name: /Ringkasan/ }).fill("Panduan memeriksa gejala pada tanaman padi.");
-    await page.getByLabel("Isi panduan", { exact: true }).fill("Amati gejala pada daun dan periksa kondisi petak.");
-    await page.getByRole("button", { name: "Simpan draf", exact: true }).click();
-    await expect(page).toHaveURL(/\/admin\/education\/[^/]+\/edit/);
-    await expect(page.getByText("Draf artikel berhasil disimpan.")).toBeVisible();
+    await page.getByRole("button", { name: "Artikel baru" }).click();
+    const editorDialog = page.getByRole("dialog", { name: "Artikel baru" });
+    await expect(editorDialog).toBeVisible();
+    await expect(page).toHaveURL(/\/admin\/education\?create=1$/);
+    await editorDialog.getByLabel("Judul", { exact: false }).fill(title);
+    await editorDialog.getByLabel("Kategori").fill("Pemantauan padi");
+    await editorDialog.getByRole("textbox", { name: /Ringkasan/ }).fill("Panduan memeriksa gejala pada tanaman padi.");
+    await editorDialog.getByLabel("Isi panduan", { exact: true }).fill("Amati gejala pada daun dan periksa kondisi petak.");
+    await editorDialog.getByRole("button", { name: "Simpan draf", exact: true }).click();
+    await expect(page).toHaveURL(/\/admin\/education\?edit=[^&]+$/);
+    await expect(page.getByRole("dialog", { name: "Draf artikel berhasil disimpan." })).toBeVisible();
     await page.reload();
-    await expect(page.getByLabel("Judul", { exact: false })).toHaveValue(title);
+    const savedEditorDialog = page.getByRole("dialog", { name: "Sunting artikel" });
+    await expect(savedEditorDialog.getByLabel("Judul", { exact: false })).toHaveValue(title);
 
-    const articleId = new URL(page.url()).pathname.split("/")[3];
-    await page.goto(`/admin/education?article=${articleId}`);
-    await expect(page).toHaveURL(`/admin/education/${articleId}/edit`);
-    await page.getByRole("button", { name: "Arsipkan", exact: true }).click();
-    await page.getByRole("dialog").getByRole("button", { name: "Arsipkan artikel" }).click();
+    const articleId = new URL(page.url()).searchParams.get("edit");
+    expect(articleId).toBeTruthy();
+    await savedEditorDialog.getByRole("button", { name: "Arsipkan", exact: true }).click();
+    await page
+      .getByRole("dialog", { name: "Arsipkan artikel?" })
+      .getByRole("button", { name: "Arsipkan artikel" })
+      .click();
     await expect(page.getByRole("table", { name: "Daftar artikel" }).getByRole("cell", { name: title })).toBeVisible();
   } finally {
     await context.close();

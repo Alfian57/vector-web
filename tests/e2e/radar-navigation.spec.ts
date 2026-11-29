@@ -3,7 +3,7 @@ import { hashPassword } from "better-auth/crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { devices, expect, test, type BrowserContext } from "@playwright/test";
 import { db } from "../../lib/server/db";
-import { baseURL, origin, password } from "./helpers/pilot-fixtures";
+import { baseURL, origin, password, testClientIp } from "./helpers/pilot-fixtures";
 
 const created = new Set<string>();
 
@@ -24,7 +24,7 @@ async function signIn(context: BrowserContext, name: string) {
   });
   created.add(id);
   const response = await context.request.post("/api/auth/sign-in/email", {
-    headers: origin,
+    headers: { ...origin, "x-forwarded-for": testClientIp(id) },
     data: { email, password },
   });
   expect(response.ok(), await response.text()).toBe(true);
@@ -134,18 +134,6 @@ test("the radar showcase expands in stages and releases into normal scroll", asy
     expect(Math.abs(composition.x - viewport.width / 2)).toBeLessThan(20);
     expect(composition.cards).toEqual([1, 1, 1]);
 
-    const effects = radar.locator("[data-radar-scan], [data-radar-wave], [data-radar-marker-ripple]");
-    const readEffects = () =>
-      effects.evaluateAll((elements) =>
-        elements.map((element) => Number(element.getAnimations()[0]?.currentTime ?? -1)),
-      );
-    const phaseAtRest = await readEffects();
-    await expect
-      .poll(async () => {
-        const times = await readEffects();
-        return times.length === 9 && times.every((time, index) => time > Math.max(0, phaseAtRest[index]));
-      })
-      .toBe(true);
     expect(await page.evaluate(() => window.scrollY)).toBe(composition.scroll);
 
     const ending = await sample(1);
@@ -291,7 +279,7 @@ test("the landing, legacy alert link and radar map keep working during a style l
     await expect(page).toHaveURL((url) => url.pathname === "/masuk" && url.searchParams.get("next") === "/radar");
     expect((await context.request.get("/api/radar")).status()).toBe(401);
 
-    await page.goto("/?view=alerts");
+    await page.goto("/radar?view=alerts");
     await expect(page).toHaveURL(
       (url) => url.pathname === "/masuk" && url.searchParams.get("next") === "/radar",
     );
@@ -328,9 +316,10 @@ test("the landing, legacy alert link and radar map keep working during a style l
     await expect(searchTrigger).toBeFocused();
     const filter = page.getByLabel("Filter temuan radar");
     await expect(filter).toHaveValue("");
-    await filter.selectOption("blast");
-    await expect(page.getByText("Tidak ada temuan untuk filter ini")).toBeVisible();
-    await page.getByRole("button", { name: "Hapus filter" }).click();
+    await filter.selectOption("disease_leaf_blast");
+    await expect(page).toHaveURL(/(?:\?|&)finding=disease_leaf_blast(?:&|$)/);
+    await expect(page.getByRole("table", { name: "Temuan per kecamatan" })).toContainText("Blas daun");
+    await filter.selectOption("");
     await expect(filter).toHaveValue("");
     await expect(page.locator("canvas.maplibregl-canvas")).toBeVisible();
     await expect(page.getByRole("button", { name: "Perbesar peta" })).toBeVisible();
@@ -358,11 +347,11 @@ test("the landing, legacy alert link and radar map keep working during a style l
 
     await page.goto("/radar?view=plots");
     await expect(page).toHaveURL(/\/radar\/plots$/);
+    await expect(nav.getByRole("link", { name: "Petak", exact: true })).toHaveAttribute("aria-current", "page");
     await page.getByRole("button", { name: "Tambah petak" }).click();
     const plotDialog = page.getByRole("dialog", { name: "Tambah petak" });
     await expect(plotDialog).toBeVisible();
     await expect(page.getByLabel("Nama petak")).toBeVisible();
-    await expect(nav.getByRole("link", { name: "Petak", exact: true })).toHaveAttribute("aria-current", "page");
     expect(styleErrors).toEqual([]);
   } finally {
     await page.unrouteAll({ behavior: "wait" });

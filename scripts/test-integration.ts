@@ -19,9 +19,25 @@ const nextDistDir = ".next-integration";
 const testDbUrl = `postgresql://vektor_test:vektor_test@127.0.0.1:${testPgPort}/vektor_test`;
 const baseURL = `http://127.0.0.1:${appPort}`;
 const integrationStage = process.env.VEKTOR_TEST_INTEGRATION_STAGE ?? "all";
-const integrationStages = new Set(["all", "api", "offline", "ai-browser"]);
+const integrationFiles: Record<string, string[]> = {
+  "api-auth-profile": [
+    "tests/integration/access-privacy.test.ts",
+    "tests/integration/profile.test.ts",
+    "tests/integration/whatsapp-auth.test.ts",
+  ],
+  "api-reports-radar": [
+    "tests/integration/reports-offline.test.ts",
+    "tests/integration/radar-verification.test.ts",
+  ],
+  "api-admin-aid": ["tests/integration/admin-education-logs.test.ts", "tests/integration/aid-transactions.test.ts"],
+  "api-alerts-ai": ["tests/integration/alerts-worker.test.ts", "tests/integration/plant-ai.test.ts"],
+  "api-migrations": ["tests/integration/migrations-seed.test.ts"],
+};
+const integrationStages = new Set(["all", "api", ...Object.keys(integrationFiles), "offline", "ai-browser"]);
 if (!integrationStages.has(integrationStage)) {
-  throw new Error(`Invalid VEKTOR_TEST_INTEGRATION_STAGE=${integrationStage}; use all, api, offline, or ai-browser.`);
+  throw new Error(
+    `Invalid VEKTOR_TEST_INTEGRATION_STAGE=${integrationStage}; use all, api, ${Object.keys(integrationFiles).join(", ")}, offline, or ai-browser.`,
+  );
 }
 
 async function runChecked(command: string[], env: Record<string, string | undefined>) {
@@ -131,9 +147,18 @@ try {
   });
   await waitForServer(baseURL);
 
-  if (integrationStage === "all" || integrationStage === "api") {
+  if (integrationStage === "all" || integrationStage === "api" || integrationFiles[integrationStage]) {
     console.log("Running non-UI API, DB, worker, and migration integration tests...");
-    await runChecked([bun, "test", "tests/integration", "--timeout", "45000"], runtimeEnv);
+    await runChecked(
+      [
+        bun,
+        "test",
+        ...(integrationFiles[integrationStage] ?? ["tests/integration"]),
+        "--timeout",
+        "45000",
+      ],
+      runtimeEnv,
+    );
   }
 
   if (integrationStage === "all" || integrationStage === "offline") {
