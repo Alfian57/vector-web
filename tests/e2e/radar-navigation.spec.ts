@@ -430,14 +430,12 @@ test("the mobile dashboard reserves its bottom navigation and gives a retry afte
       }),
     );
     await nav.getByRole("link", { name: "Laporan saya", exact: true }).click();
-    const table = page.getByRole("table", { name: "Laporan terkirim" });
-    await expect(table).toBeVisible();
+    const receivedReports = page.getByRole("list", { name: "Laporan terkirim" });
+    await expect(receivedReports).toBeVisible();
     expect(
-      await table.evaluate((element) => {
-        const scroller = element.parentElement;
+      await receivedReports.evaluate((element) => {
         return Boolean(
-          scroller &&
-          scroller.scrollWidth <= scroller.clientWidth &&
+          element.scrollWidth <= element.clientWidth &&
           document.documentElement.scrollWidth <= window.innerWidth,
         );
       }),
