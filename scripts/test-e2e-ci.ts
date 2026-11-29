@@ -1,5 +1,6 @@
 import { assertSafeTestDatabase } from "../tests/integration/helpers/test-environment";
 import { appendFile } from "node:fs/promises";
+import { generateVAPIDKeys } from "web-push";
 
 const bun = process.execPath;
 const node = "node";
@@ -19,6 +20,13 @@ if (database.dbName !== "vektor_test") throw new Error("CI E2E requires the dedi
 if (!shard && !smokeOnly && !benchmarkOnly) throw new Error("Set E2E_SHARD to a Playwright shard such as 1/4.");
 if (project !== "chromium" && project !== "webkit") throw new Error("E2E_PROJECT must be chromium or webkit.");
 
+const configuredPublicKey = process.env.VAPID_PUBLIC_KEY?.trim();
+const configuredPrivateKey = process.env.VAPID_PRIVATE_KEY?.trim();
+const vapid =
+  configuredPublicKey && configuredPrivateKey
+    ? { publicKey: configuredPublicKey, privateKey: configuredPrivateKey }
+    : generateVAPIDKeys();
+
 const runtimeEnv = {
   ...process.env,
   NODE_ENV: "production",
@@ -29,9 +37,9 @@ const runtimeEnv = {
   E2E_BASE_URL: baseURL,
   VEKTOR_E2E_SEED: "1",
   VEKTOR_E2E_SEED_URL: process.env.DATABASE_URL,
-  VAPID_PUBLIC_KEY: process.env.VAPID_PUBLIC_KEY ?? "",
-  VAPID_PRIVATE_KEY: process.env.VAPID_PRIVATE_KEY ?? "",
-  VAPID_SUBJECT: process.env.VAPID_SUBJECT ?? "mailto:e2e@vektor.invalid",
+  VAPID_PUBLIC_KEY: vapid.publicKey,
+  VAPID_PRIVATE_KEY: vapid.privateKey,
+  VAPID_SUBJECT: process.env.VAPID_SUBJECT?.trim() || "mailto:e2e@vektor.invalid",
   PLANT_AI_BENCH_URL: baseURL,
   PLANT_AI_BENCH_EMAIL: process.env.PLANT_AI_BENCH_EMAIL ?? "gading@gmail.com",
   PLANT_AI_BENCH_PASSWORD: process.env.PLANT_AI_BENCH_PASSWORD ?? "password",
