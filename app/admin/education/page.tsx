@@ -5,7 +5,6 @@ import { adminEducationPath } from "@/lib/routes";
 import { getEducationForAdmin, listEducationForAdmin } from "@/lib/server/education";
 import { RequestError } from "@/lib/server/http";
 import { paginationPageNumbers } from "@/lib/pagination";
-import { tw } from "@/lib/tw";
 import { recordAdminPage } from "../protected-page";
 import { EducationPanel } from "./panel";
 import { pageQueryValue, parsePageIndex } from "@/lib/query-state";
@@ -79,25 +78,17 @@ async function AdminEducationContent({
             : "";
 
   return (
-    <>
-      <header className={tw("admin-heading")}>
-        <div>
-          <h1>Artikel edukasi</h1>
-          <p>Kelola materi pengamatan dan panduan yang tersedia di pusat edukasi.</p>
-        </div>
-      </header>
-      <EducationPanel
-        key={editId ? `edit:${editId}` : query.create === "1" ? "create" : "list"}
-        entries={data.entries}
-        status={status}
-        page={page}
-        hasMore={data.hasMore}
-        totalPages={data.totalPages ?? 0}
-        pageHrefs={pageHrefs}
-        initialSelectedArticle={initialSelectedArticle}
-        initialCreateOpen={query.create === "1"}
-        initialNotice={initialNotice}
-      />
-    </>
+    <EducationPanel
+      key={editId ? `edit:${editId}` : query.create === "1" ? "create" : "list"}
+      entries={data.entries}
+      status={status}
+      page={page}
+      hasMore={data.hasMore}
+      totalPages={data.totalPages ?? 0}
+      pageHrefs={pageHrefs}
+      initialSelectedArticle={initialSelectedArticle}
+      initialCreateOpen={query.create === "1"}
+      initialNotice={initialNotice}
+    />
   );
 }

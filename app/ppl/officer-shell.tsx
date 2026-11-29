@@ -35,7 +35,7 @@ export function OfficerShell({ account, children }: { account: Account; children
       whatsappHref={!account.whatsappLinked ? `${whatsappLinkPath}&next=${encodeURIComponent(pathname)}` : undefined}
       status={
         <span
-          className={`dashboard-connection${connection === "live" ? "" : "dashboard-connection--offline"}`}
+          className={`dashboard-connection${connection === "live" ? "" : " dashboard-connection--offline"}`}
           role="status"
         >
           <Radio size={15} aria-hidden="true" />{" "}

@@ -6,6 +6,7 @@ import type { AccountRole, ActivityLog } from "@/lib/domain";
 import { ApiError, apiData } from "@/lib/client";
 import { activityLogSchema, pageSchema } from "@/lib/api-contracts";
 import { DashboardSkeleton, DashboardState } from "@/app/_components/dashboard-state";
+import { DashboardPageHeading } from "@/app/_components/dashboard-page-heading";
 import { DataTable } from "@/app/_components/data-table";
 import { Pagination } from "@/app/_components/pagination";
 import { LogFiltersDialog, type LogFilters } from "./filters-dialog";
@@ -18,6 +19,8 @@ const roleLabels: Record<AccountRole, string> = {
   officer: "Petugas PPL",
   admin: "Admin",
 };
+const logsPageSchema = pageSchema(activityLogSchema);
+const categories = new Set(["account", "education", "page", "worker", "auth", "api"]);
 
 export function LogsPanel({
   initial,
@@ -38,20 +41,19 @@ export function LogsPanel({
   const query = rawQuery.trim().slice(0, 100);
   const account = rawAccount.trim().slice(0, 100);
   const kind = rawKind === "audit" || rawKind === "system" ? rawKind : "";
-  const categories = new Set(["account", "education", "page", "worker", "auth", "api"]);
   const category = categories.has(rawCategory) ? rawCategory : "";
   const from = dateOnlyToJakartaIso(rawFrom, "start") ? rawFrom : "";
   const to = dateOnlyToJakartaIso(rawTo, "end") ? rawTo : "";
   const page = parsePageIndex(rawPage);
   const [hasMore, setHasMore] = useState(false);
   const [totalPages, setTotalPages] = useState(initialTotalPages);
-  const [issue, setIssue] = useState("");
-  const [loading, setLoading] = useState(false);
   const [reload, setReload] = useState(0);
+  const [completedRequest, setCompletedRequest] = useState<{ key: string; issue?: string }>();
+  const requestKey = JSON.stringify([page, query, account, kind, category, from, to, reload]);
+  const loading = completedRequest?.key !== requestKey;
+  const issue = loading ? "" : completedRequest.issue ?? "";
 
   function retry() {
-    setIssue("");
-    setLoading(true);
     setReload((value) => value + 1);
   }
 
@@ -111,40 +113,38 @@ export function LogsPanel({
     const toIso = dateOnlyToJakartaIso(to, "end");
     if (fromIso) params.set("from", fromIso);
     if (toIso) params.set("to", toIso);
-    setIssue("");
-    setLoading(true);
-    void apiData(`admin/logs?${params}`, pageSchema(activityLogSchema), { signal: controller.signal })
+    void apiData(`admin/logs?${params}`, logsPageSchema, { signal: controller.signal })
       .then((result) => {
         if (controller.signal.aborted) return;
         setLogs(result.entries);
         setHasMore(result.hasMore);
         setTotalPages(result.totalPages);
-        setIssue("");
-        setLoading(false);
+        setCompletedRequest({ key: requestKey });
       })
       .catch((error: unknown) => {
         if (!controller.signal.aborted) {
-          setIssue(error instanceof ApiError ? error.message : "Log belum tersedia.");
-          setLoading(false);
+          setCompletedRequest({
+            key: requestKey,
+            issue: error instanceof ApiError ? error.message : "Log belum tersedia.",
+          });
         }
       });
     return () => controller.abort();
-  }, [page, query, account, kind, category, from, to, reload]);
+  }, [page, query, account, kind, category, from, to, requestKey]);
 
   useEffect(() => {
-    if (totalPages === undefined || page < totalPages) return;
+    if (loading || totalPages === undefined || page < totalPages) return;
     patchBrowserQuery({ page: pageQueryValue(Math.max(0, totalPages - 1)) }, "replace");
-  }, [page, totalPages]);
+  }, [loading, page, totalPages]);
 
   return (
     <>
-      <div className="dashboard-admin-filter-toolbar">
-        <LogFiltersDialog
-          filters={{ query, account, kind, category, from, to }}
-          onApply={applyFilters}
-        />
-      </div>
-      <section className={tw("admin-panel")} aria-label="Log aktivitas">
+      <DashboardPageHeading
+        title="Log aktivitas"
+        description="Log disimpan selama 90 hari."
+        actions={<LogFiltersDialog filters={{ query, account, kind, category, from, to }} onApply={applyFilters} />}
+      />
+      <section className={tw("admin-panel dashboard-staff-table-panel")} aria-label="Log aktivitas">
         {issue && (
           <DashboardState
             kind="error"
@@ -215,10 +215,7 @@ export function LogsPanel({
           hasNext={hasMore}
           totalPages={totalPages}
           busy={loading}
-          onPage={(nextPage) => {
-            setLoading(true);
-            patchBrowserQuery({ page: pageQueryValue(nextPage) });
-          }}
+          onPage={(nextPage) => patchBrowserQuery({ page: pageQueryValue(nextPage) })}
         />
       </section>
     </>

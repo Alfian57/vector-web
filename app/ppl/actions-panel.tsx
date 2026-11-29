@@ -4,8 +4,8 @@ import { useSearchParams } from "next/navigation";
 import { useEffect } from "react";
 import { formatDate, type FollowUp, type FollowUpEntry } from "@/lib/domain";
 import { followUpEntrySchema, followUpSchema, pageSchema } from "@/lib/api-contracts";
-import { officerFollowUpsPath } from "@/lib/routes";
 import { tw } from "@/lib/tw";
+import { DashboardPageHeading } from "../_components/dashboard-page-heading";
 import { DashboardSkeleton, DashboardState } from "../_components/dashboard-state";
 import { DashboardFormDialog } from "../_components/dashboard-form-dialog";
 import { DataTable } from "../_components/data-table";
@@ -62,45 +62,44 @@ export function ActionsPanel() {
 
   return (
     <>
-      <div className={tw("page-heading")}>
-        <div>
-          <h1>Siaran dan tindak lanjut</h1>
-          <p>Penyuluhan dan bantuan yang dicatat per kecamatan.</p>
-        </div>
-        <div className={tw("button-row")}>
-          <DashboardFormDialog
-            open={dialog === "broadcast"}
-            onOpenChange={(open) => changeDialog(open ? "broadcast" : null)}
-            trigger={
-              <button type="button" className={tw("secondary")}>
-                Kirim siaran
-              </button>
-            }
-            title="Kirim siaran"
-            description="Pilih kecamatan dan tulis informasi yang ingin diterima petani."
-          >
-            <FollowUpForm broadcast onSaved={retry} />
-          </DashboardFormDialog>
-          <DashboardFormDialog
-            open={dialog === "follow-up"}
-            onOpenChange={(open) => changeDialog(open ? "follow-up" : null)}
-            trigger={
-              <button type="button" className={tw("primary")}>
-                Catat tindak lanjut
-              </button>
-            }
-            title="Catat tindak lanjut"
-            description="Catat penyuluhan atau bantuan untuk kecamatan."
-          >
-            <FollowUpForm onSaved={retry} />
-          </DashboardFormDialog>
-        </div>
-      </div>
+      <DashboardPageHeading
+        title="Siaran dan tindak lanjut"
+        actions={
+          <>
+            <DashboardFormDialog
+              open={dialog === "broadcast"}
+              onOpenChange={(open) => changeDialog(open ? "broadcast" : null)}
+              trigger={
+                <button type="button" className={tw("secondary")}>
+                  Kirim siaran
+                </button>
+              }
+              title="Kirim siaran"
+              description="Pilih kecamatan dan tulis informasi yang ingin diterima petani."
+            >
+              <FollowUpForm broadcast onSaved={retry} />
+            </DashboardFormDialog>
+            <DashboardFormDialog
+              open={dialog === "follow-up"}
+              onOpenChange={(open) => changeDialog(open ? "follow-up" : null)}
+              trigger={
+                <button type="button" className={tw("primary")}>
+                  Catat tindak lanjut
+                </button>
+              }
+              title="Catat tindak lanjut"
+              description="Catat penyuluhan atau bantuan untuk kecamatan."
+            >
+              <FollowUpForm onSaved={retry} />
+            </DashboardFormDialog>
+          </>
+        }
+      />
       <section className="dashboard-table-section" aria-label="Tindak lanjut per kecamatan">
         <header className="dashboard-table-heading">
           <h2>Tindak lanjut per kecamatan</h2>
         </header>
-        <div className={tw("panel")}>
+        <div className={tw("panel dashboard-staff-table-panel")}>
           {issue && (
             <DashboardState
               compact

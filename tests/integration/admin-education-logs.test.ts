@@ -1,7 +1,15 @@
 import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 import type { EducationArticleSummary, Page } from "../../lib/domain";
+import { adminReportTrend, recentAdminActivity } from "../../lib/server/admin-overview";
 import { db } from "../../lib/server/db";
-import { createEmailUserInDb, makeJpeg, resetMutableState, TestSession } from "./helpers/test-kit";
+import {
+  createEmailUserInDb,
+  districtOffsetPoint,
+  makeJpeg,
+  resetMutableState,
+  submitReport,
+  TestSession,
+} from "./helpers/test-kit";
 
 const documentWithText = (text: string) => ({
   type: "doc",
@@ -14,6 +22,54 @@ describe("P1.8 admin access, education publishing, image privacy, and audit logs
   });
   afterAll(async () => {
     await db().$disconnect();
+  });
+
+  test("groups report submissions in four WIB weeks, preserving zero weeks and excluding future reports", async () => {
+    const asOf = new Date("2026-06-28T18:00:00Z");
+    expect(await adminReportTrend(asOf)).toMatchObject([{ count: 0 }, { count: 0 }, { count: 0 }, { count: 0 }]);
+
+    const farmer = new TestSession();
+    const user = await createEmailUserInDb({ email: "trend@test.invalid", name: "Petani Uji" });
+    expect((await farmer.postJson("/api/auth/sign-in/email", { email: user.email, password: user.password })).status).toBe(200);
+    const { longitude, latitude } = await districtOffsetPoint("32-15-13");
+    const photo = await makeJpeg();
+    for (const timestamp of [
+      "2026-06-01T16:59:59.999Z",
+      "2026-06-01T17:00:00Z",
+      "2026-06-08T16:59:59.999Z",
+      "2026-06-08T17:00:00Z",
+      "2026-06-28T17:00:00Z",
+      "2026-06-28T18:00:00.001Z",
+    ]) {
+      const response = await submitReport(farmer, user.id, { longitude, latitude, photo });
+      expect(response.status).toBe(201);
+      const { id } = (await response.json()) as { id: string };
+      await db().report.update({ where: { id }, data: { submittedAt: new Date(timestamp) } });
+    }
+    expect(await adminReportTrend(asOf)).toEqual([
+      { startOn: "2026-06-02", endOn: "2026-06-08", count: 2 },
+      { startOn: "2026-06-09", endOn: "2026-06-15", count: 1 },
+      { startOn: "2026-06-16", endOn: "2026-06-22", count: 0 },
+      { startOn: "2026-06-23", endOn: "2026-06-29", count: 1 },
+    ]);
+  });
+
+  test("previews five recent activities and excludes page views", async () => {
+    expect(await recentAdminActivity()).toEqual([]);
+    await db().activityLog.createMany({
+      data: ["worker", "account", "education", "api", "auth", "worker", "page"].map((category, index) => ({
+        category,
+        kind: category === "worker" ? "system" : "audit",
+        action: category === "page" ? "page.view" : category,
+        summary: `Aktivitas ${index}`,
+        createdAt: new Date(Date.UTC(2026, 5, 1, index)),
+      })),
+    });
+    const entries = await recentAdminActivity();
+    expect(entries.map((entry) => entry.summary)).toEqual([
+      "Aktivitas 5", "Aktivitas 4", "Aktivitas 3", "Aktivitas 2", "Aktivitas 1",
+    ]);
+    expect(entries.every((entry) => entry.category !== "page")).toBe(true);
   });
 
   test("restricts admin APIs and manages accounts while revoking banned sessions", async () => {

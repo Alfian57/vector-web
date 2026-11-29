@@ -23,6 +23,8 @@ describe("client API response contracts", () => {
       reportPageResponseSchema.safeParse({ reports: [{ ...sampleReport, latitude: 91 }], hasMore: false }).success,
     ).toBe(false);
     expect(reportPageResponseSchema.safeParse({ reports: [sampleReport], hasMore: "false" }).success).toBe(false);
+    expect(reportPageResponseSchema.parse({ reports: [sampleReport], hasMore: true, totalReports: 14 }).totalReports).toBe(14);
+    expect(reportPageResponseSchema.safeParse({ reports: [], hasMore: false, totalReports: -1 }).success).toBe(false);
   });
 
   test("rejects accounts with an unknown role", () => {

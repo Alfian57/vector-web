@@ -3,7 +3,6 @@ import { listActivityLogs } from "@/lib/server/admin";
 import { adminLogsPath } from "@/lib/routes";
 import { recordAdminPage } from "../protected-page";
 import { LogsPanel } from "./panel";
-import { tw } from "@/lib/tw";
 import { dateOnlyToJakartaIso, parsePageIndex } from "@/lib/query-state";
 
 export default function AdminLogsPage({ searchParams }: PageProps<"/admin/logs">) {
@@ -36,22 +35,5 @@ async function AdminLogsContent({ searchParams }: { searchParams: PageProps<"/ad
   if (toIso) params.set("to", toIso);
   if (initialPage) params.set("page", String(initialPage));
   const initial = await listActivityLogs(params);
-  return (
-    <>
-      <header className={tw("admin-heading")}>
-        <div>
-          <h1>Log aktivitas</h1>
-          <p>
-            Riwayat akses, perubahan akun, artikel, dan status layanan. Isi sensitif seperti kata sandi, OTP, token, dan
-            isi laporan tidak disimpan di log.
-          </p>
-        </div>
-        <span className={tw("admin-badge")}>Retensi 90 hari</span>
-      </header>
-      <LogsPanel
-        initial={initial.entries}
-        initialTotalPages={initial.totalPages}
-      />
-    </>
-  );
+  return <LogsPanel initial={initial.entries} initialTotalPages={initial.totalPages} />;
 }

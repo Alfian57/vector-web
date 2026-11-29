@@ -7,6 +7,7 @@ import { aidHistorySchema } from "@/lib/api-contracts";
 import { formatDate, type AidAllocation } from "@/lib/domain";
 import { officerAidPath } from "@/lib/routes";
 import { tw } from "@/lib/tw";
+import { DashboardPageHeading } from "../_components/dashboard-page-heading";
 import { DashboardSkeleton, DashboardState } from "../_components/dashboard-state";
 import { DataTable } from "../_components/data-table";
 import { ActionIcon } from "../_components/action-icon";
@@ -80,7 +81,12 @@ export function AllocationHistory({ allocation }: { allocation: AidAllocation })
     patchBrowserQuery({ notice: null }, "replace");
   }, [notice]);
   const remaining = allocation.quantity - allocation.deliveredQuantity;
-  const status = remaining === 0 ? "Selesai" : allocation.deliveredQuantity ? "Penyaluran sebagian" : "Direncanakan";
+  const status =
+    remaining === 0
+      ? "Seluruh alokasi sudah disalurkan."
+      : allocation.deliveredQuantity
+        ? "Penyaluran sebagian"
+        : "Direncanakan";
 
   function openDialog(next: AllocationDialog, selectedId?: string) {
     patchBrowserQuery({ dialog: next, deliveryId: selectedId ?? null, notice: null });
@@ -98,41 +104,42 @@ export function AllocationHistory({ allocation }: { allocation: AidAllocation })
 
   return (
     <>
-      <Link href={officerAidPath} className={tw("text-link")}>
-        Kembali ke alokasi bantuan
-      </Link>
-      <div className={tw("page-heading")}>
-        <div>
-          <h1>{allocation.item}</h1>
-          <p>
-            {allocation.districtName} · Sisa {number.format(remaining)} {allocation.unit}
-          </p>
-          <p>
-            <span className={tw("tag")}>{status}</span>
-          </p>
-          {allocation.note && <p>{allocation.note}</p>}
-        </div>
-        <div className={tw("button-row")}>
-          <button type="button" className={tw("secondary")} onClick={() => openDialog("allocation-edit")}>
-            Koreksi alokasi
-          </button>
-          {remaining > 0 && (
-            <button type="button" className={tw("primary")} onClick={() => openDialog("delivery-create")}>
-              Catat penyaluran
+      <DashboardPageHeading
+        title={allocation.item}
+        back={
+          <Link href={officerAidPath} className={tw("text-link")}>
+            Kembali ke alokasi bantuan
+          </Link>
+        }
+        description={
+          <>
+            <p>
+              {allocation.districtName} · Sisa {number.format(remaining)} {allocation.unit}
+            </p>
+            <p role="status">
+              <span className={tw(`tag ${remaining ? "tag-pending" : "tag-verified"}`)}>{status}</span>
+            </p>
+            {allocation.note && <p>{allocation.note}</p>}
+          </>
+        }
+        actions={
+          <>
+            <button type="button" className={tw("secondary")} onClick={() => openDialog("allocation-edit")}>
+              Koreksi alokasi
             </button>
-          )}
-        </div>
-      </div>
-      {!remaining && (
-        <p className={tw("panel-note")} role="status">
-          Seluruh alokasi sudah disalurkan.
-        </p>
-      )}
+            {remaining > 0 && (
+              <button type="button" className={tw("primary")} onClick={() => openDialog("delivery-create")}>
+                Catat penyaluran
+              </button>
+            )}
+          </>
+        }
+      />
       <section className="dashboard-table-section" aria-label="Riwayat penyaluran">
         <header className="dashboard-table-heading">
           <h2>Riwayat penyaluran</h2>
         </header>
-        <div className={tw("panel")}>
+        <div className={tw("panel dashboard-staff-table-panel")}>
           {issue && (
             <DashboardState
               compact

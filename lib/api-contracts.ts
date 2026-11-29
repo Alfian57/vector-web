@@ -149,6 +149,7 @@ export const reportPageResponseSchema = z.object({
   reports: z.array(reportSchema),
   hasMore: z.boolean(),
   totalPages: z.number().int().nonnegative().optional(),
+  totalReports: z.number().int().nonnegative().optional(),
 });
 
 export const plotSchema: z.ZodType<Plot> = position.extend({

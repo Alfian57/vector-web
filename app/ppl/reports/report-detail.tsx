@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { findings, formatDate, statuses, type Report, type ReviewEntry } from "@/lib/domain";
 import { officerReportCorrectPath, officerReportPath, officerReportsPath } from "@/lib/routes";
 import { tw } from "@/lib/tw";
-import { OfficerMap } from "../dashboard";
+import { OfficerMap } from "../officer-map";
 import { useRefreshOfficerPage } from "../use-ppl-dashboard";
 import { reviewEntrySchema } from "@/lib/api-contracts";
 import { StaffHistory } from "../staff-history";
@@ -15,6 +15,7 @@ import { reportQueueFilters, reportQueueQuery, withReportQuery } from "./filters
 import { useEffect, useRef } from "react";
 import { patchBrowserQuery } from "@/lib/query-state";
 import { showToast } from "@/app/_components/toast";
+import { DashboardPageHeading } from "@/app/_components/dashboard-page-heading";
 
 export function OfficerReportDetail({ report, correcting }: { report: Report; correcting: boolean }) {
   const router = useRouter();
@@ -48,10 +49,14 @@ export function OfficerReportDetail({ report, correcting }: { report: Report; co
 
   return (
     <>
-      <Link href={correcting ? detail : back} className={tw("text-link")}>
-        {correcting ? "Kembali ke detail laporan" : "Kembali ke antrean laporan"}
-      </Link>
-      <h1>{correcting ? "Koreksi keputusan" : "Tinjau laporan"}</h1>
+      <DashboardPageHeading
+        title={correcting ? "Koreksi keputusan" : "Tinjau laporan"}
+        back={
+          <Link href={correcting ? detail : back} className={tw("text-link")}>
+            {correcting ? "Kembali ke detail laporan" : "Kembali ke antrean laporan"}
+          </Link>
+        }
+      />
       <div className="dashboard-review-grid">
         <section className={tw("panel")}>
           <ReviewPanel
