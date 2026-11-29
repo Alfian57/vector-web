@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { ClipboardList, Inbox } from "lucide-react";
 import type { MapPackage } from "@/lib/domain";
 import type { OfflineMap } from "@/lib/pwa/storage";
 import { tw } from "@/lib/tw";
@@ -13,6 +14,8 @@ import { ReportList } from "./report-list";
 import { showToast } from "./toast";
 import type { useFarmerWorkspace } from "./use-farmer-workspace";
 import { pageQueryValue, patchBrowserQuery } from "@/lib/query-state";
+import { ReportJourney } from "./report-journey";
+import { PendingReportList } from "./pending-report-list";
 
 export function FarmerReports({
   ownerId,
@@ -51,6 +54,7 @@ export function FarmerReports({
 
   function setCreateDialogOpen(open: boolean) {
     setCreateOpen(open);
+    if (!open) patchBrowserQuery({ plot: null }, "replace");
     if (open) {
       setCreateFormInstance((instance) => instance + 1);
       createFormInstanceRef.current += 1;
@@ -82,14 +86,52 @@ export function FarmerReports({
   }, []);
 
   return (
-    <>
-      <div className={tw("page-heading")}>
-        <div>
-          <h1>Laporan saya</h1>
-          <p>Pantau laporan dari perangkat hingga verifikasi PPL.</p>
+    <div className="farmer-reports-workspace">
+      <div className={tw("page-heading farmer-reports-heading")}>
+        <div className="farmer-reports-title">
+          <span className="farmer-reports-title-icon">
+            <ClipboardList size={27} strokeWidth={1.8} aria-hidden="true" />
+          </span>
+          <div>
+            <h1>Laporan saya</h1>
+            <p>Pantau laporan dari perangkat hingga verifikasi PPL.</p>
+          </div>
         </div>
-        <div className={tw("button-row")}>
+        <div className={tw("button-row farmer-reports-controls")}>
           <ReportFiltersDialog filters={reportFilters} onApply={applyReportFilters} disabled={!online} />
+          <ReportCreateDialog
+            open={createOpen}
+            onOpenChange={setCreateDialogOpen}
+            formInstance={createFormInstance}
+            ownerId={ownerId}
+            online={online}
+            tiles={tiles}
+            offlineMap={offlineMap}
+            isCurrentForm={(instance) => instance === createFormInstanceRef.current}
+            onSaved={() => {
+              showToast(
+                online
+                  ? "Laporan tersimpan. Pengiriman ke server akan dicoba."
+                  : "Laporan tersimpan di perangkat. Kirim saat kembali terhubung.",
+              );
+              syncCurrentPage();
+            }}
+          />
+        </div>
+      </div>
+      <ReportJourney />
+      <PendingReportList queue={queue} reports={reports} online={online} syncing={syncing} onSync={syncCurrentPage} />
+      <section className={tw("panel farmer-received-reports")} aria-label="Laporan terkirim">
+        <div className="farmer-received-heading">
+          <div className="farmer-received-title">
+            <span className="farmer-received-icon">
+              <Inbox size={24} strokeWidth={1.8} aria-hidden="true" />
+            </span>
+            <div>
+              <h2>Laporan diterima server</h2>
+              <p>Lihat status pemeriksaan dan catatan PPL melalui detail laporan.</p>
+            </div>
+          </div>
           <ReportQueueDialog
             online={online}
             queue={queue}
@@ -105,23 +147,7 @@ export function FarmerReports({
             cancelDiscard={cancelDiscard}
             confirmDiscard={confirmDiscard}
           />
-          <ReportCreateDialog
-            open={createOpen}
-            onOpenChange={setCreateDialogOpen}
-            formInstance={createFormInstance}
-            ownerId={ownerId}
-            online={online}
-            tiles={tiles}
-            offlineMap={offlineMap}
-            isCurrentForm={(instance) => instance === createFormInstanceRef.current}
-            onSaved={() => {
-              showToast("Laporan tersimpan di perangkat.");
-              if (online) syncCurrentPage();
-            }}
-          />
         </div>
-      </div>
-      <section className={tw("panel")} aria-label="Laporan terkirim">
         {!online && (
           <DashboardState
             compact
@@ -149,7 +175,7 @@ export function FarmerReports({
         <div className="dashboard-report-list">
           {reports ? (
             reportsLoading && !reports.length ? (
-              <DashboardSkeleton label="Memuat laporan…" kind="table" columns={7} />
+              <DashboardSkeleton label="Memuat laporan…" kind="list" rows={3} />
             ) : reports.length === 0 && hasActiveFilters ? (
               <DashboardState
                 kind="filtered"
@@ -166,10 +192,10 @@ export function FarmerReports({
                 }
               />
             ) : (
-              <ReportList reports={reports} busy={reportsLoading} />
+              <ReportList reports={reports} busy={reportsLoading} showJourney />
             )
           ) : (
-            online && !listIssue && <DashboardSkeleton label="Memuat laporan…" kind="table" columns={7} />
+            online && !listIssue && <DashboardSkeleton label="Memuat laporan…" kind="list" rows={3} />
           )}
         </div>
         <Pagination
@@ -181,6 +207,6 @@ export function FarmerReports({
           onPage={(nextPage) => patchBrowserQuery({ page: pageQueryValue(nextPage) })}
         />
       </section>
-    </>
+    </div>
   );
 }

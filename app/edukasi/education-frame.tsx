@@ -1,28 +1,27 @@
 import Link from "next/link";
-import { ArrowLeft, ArrowUpRight, BookOpen, Bug, ClipboardList, Leaf } from "lucide-react";
+import { ArrowLeft, BookOpen, Bug, ClipboardList, Leaf, ScanLine, Sprout } from "lucide-react";
 import { Brand } from "@/app/_components/brand";
-import { educationPath, homePath, signInPath } from "@/lib/routes";
+import { educationPath } from "@/lib/routes";
+import { EducationAccountLink } from "./education-account-link";
 import styles from "./education.module.css";
 
 export function educationCategoryVisual(category: string) {
   const name = category.toLocaleLowerCase("id-ID");
+  if (name.includes("cabai")) return { image: "/education/thumbnails/chili-observation.webp", Icon: Leaf };
+  if (name.includes("jagung")) return { image: "/education/thumbnails/corn-observation.webp", Icon: Sprout };
+  if (name.startsWith("ai")) return { image: "/education/thumbnails/ai-assistance.webp", Icon: ScanLine };
   if (name.includes("lapor")) return { image: "/education/report.webp", Icon: ClipboardList };
   if (name.includes("hama") || name.includes("penyakit")) return { image: "/education/leaf.webp", Icon: Bug };
   if (name.includes("pengamatan")) return { image: "/education/notebook.webp", Icon: Leaf };
   return { image: "/education/notebook.webp", Icon: BookOpen };
 }
 
-export function EducationHeader({ article = false }: { article?: boolean }) {
+export function EducationHeader() {
   return (
     <header className={styles.topbar}>
       <Brand />
       <nav aria-label="Navigasi edukasi">
-        <Link href={article ? educationPath : homePath}>
-          <ArrowLeft size={16} aria-hidden="true" /> {article ? "Pusat edukasi" : "Beranda"}
-        </Link>
-        <Link className={styles.signIn} href={signInPath}>
-          Masuk <ArrowUpRight size={15} aria-hidden="true" />
-        </Link>
+        <EducationAccountLink />
       </nav>
     </header>
   );
@@ -62,7 +61,7 @@ export function EducationLoading({ article = false }: { article?: boolean }) {
   return (
     <div className={styles.page}>
       <div className={styles.shell}>
-        <EducationHeader article={article} />
+        <EducationHeader />
         <main className={styles.loading}>
           <span className={styles.badge}><BookOpen size={19} aria-hidden="true" /> Pusat Edukasi</span>
           <p role="status">{article ? "Memuat panduan…" : "Memuat panduan edukasi…"}</p>

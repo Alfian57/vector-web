@@ -126,7 +126,7 @@ test("the loading screen appears on dashboard refresh but stays absent after log
     await expect(page.locator("[data-page-loader]")).toHaveCount(0);
     expect(await page.evaluate(() => window.vectorLoadingProgress)).toEqual([]);
 
-    for (const menu of ["Laporan", "Petak", "Radar"]) {
+    for (const menu of ["Laporan saya", "Petak pantauan", "Radar wilayah"]) {
       await navigation.getByRole("link", { name: menu, exact: true }).click();
       await expect(navigation.getByRole("link", { name: menu, exact: true })).toHaveAttribute("aria-current", "page");
       await expect(page.locator("[data-page-loader]")).toHaveCount(0);
@@ -137,7 +137,7 @@ test("the loading screen appears on dashboard refresh but stays absent after log
     await expect(page.locator("[data-page-loader]")).toHaveCount(0);
     await expect.poll(() => page.evaluate(() => window.vectorLoadingProgress.at(-1))).toBe(100);
 
-    await navigation.getByRole("link", { name: "Laporan", exact: true }).click();
+    await navigation.getByRole("link", { name: "Laporan saya", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Laporan saya", exact: true })).toBeVisible();
     expect(await page.evaluate(() => window.vectorLoadingProgress)).toEqual([]);
   } finally {

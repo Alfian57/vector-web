@@ -1,6 +1,6 @@
 "use client";
 
-import { Camera, Save } from "lucide-react";
+import { ClipboardList, Save } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import {
   conditionIdsByCrop,
@@ -14,10 +14,11 @@ import {
 } from "@/lib/domain";
 import type { OfflineMap, QueuedReport } from "@/lib/pwa/storage";
 import { FieldLabel } from "./field-label";
-import { ImageDropzone } from "./image-dropzone";
+import { ReportPhotoFields } from "./report-photo-fields";
 import { LocationFields } from "./location-fields";
 import { useReportForm } from "./use-report-form";
 import { tw } from "@/lib/tw";
+import { ReportPlotPicker } from "./report-plot-picker";
 
 function localDate(value?: string) {
   const date = value ? new Date(value) : new Date();
@@ -38,124 +39,31 @@ export function ReportForm({
   tiles?: MapPackage;
   offlineMap?: OfflineMap;
   edit?: QueuedReport;
-  variant?: "page" | "dialog";
+  variant?: "page" | "dialog" | "edit";
   onSaved: () => void;
 }) {
   const [crop, setCrop] = useState<Crop>(edit?.report.crop ?? "rice");
   const [finding, setFinding] = useState<Finding>(edit?.report.finding ?? "unknown");
-  const photoHint = useId();
   const dateHint = useId();
   const issueId = useId();
   const photoTriggerButton = useRef<HTMLButtonElement>(null);
-  const {
-    photo,
-    preview,
-    coordinates,
-    setCoordinates,
-    issue,
-    busy,
-    processing,
-    aiBusy,
-    aiPrediction,
-    aiIssue,
-    choosePhoto,
-    submit,
-  } = useReportForm({ ownerId, online, edit, onSaved, photoTriggerButton });
+  const form = useReportForm({ ownerId, online, edit, onSaved, photoTriggerButton });
+  const { coordinates, setCoordinates, issue, busy, processing, submit } = form;
 
-  const photoIssue = issue?.field === "photo" ? issue : undefined;
   const dateIssue = issue?.field === "date" ? issue : undefined;
 
-  return (
-    <form className={tw(variant === "dialog" ? "field-form" : "panel field-form")} onSubmit={submit}>
-      {variant === "page" && <h1>{edit ? "Perbaiki laporan" : "Catat temuan tanaman"}</h1>}
-      <fieldset>
-        <legend>
-          <FieldLabel required>Foto daun</FieldLabel>
-          <span className={tw("sr-only")}> (wajib)</span>
-        </legend>
-        <p className={tw("field-hint")} id={photoHint}>
-          Seret foto daun ke area ini, pilih dari galeri, atau gunakan kamera.
-        </p>
-        <ImageDropzone
-          inputId={`report-photo-${photoHint}`}
-          inputLabel="Pilih foto daun"
-          accept="image/jpeg,image/png,image/webp,image/heic"
-          description="JPEG, PNG, WebP, atau HEIC · maksimal 20 MB"
-          describedBy={photoIssue ? `${photoHint} ${issueId}` : photoHint}
-          invalid={Boolean(photoIssue)}
-          disabled={busy || processing || aiBusy}
-          onFile={(file) => void choosePhoto(file)}
-          triggerButtonRef={photoTriggerButton}
-          className="dashboard-image-dropzone--report"
-        >
-          <label className={tw("secondary file-button dashboard-image-dropzone-camera")}>
-            <Camera size={16} aria-hidden="true" /> Ambil foto
-            <input
-              type="file"
-              aria-describedby={photoIssue ? `${photoHint} ${issueId}` : photoHint}
-              aria-invalid={photoIssue ? true : undefined}
-              accept="image/jpeg,image/png,image/webp,image/heic"
-              capture="environment"
-              disabled={busy || processing || aiBusy}
-              onChange={(event) => {
-                void choosePhoto(event.currentTarget.files?.[0]);
-                event.currentTarget.value = "";
-              }}
-            />
-          </label>
-        </ImageDropzone>
-        {photoIssue && (
-          <p id={issueId} className={tw("error-text")} role="alert">
-            {photoIssue.message}
-          </p>
-        )}
-        {processing && <p role="status">Memproses foto…</p>}
-        {aiBusy && <p role="status">Menganalisis foto dengan AI…</p>}
-        {photo && (
-          <>
-            {/* eslint-disable-next-line @next/next/no-img-element -- This preview comes from a local object URL. */}
-            <img className={tw("photo-preview")} ref={preview} alt="Pratinjau foto daun" />
-            {aiPrediction ? (
-              <div className={tw("panel-note")}>
-                <p>
-                  Saran AI:{" "}
-                  <strong>
-                    {cropLabels[aiPrediction.crop.label]} · {findings[aiPrediction.condition.label]}
-                  </strong>
-                </p>
-                <p className={tw("inline-note")}>
-                  Keyakinan tanaman {Math.round(aiPrediction.crop.confidence * 100)}% · kondisi{" "}
-                  {Math.round(aiPrediction.condition.confidence * 100)}%
-                </p>
-                <p className={tw("inline-note")}>Saran model belum diverifikasi; PPL menetapkan temuan akhir.</p>
-                {aiPrediction.condition.confidence < 0.75 && (
-                  <ul>
-                    {aiPrediction.topConditions.map((candidate) => (
-                      <li key={candidate.label}>
-                        {findings[candidate.label]} · {Math.round(candidate.confidence * 100)}%
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                <button
-                  type="button"
-                  className={tw("secondary")}
-                  onClick={() => {
-                    setCrop(aiPrediction.crop.label);
-                    setFinding(aiPrediction.condition.label);
-                  }}
-                >
-                  Gunakan saran AI
-                </button>
-              </div>
-            ) : aiIssue ? (
-              <p className={tw("inline-note")} role="status">
-                {aiIssue}
-              </p>
-            ) : null}
-          </>
-        )}
-      </fieldset>
+  const photoFields = (
+    <ReportPhotoFields
+      form={form}
+      photoTriggerButton={photoTriggerButton}
+      onUsePrediction={(prediction) => {
+        setCrop(prediction.crop.label);
+        setFinding(prediction.condition.label);
+      }}
+    />
+  );
+  const detailFields = (
+    <>
       <div className={tw("form-two")}>
         <div>
           <label>
@@ -169,7 +77,7 @@ export function ReportForm({
               defaultValue={localDate(edit?.report.observedAt)}
             />
           </label>
-          <p className={tw("field-hint")} id={dateHint}>
+          <p className={tw("field-hint report-field-hint")} id={dateHint}>
             Pilih tanggal dan jam saat temuan diamati.
           </p>
           {dateIssue && (
@@ -218,6 +126,36 @@ export function ReportForm({
           placeholder="Contoh: bercak terlihat di tiga rumpun."
         />
       </label>
+      <ReportPlotPicker online={online} coordinates={coordinates} onSelect={setCoordinates} allowPrefill={!edit} />
+    </>
+  );
+
+  return (
+    <form
+      className={tw(
+        variant === "edit" ? "field-form report-edit-form" : variant === "dialog" ? "field-form" : "panel field-form",
+      )}
+      onSubmit={submit}
+    >
+      {variant === "page" && <h1>{edit ? "Perbaiki laporan" : "Catat temuan tanaman"}</h1>}
+      {variant === "edit" ? (
+        <div className="report-edit-top-grid">
+          <section className="report-edit-photo">{photoFields}</section>
+          <section className="report-edit-observation">
+            <h2>
+              <ClipboardList size={19} aria-hidden="true" />
+              Detail pengamatan
+            </h2>
+            {detailFields}
+          </section>
+        </div>
+      ) : (
+        <>
+          {photoFields}
+          {detailFields}
+        </>
+      )}
+
       <LocationFields
         value={coordinates}
         onChange={setCoordinates}

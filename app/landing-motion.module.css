@@ -3,7 +3,7 @@
   --landing-forest: #14382b;
   --landing-signal: #e2efac;
   --landing-field: #143d2e;
-  --landing-nav-height: 70px;
+  --landing-nav-height: 65px;
   --landing-anchor-gap: 18px;
   --landing-gutter: clamp(20px, 4vw, 48px);
   --landing-content-max: 1160px;
@@ -21,7 +21,7 @@
   scroll-margin-top: calc(var(--landing-nav-height) + var(--landing-anchor-gap));
 }
 
-@media (prefers-reduced-motion: no-preference) and (min-height: 600px) {
+@media (prefers-reduced-motion: no-preference) {
   :global(html):has(.page) {
     scroll-behavior: smooth;
   }
@@ -110,11 +110,6 @@
 
 .navLinks a[aria-current] {
   color: var(--nav-active);
-  text-decoration-line: underline;
-  text-decoration-color: #143b2c;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 7px;
-  text-decoration-skip-ink: none;
 }
 
 .navLinks a:not([aria-current]):hover {
@@ -703,6 +698,9 @@
 }
 
 @media (max-width: 1100px) {
+  .page {
+    --landing-nav-height: 59px;
+  }
   .brand {
     margin-right: 0;
   }
@@ -856,6 +854,7 @@
   display: grid;
   align-items: start;
   gap: clamp(32px, 5.2vw, 70px);
+  padding-bottom: clamp(28px, 3.5vw, 50px);
 }
 
 .aboutLayout::before {

@@ -1,4 +1,4 @@
-import { ArrowRight, Download, ListTodo, Map } from "lucide-react";
+import { ArrowRight, Download, Layers, ListTodo, Map, TriangleAlert } from "lucide-react";
 import { radarReportsPath } from "@/lib/routes";
 import { DashboardSkeleton } from "./dashboard-state";
 import type { useRadar } from "./use-radar";
@@ -39,7 +39,7 @@ export function FieldReadiness({
 
   return (
     <section className="dashboard-radar-widget dashboard-field-readiness" aria-labelledby="field-readiness-title">
-      <h2 id="field-readiness-title">Kesiapan perangkat</h2>
+      <h2 id="field-readiness-title"><Layers size={20} aria-hidden="true" /> Kesiapan perangkat</h2>
       <div className="dashboard-readiness-items">
         <div className="dashboard-readiness-item">
           <h3>
@@ -53,6 +53,7 @@ export function FieldReadiness({
                 {mapValue ?? "–"}
               </strong>
               <p>{mapStatus}</p>
+              {latest && offlineMap && <small className="radar-offline-size">{number.format(Math.ceil(offlineMap.bytes / 1_048_576))} MB di perangkat</small>}
             </div>
           )}
           {!latest && tiles && (
@@ -68,7 +69,7 @@ export function FieldReadiness({
             </button>
           )}
         </div>
-        <div className="dashboard-readiness-item">
+        <div className="dashboard-readiness-item" data-attention={!queueIssue && needsReview > 0 || undefined}>
           <h3>
             <ListTodo size={16} aria-hidden="true" /> Antrean laporan
           </h3>
@@ -79,9 +80,9 @@ export function FieldReadiness({
               <strong className="dashboard-readiness-value" aria-hidden={queueIssue}>
                 {queueIssue ? "–" : number.format(queued)}
               </strong>
-              <p>{queueIssue ? "Antrean belum dapat dibuka" : queued ? "Laporan tersimpan" : "Antrean kosong"}</p>
+              <p>{queueIssue ? "Antrean belum dapat dibuka" : queued ? "Tersimpan di perangkat" : "Antrean kosong"}</p>
               {!queueIssue && needsReview > 0 && (
-                <p className="dashboard-readiness-attention">{number.format(needsReview)} perlu diperbaiki</p>
+                <p className="dashboard-readiness-attention"><TriangleAlert size={13} aria-hidden="true" /> {number.format(needsReview)} perlu diperbaiki</p>
               )}
             </div>
           )}

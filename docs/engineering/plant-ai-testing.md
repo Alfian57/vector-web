@@ -10,7 +10,7 @@ Jalankan dari root `vector-web`:
 |---|---|---|
 | `bun run test:ai` | Memuat ONNX di ONNX Runtime CPU, mencoba JPEG/PNG/WebP dan input rusak, memeriksa bentuk keluaran serta HMAC bukti yang terikat ke foto dan pemilik. | Model dan label map terikat versi di `models/plant-disease`; ONNX Runtime CPU tersedia dari dependency proyek. |
 | `bun run test:integration` | Tes API nyata untuk akses Petani/PPL, format dan ukuran file, prediksi konkuren, bukti laporan, ownership, laporan tanpa AI valid, dan keputusan PPL. Runner juga menjalankan tes browser form AI dengan endpoint tiruan. | Docker, PostGIS, dan Chromium tersedia. Runner memakai database test disposable, bukan database pengembangan. |
-| `bun run test:e2e` | Suite browser aplikasi; tes AI memeriksa saran opsional dan fallback manual dengan respons tiruan. | Server E2E, akun/database test, serta stub Fonnte mengikuti [petunjuk E2E di README](../../README.md#pemeriksaan). |
+| `bun run test:e2e` | Suite browser aplikasi; tes AI memeriksa saran opsional dan fallback manual dengan respons tiruan. | Server E2E, akun/database test, serta stub Fonnte mengikuti [petunjuk E2E di README](../../README.md#pengujian-dan-ci). |
 
 Untuk mengulang satu tahap, gunakan `VEKTOR_TEST_INTEGRATION_STAGE=api-auth-profile`, `api-reports-radar`, `api-admin-aid`, `api-alerts-ai`, `api-migrations`, `offline`, atau `ai-browser` sebelum `bun run test:integration`. Setiap job CI memulai database disposable sendiri. Default lokal `all` menjalankan seluruh tahap yang tersedia.
 

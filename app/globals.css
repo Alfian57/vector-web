@@ -1,5 +1,8 @@
 @import "tailwindcss";
 @import "./dashboard.css";
+@import "./dashboard-farmer.css";
+@import "./radar-workspace.css";
+@import "./reports-workspace.css";
 
 :root {
   --paper: #f4f5ec;

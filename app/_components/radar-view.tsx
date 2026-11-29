@@ -1,6 +1,6 @@
 "use client";
 
-import { LocateFixed } from "lucide-react";
+import { ArrowRight, Clock3, LocateFixed, Plus, TriangleAlert } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
@@ -29,6 +29,8 @@ import { ObservationTrend } from "./observation-trend";
 import { WeatherPanel } from "./weather-panel";
 import type { useRadar } from "./use-radar";
 import { normalizeBrowserPage, pageQueryValue, parsePageIndex, patchBrowserQuery } from "@/lib/query-state";
+import { radarCreateReportPath, radarReportsPath } from "@/lib/routes";
+import { RadarDistrictDetails } from "./radar-district-details";
 
 type RadarData = ReturnType<typeof useRadar>;
 const noFindings: NonNullable<RadarData["radar"]>["summaries"] = [];
@@ -104,8 +106,18 @@ export function RadarView({
   }
 
   return (
-    <>
-      <h1 className="dashboard-radar-title">Radar hama tanaman</h1>
+    <div className="radar-workspace">
+      <div className="farmer-radar-heading">
+        <div><span>Pemantauan tanaman · Karawang</span><h1 className="dashboard-radar-title">Radar wilayah</h1><p>Lihat kondisi wilayah, catat temuan, dan ikuti hasil pemeriksaan laporan Anda.</p></div>
+        <a className={tw("primary")} href={radarCreateReportPath()}><Plus size={17} aria-hidden="true" /> Buat laporan</a>
+      </div>
+      {readiness.queueReady && readiness.queued > 0 && (
+        <section className="farmer-attention" aria-label="Status laporan perangkat">
+          <TriangleAlert size={23} aria-hidden="true" />
+          <div><strong>{readiness.queued} laporan belum terkirim.</strong><p>{readiness.needsReview > 0 ? `${readiness.needsReview} perlu diperbaiki sebelum dikirim.` : "Laporan masih tersimpan di perangkat dan menunggu pengiriman."}</p></div>
+          <a href={radarReportsPath}>Lihat laporan <ArrowRight size={17} aria-hidden="true" /></a>
+        </section>
+      )}
       <div className="dashboard-radar-main-grid">
         <RadarOverview snapshot={data.radar} loading={data.loading} issue={data.radarIssue} onRetry={data.refresh} />
         <section
@@ -118,10 +130,10 @@ export function RadarView({
           <div className="dashboard-radar-map-header">
             <div className="dashboard-radar-map-title">
               <h2 id="radar-map-title">Peta Karawang</h2>
-              {time && <p role="status">{time}</p>}
+              {time && <p role="status"><Clock3 size={14} aria-hidden="true" /> {time}</p>}
             </div>
             <div className="dashboard-radar-filter">
-              <select
+              <label><span>Komoditas</span><select
                 aria-label="Filter komoditas radar"
                 value={crop}
                 onChange={(event) => {
@@ -135,8 +147,8 @@ export function RadarView({
                     {cropLabels[value]}
                   </option>
                 ))}
-              </select>
-              <select
+              </select></label>
+              <label><span>Temuan</span><select
                 aria-label="Filter temuan radar"
                 value={finding}
                 onChange={(event) => {
@@ -150,14 +162,15 @@ export function RadarView({
                     ([key]) =>
                       key !== "healthy" &&
                       isModelCondition(key as Finding) &&
-                      (!crop || (conditionIdsByCrop[crop] as readonly string[]).includes(key)),
+                      (crop ? (conditionIdsByCrop[crop] as readonly string[]).includes(key) : summaries.some((row) => row.finding === key) || finding === key),
                   )
                   .map(([key, label]) => (
                     <option value={key} key={key}>
                       {label}
                     </option>
                   ))}
-              </select>
+                {!crop && <option disabled>Pilih komoditas untuk jenis temuan lain</option>}
+              </select></label>
             </div>
             {activeDistrict && (
               <button
@@ -180,6 +193,7 @@ export function RadarView({
             mapTilerKey={data.tiles?.mapTilerKey}
             offlineMap={data.offlineMap}
             fitDistricts
+            limitOverviewZoom
             focusedDistrict={activeDistrict}
           />
           <div className="dashboard-radar-map-key">
@@ -189,14 +203,16 @@ export function RadarView({
       </div>
       <div className="dashboard-radar-support-grid">
         <WeatherPanel
+          variant="workspace"
           weather={data.weather}
           issue={data.weatherIssue}
           loading={data.weatherLoading}
           onRetry={data.refresh}
         />
-        <ObservationTrend weeks={data.radar?.trend} loading={data.loading} cached={data.radarIssue} />
+        <ObservationTrend weeks={data.radar?.trend} loading={data.loading} cached={data.radarIssue} showIcon />
         <FieldReadiness data={data} {...readiness} />
       </div>
+      <RadarDistrictDetails>
       <div className="dashboard-radar-detail-grid">
         <RadarClusters
           visible={visible}
@@ -276,6 +292,7 @@ export function RadarView({
           )}
         </section>
       </div>
-    </>
+      </RadarDistrictDetails>
+    </div>
   );
 }

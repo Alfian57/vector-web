@@ -1,6 +1,7 @@
 "use client";
 
-import { Plus } from "lucide-react";
+import { Bell, Plus } from "lucide-react";
+import { radarAlertsPath, radarCreateReportPath } from "@/lib/routes";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useEffectEvent, useRef, useState, type FormEvent } from "react";
 import type { MapPackage } from "@/lib/domain";
@@ -80,8 +81,10 @@ export function Plots({ tiles, offlineMap }: { tiles?: MapPackage; offlineMap?: 
       <div className={tw("page-heading")}>
         <div>
           <h1>Petak pantauan</h1>
-          <p>Terima peringatan untuk kecamatan tempat petak terdaftar.</p>
+          <p>Simpan titik lokasi lahan untuk pelaporan dan ikuti peringatan kecamatannya.</p>
         </div>
+        <div className={tw("button-row")}>
+        <a className={tw("secondary")} href={radarAlertsPath}><Bell size={16} aria-hidden="true" /> Peringatan wilayah</a>
         <DashboardFormDialog
           open={createOpen}
           onOpenChange={setCreateDialogOpen}
@@ -105,7 +108,9 @@ export function Plots({ tiles, offlineMap }: { tiles?: MapPackage; offlineMap?: 
             }}
           />
         </DashboardFormDialog>
+        </div>
       </div>
+      <p className="farmer-plot-explainer">Peringatan mengikuti kecamatan tempat petak terdaftar. Gunakan titik petak sebagai lokasi awal laporan, lalu sesuaikan dengan tempat gejala diamati.</p>
       <section className={tw("panel")} aria-label="Petak pantauan">
         {issue && !selected && (
           <DashboardState
@@ -128,6 +133,8 @@ export function Plots({ tiles, offlineMap }: { tiles?: MapPackage; offlineMap?: 
                 </td>
                 <td>{plot.districtName}</td>
                 <td>
+                  <div className="dashboard-action-group">
+                  <a className="farmer-plot-report" href={radarCreateReportPath(plot.id)} aria-label={`Buat laporan dari ${plot.name}`}>Buat laporan</a>
                   <ActionIcon
                     label="Hapus petak"
                     icon="trash"
@@ -136,6 +143,7 @@ export function Plots({ tiles, offlineMap }: { tiles?: MapPackage; offlineMap?: 
                       setSelected(plot);
                     }}
                   />
+                  </div>
                 </td>
               </tr>
             ))}

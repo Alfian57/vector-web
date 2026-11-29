@@ -6,6 +6,8 @@ import type { DistrictSummary, Position } from "@/lib/domain";
 import type { OfflineMap } from "@/lib/pwa/storage";
 import { useRadarMapFeatures } from "./use-radar-map-features";
 import { useRadarMapInstance } from "./use-radar-map-instance";
+import { useRadarMapZoomLimit } from "./use-radar-map-zoom-limit";
+import { useRadarMapPanLimit } from "./use-radar-map-pan-limit";
 import { useRadarMapProvider, type MapChoice } from "./use-radar-map-provider";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { DashboardSkeleton } from "./dashboard-state";
@@ -27,6 +29,7 @@ export function RadarMap({
   selected,
   focusedDistrict,
   fitDistricts,
+  limitOverviewZoom,
   onPick,
   className,
 }: {
@@ -37,6 +40,7 @@ export function RadarMap({
   selected?: Position;
   focusedDistrict?: string;
   fitDistricts?: boolean;
+  limitOverviewZoom?: boolean;
   onPick?: (point: Position) => void;
   className?: string;
 }) {
@@ -71,13 +75,15 @@ export function RadarMap({
     tileUrl,
     offlineMap,
   });
+  useRadarMapZoomLimit({ map: runtime.map, enabled: limitOverviewZoom, ready: runtime.ready });
+  useRadarMapPanLimit({ map: runtime.map, enabled: limitOverviewZoom, ready: runtime.ready });
 
   const showSatelliteChoice = online && providerState !== "failed" && choice.mode === "satellite";
   return (
-    <div className={`map-frame dashboard-map-frame${onPick ? "dashboard-map-frame--picker" : ""} ${className ?? ""}`}>
+    <div className={`map-frame dashboard-map-frame ${onPick ? "dashboard-map-frame--picker" : ""} ${className ?? ""}`}>
       <div
         ref={container}
-        className={`map-canvas dashboard-map-canvas${onPick ? "map-picker" : ""}`}
+        className={`map-canvas dashboard-map-canvas ${onPick ? "map-picker" : ""}`}
         aria-label="Peta kecamatan Karawang"
       />
       {mapTilerKey && !runtime.mapIssue && (

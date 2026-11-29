@@ -299,7 +299,9 @@ describe("P1.7 database migrations, legacy upgrade, and demo seed guard", () => 
           { email: "petugas@gmail.com", role: "officer", emailVerified: true },
           { email: "rafli@gmail.com", role: "farmer", emailVerified: true },
         ]);
-        expect(await seeded.educationArticle.count()).toBe(3);
+        expect(await seeded.educationArticle.count()).toBe(6);
+        expect(await seeded.educationArticle.count({ where: { thumbnailImageId: { not: null } } })).toBe(6);
+        expect(await seeded.educationImage.count()).toBe(6);
         expect(await seeded.report.count()).toBe(27);
         expect(await seeded.plot.count()).toBe(3);
         expect(await seeded.aidAllocation.count()).toBe(3);

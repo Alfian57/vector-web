@@ -1,6 +1,6 @@
 "use client";
 
-import { ScanLine } from "lucide-react";
+import { Plus } from "lucide-react";
 import type { MapPackage } from "@/lib/domain";
 import type { OfflineMap } from "@/lib/pwa/storage";
 import { tw } from "@/lib/tw";
@@ -34,7 +34,7 @@ export function ReportCreateDialog({
       onOpenChange={onOpenChange}
       trigger={
         <button type="button" className={tw("primary")}>
-          <ScanLine size={18} aria-hidden="true" /> Buat laporan
+          <Plus size={18} aria-hidden="true" /> Buat laporan
         </button>
       }
       title="Buat laporan"

@@ -267,7 +267,7 @@ test("the organic transition preserves the current section on landing page reloa
   }
 });
 
-test("the landing, legacy alert link and radar map keep working during a style load", async ({ browser }) => {
+test("the landing, protected warning route and radar map keep working during a style load", async ({ browser }) => {
   const context = await browser.newContext({ baseURL, serviceWorkers: "block" });
   const page = await context.newPage();
   const styleErrors: string[] = [];
@@ -279,12 +279,23 @@ test("the landing, legacy alert link and radar map keep working during a style l
     await expect(page).toHaveURL((url) => url.pathname === "/masuk" && url.searchParams.get("next") === "/radar");
     expect((await context.request.get("/api/radar")).status()).toBe(401);
 
-    await page.goto("/radar?view=alerts");
+    await page.goto("/radar/alerts");
     await expect(page).toHaveURL(
-      (url) => url.pathname === "/masuk" && url.searchParams.get("next") === "/radar",
+      (url) => url.pathname === "/masuk" && url.searchParams.get("next") === "/radar/alerts",
     );
     await expect(page.getByRole("heading", { name: "Selamat datang kembali.", exact: true })).toBeVisible();
     await signIn(context, "Petani radar");
+
+    await page.route("**/api/radar", (route) => route.fulfill({ json: {
+      updatedAt: new Date().toISOString(),
+      summaries: [],
+      trend: [
+        { startOn: "2026-11-02", endOn: "2026-11-08", count: 0 },
+        { startOn: "2026-11-09", endOn: "2026-11-15", count: 0 },
+        { startOn: "2026-11-16", endOn: "2026-11-22", count: 0 },
+        { startOn: "2026-11-23", endOn: "2026-11-29", count: 0 },
+      ],
+    } }));
 
     await page.route("**/maps/karawang-districts.geojson", async (route) => {
       await delay(1200);
@@ -316,10 +327,12 @@ test("the landing, legacy alert link and radar map keep working during a style l
     await expect(searchTrigger).toBeFocused();
     const filter = page.getByLabel("Filter temuan radar");
     await expect(filter).toHaveValue("");
+    await page.getByLabel("Filter komoditas radar").selectOption("rice");
     await filter.selectOption("disease_leaf_blast");
     await expect(page).toHaveURL(/(?:\?|&)finding=disease_leaf_blast(?:&|$)/);
-    await expect(page.getByRole("table", { name: "Temuan per kecamatan" })).toContainText("Blas daun");
-    await filter.selectOption("");
+    await page.getByText("Rincian temuan per kecamatan", { exact: true }).click();
+    await expect(page.getByText("Tidak ada temuan untuk filter ini")).toBeVisible();
+    await page.getByRole("button", { name: "Hapus filter" }).click();
     await expect(filter).toHaveValue("");
     await expect(page.locator("canvas.maplibregl-canvas")).toBeVisible();
     await expect(page.getByRole("button", { name: "Perbesar peta" })).toBeVisible();
@@ -333,25 +346,27 @@ test("the landing, legacy alert link and radar map keep working during a style l
     expect(searchBox?.x ?? Infinity).toBeLessThan(accountBox?.x ?? 0);
 
     const nav = page.getByRole("navigation", { name: "Navigasi utama" });
-    await nav.getByRole("link", { name: "Laporan", exact: true }).click();
+    await nav.getByRole("link", { name: "Laporan saya", exact: true }).click();
     await expect(page).toHaveURL(/\/radar\/reports$/);
-    await expect(nav.getByRole("link", { name: "Laporan", exact: true })).toHaveAttribute("aria-current", "page");
+    await expect(nav.getByRole("link", { name: "Laporan saya", exact: true })).toHaveAttribute("aria-current", "page");
     await page.getByRole("button", { name: "Buat laporan" }).click();
     const reportDialog = page.getByRole("dialog", { name: "Buat laporan" });
     await expect(reportDialog).toBeVisible();
     await expect(page).toHaveURL(/\/radar\/reports$/);
     await reportDialog.getByRole("button", { name: "Tutup dialog" }).click();
     await expect(reportDialog).toBeHidden();
-    await expect(nav.getByRole("link", { name: "Laporan", exact: true })).toHaveAttribute("aria-current", "page");
+    await expect(nav.getByRole("link", { name: "Laporan saya", exact: true })).toHaveAttribute("aria-current", "page");
     await expect(nav.locator('[aria-current="page"]')).toHaveCount(1);
 
     await page.goto("/radar?view=plots");
     await expect(page).toHaveURL(/\/radar\/plots$/);
-    await expect(nav.getByRole("link", { name: "Petak", exact: true })).toHaveAttribute("aria-current", "page");
+    await expect(nav.getByRole("link", { name: "Petak pantauan", exact: true })).toHaveAttribute("aria-current", "page");
     await page.getByRole("button", { name: "Tambah petak" }).click();
     const plotDialog = page.getByRole("dialog", { name: "Tambah petak" });
     await expect(plotDialog).toBeVisible();
     await expect(page.getByLabel("Nama petak")).toBeVisible();
+    await plotDialog.getByRole("button", { name: "Tutup dialog", exact: true }).click();
+    await expect(nav.getByRole("link", { name: "Petak pantauan", exact: true })).toHaveAttribute("aria-current", "page");
     expect(styleErrors).toEqual([]);
   } finally {
     await page.unrouteAll({ behavior: "wait" });
@@ -414,15 +429,13 @@ test("the mobile dashboard reserves its bottom navigation and gives a retry afte
         },
       }),
     );
-    await nav.getByRole("link", { name: "Laporan", exact: true }).click();
-    const table = page.getByRole("table", { name: "Laporan terkirim" });
-    await expect(table).toBeVisible();
+    await nav.getByRole("link", { name: "Laporan saya", exact: true }).click();
+    const receivedReports = page.getByRole("list", { name: "Laporan terkirim" });
+    await expect(receivedReports).toBeVisible();
     expect(
-      await table.evaluate((element) => {
-        const scroller = element.parentElement;
+      await receivedReports.evaluate((element) => {
         return Boolean(
-          scroller &&
-          scroller.scrollWidth > scroller.clientWidth &&
+          element.scrollWidth <= element.clientWidth &&
           document.documentElement.scrollWidth <= window.innerWidth,
         );
       }),
