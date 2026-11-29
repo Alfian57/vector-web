@@ -274,7 +274,7 @@ test("mobile offline reporting, private photos, live review and area alerts", as
     await expect(mobilePage.getByLabel("Catatan gejala")).toHaveValue("Laporan offline");
     await mobilePage.getByLabel("Catatan gejala").fill("Laporan offline diperbaiki");
     await mobilePage.getByRole("button", { name: "Simpan laporan" }).click();
-    await expect(mobilePage).toHaveURL(/\/radar\/reports\?notice=report-saved$/);
+    await expect(mobilePage.getByRole("dialog", { name: "Laporan tersimpan di perangkat." })).toBeVisible();
     await mobilePage.getByRole("button", { name: /Buka antrean perangkat/ }).click();
     await expect(
       mobilePage.getByRole("table", { name: "Antrean perangkat" }).getByText("Menunggu sinkronisasi"),
