@@ -115,9 +115,12 @@ test("mobile offline reporting, private photos, live review and area alerts", as
     });
     await mobilePage.goto("/radar/reports");
     await mobilePage.getByRole("button", { name: "Buat laporan" }).click();
-    await mobilePage
-      .getByLabel("Pilih dari galeri")
-      .setInputFiles({ name: "daun.jpg", mimeType: "image/jpeg", buffer: photo });
+    const reportDialog = mobilePage.getByRole("dialog", { name: "Buat laporan" });
+    await reportDialog.locator('input[type="file"]').first().setInputFiles({
+      name: "daun.jpg",
+      mimeType: "image/jpeg",
+      buffer: photo,
+    });
     await mobilePage.getByRole("button", { name: "Analisis foto" }).click();
     const suggestion = mobilePage.getByRole("button", { name: "Gunakan Blas daun (81%)" });
     await expect(suggestion).toBeVisible();
@@ -174,12 +177,15 @@ test("mobile offline reporting, private photos, live review and area alerts", as
     await expect(mobilePage.getByLabel("Waktu pengamatan")).toHaveAccessibleDescription(
       "Pilih tanggal dan jam saat temuan diamati.",
     );
-    await expect(mobilePage.getByLabel("Pilih dari galeri")).toHaveAccessibleDescription(
-      "Ambil satu foto daun atau pilih foto dari galeri.",
+    const offlineReportDialog = mobilePage.getByRole("dialog", { name: "Buat laporan" });
+    await expect(offlineReportDialog.getByRole("button", { name: "Pilih foto daun" })).toHaveAccessibleDescription(
+      /Seret foto daun ke area ini, pilih dari galeri, atau gunakan kamera\./,
     );
-    await mobilePage
-      .getByLabel("Pilih dari galeri")
-      .setInputFiles({ name: "daun.jpg", mimeType: "image/jpeg", buffer: photo });
+    await offlineReportDialog.locator('input[type="file"]').first().setInputFiles({
+      name: "daun.jpg",
+      mimeType: "image/jpeg",
+      buffer: photo,
+    });
     await expect(mobilePage.getByRole("button", { name: "Analisis foto" })).toBeDisabled();
     await expect(mobilePage.getByText("Analisis foto memerlukan koneksi.", { exact: false })).toBeVisible();
     await mobilePage.evaluate(() => {
