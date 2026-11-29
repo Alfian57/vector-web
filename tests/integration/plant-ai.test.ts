@@ -145,7 +145,11 @@ describe("plant AI API and report proof", () => {
     });
     expect(replayedReport.aiPrediction).toBeNull();
 
-    const tamperedProof = `${proof.slice(0, -1)}${proof.endsWith("A") ? "B" : "A"}`;
+    const signatureOffset = proof.indexOf(".") + 1;
+    const proofSignature = proof.slice(signatureOffset);
+    const tamperedProof = `${proof.slice(0, signatureOffset)}${
+      proofSignature.startsWith("A") ? "B" : "A"
+    }${proofSignature.slice(1)}`;
     const tampered = await submitReportWithProof(farmer, farmerAccount.id, photo, tamperedProof);
     expect(tampered.response.status).toBe(201);
     const tamperedReport = await db().report.findUniqueOrThrow({
