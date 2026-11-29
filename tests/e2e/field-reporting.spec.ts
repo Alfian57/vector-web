@@ -63,9 +63,7 @@ test("mobile offline reporting, private photos, live review and area alerts", as
       "placeholder",
       "Contoh: 081234567890",
     );
-    await expect(
-      mobilePage.locator("label").filter({ hasText: "Nomor WhatsApp atau email" }).locator(".field-required"),
-    ).toHaveText("*");
+    await expect(mobilePage.getByLabel("Nomor WhatsApp atau email")).toHaveAttribute("required", "");
     await mobilePage.getByRole("button", { name: "Daftar akun petani" }).click();
     await mobilePage.getByLabel("Nomor WhatsApp").fill(phones[0]);
     await mobilePage.getByRole("button", { name: "Kirim kode WhatsApp", exact: true }).click();
@@ -296,7 +294,7 @@ test("mobile offline reporting, private photos, live review and area alerts", as
     await expect(officerPage.getByLabel("Alasan penolakan")).toBeFocused();
     await officerPage.getByLabel("Keputusan").selectOption("verified");
     await expect(officerPage.getByText("Catatan verifikasi (opsional)")).toBeVisible();
-    await officerPage.getByLabel("Temuan terverifikasi").selectOption("blast");
+    await officerPage.getByLabel("Temuan terverifikasi").selectOption("disease_leaf_blast");
     await officerPage.getByLabel("Keparahan").selectOption("mild");
     await officerPage.getByRole("button", { name: "Verifikasi laporan" }).click();
     await expect(officerPage.getByText("Keputusan verifikasi tersimpan.")).toBeVisible();

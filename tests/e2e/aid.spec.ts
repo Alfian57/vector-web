@@ -22,20 +22,27 @@ test("PPL records aid allocations and concurrent deliveries stay within the bala
     await Promise.all([account(farmer, phone(), "Petani bantuan"), account(staff, phone(), "PPL bantuan", true)]);
     await page.goto("/ppl/aid-allocations");
     await expect(page).toHaveURL(/\/ppl\/aid-allocations$/);
-    await page.getByRole("link", { name: "Buat alokasi" }).click();
-    await expect(page).toHaveURL(/\/ppl\/aid-allocations\/create$/);
-    const aid = page.getByRole("main");
-    await expect(aid.getByLabel("Nama barang")).toHaveAttribute("placeholder", "Contoh: Perangkap kuning");
-    await expect(aid.getByLabel("Nama barang")).toHaveAttribute("required", "");
-    await expect(aid.getByLabel("Catatan (opsional)")).toBeVisible();
-    await aid.getByLabel("Kecamatan penerima").selectOption(districtId);
-    await aid.getByLabel("Nama barang").fill(item);
-    await aid.getByLabel("Jumlah alokasi").fill("12");
-    await aid.getByLabel("Satuan").fill("pasang");
+    await page.getByRole("button", { name: "Buat alokasi" }).click();
+    const createDialog = page.getByRole("dialog", { name: "Buat alokasi" });
+    await expect(createDialog).toBeVisible();
+    await expect(page).toHaveURL(/\/ppl\/aid-allocations\?dialog=create$/);
+    await expect(createDialog.getByLabel("Nama barang")).toHaveAttribute("placeholder", "Contoh: Perangkap kuning");
+    await expect(createDialog.getByLabel("Nama barang")).toHaveAttribute("required", "");
+    await expect(createDialog.getByLabel("Catatan (opsional)")).toBeVisible();
+    await expect(createDialog.getByLabel("Kecamatan penerima")).toBeEnabled();
+    await createDialog.getByLabel("Kecamatan penerima").selectOption(districtId);
+    await createDialog.getByLabel("Nama barang").fill(item);
+    await createDialog.getByLabel("Jumlah alokasi").fill("12");
+    await createDialog.getByLabel("Satuan").fill("pasang");
     const radarBefore = (await (await staff.request.get("/api/radar")).json()) as RadarSnapshot;
-    await aid.getByRole("button", { name: "Simpan alokasi" }).click();
-    await expect(aid.getByText("Alokasi bantuan tersimpan.")).toBeVisible();
-    await aid.getByRole("link", { name: "Kembali ke alokasi bantuan" }).click();
+    await createDialog.getByRole("button", { name: "Simpan alokasi" }).click();
+    await expect(page.getByRole("dialog", { name: "Alokasi bantuan tersimpan." })).toBeVisible();
+    await expect(createDialog).toBeHidden();
+    const allocationRow = page
+      .getByRole("table", { name: "Daftar alokasi" })
+      .getByRole("row")
+      .filter({ hasText: item });
+    await expect(allocationRow).toBeVisible();
     expect(await (await staff.request.get("/api/radar")).json()).toEqual(radarBefore);
 
     const list = await staff.request.get(path);
@@ -53,17 +60,20 @@ test("PPL records aid allocations and concurrent deliveries stay within the bala
       409,
     );
 
-    await aid.getByRole("link", { name: `Lihat penyaluran ${item}` }).click();
+    await allocationRow.getByRole("link", { name: "Lihat penyaluran" }).click();
     await expect(page).toHaveURL(`/ppl/aid-allocations/${allocation.id}`);
+    const aid = page.getByRole("main");
     await expect(
       page.getByRole("navigation", { name: "Navigasi PPL" }).getByRole("link", { name: "Alokasi bantuan" }),
     ).toHaveAttribute("aria-current", "page");
     await expect(aid.getByText("Belum ada penyaluran.")).toBeVisible();
-    await aid.getByRole("link", { name: "Catat penyaluran" }).click();
-    await aid.getByLabel("Kelompok penerima").fill("Kelompok Tani Sari");
-    await aid.getByLabel("Jumlah penyaluran").fill("4");
-    await aid.getByRole("button", { name: "Simpan penyaluran" }).click();
-    await expect(aid.getByText("Penyaluran tersimpan.")).toBeVisible();
+    await aid.getByRole("button", { name: "Catat penyaluran" }).click();
+    const deliveryDialog = page.getByRole("dialog", { name: "Catat penyaluran" });
+    await deliveryDialog.getByLabel("Kelompok penerima").fill("Kelompok Tani Sari");
+    await deliveryDialog.getByLabel("Jumlah penyaluran").fill("4");
+    await deliveryDialog.getByRole("button", { name: "Simpan penyaluran" }).click();
+    await expect(page.getByRole("dialog", { name: "Penyaluran tersimpan." })).toBeVisible();
+    await expect(deliveryDialog).toBeHidden();
     await expect(aid.getByText("Kelompok Tani Sari")).toBeVisible();
     await expect(aid.getByText("Penyaluran sebagian")).toBeVisible();
     await expect(aid.getByText("Sisa 8 pasang")).toBeVisible();
@@ -84,8 +94,9 @@ test("PPL records aid allocations and concurrent deliveries stay within the bala
     ).toBe(409);
     const history = (await (await staff.request.get(deliveryPath)).json()) as AidHistory;
     expect(history.deliveries.map(({ quantity }) => quantity)).toEqual([8, 4]);
+    await page.reload();
     await expect(aid.getByText("Seluruh alokasi sudah disalurkan.")).toBeVisible({ timeout: 12_000 });
-    await expect(aid.getByRole("link", { name: "Catat penyaluran" })).toBeHidden();
+    await expect(aid.getByRole("button", { name: "Catat penyaluran" })).toBeHidden();
 
     const allocationEdit = { ...allocation, target: "allocation", reason: "Stok dicocokkan kembali", quantity: 16 };
     expect((await farmer.request.patch(deliveryPath, { headers: origin, data: allocationEdit })).status()).toBe(403);
@@ -95,22 +106,35 @@ test("PPL records aid allocations and concurrent deliveries stay within the bala
       ).status(),
     ).toBe(409);
     const detail = aid;
-    await detail.getByRole("link", { name: "Koreksi alokasi", exact: true }).click();
-    await detail.getByLabel("Jumlah alokasi").fill("16");
-    await detail.getByLabel("Alasan koreksi bantuan").fill(allocationEdit.reason);
-    await detail.getByRole("button", { name: "Simpan koreksi bantuan" }).click();
+    await detail.getByRole("button", { name: "Koreksi alokasi", exact: true }).click();
+    const allocationEditDialog = page.getByRole("dialog", { name: "Koreksi alokasi" });
+    await allocationEditDialog.getByLabel("Jumlah alokasi").fill("16");
+    await allocationEditDialog.getByLabel("Alasan koreksi alokasi").fill(allocationEdit.reason);
+    await allocationEditDialog.getByRole("button", { name: "Simpan koreksi alokasi" }).click();
+    await expect(page.getByRole("dialog", { name: "Koreksi alokasi tersimpan." })).toBeVisible();
+    await expect(allocationEditDialog).toBeHidden();
     await expect(aid.getByText("Sisa 4 pasang")).toBeVisible();
     expect((await staff.request.post(path, { headers: origin, data: allocation })).status()).toBe(200);
     expect((await staff.request.patch(deliveryPath, { headers: origin, data: allocationEdit })).status()).toBe(409);
-    await detail.getByRole("link", { name: `Koreksi penyaluran ${saved.recipient}` }).click();
-    await detail.getByLabel("Jumlah penyaluran").fill("6");
-    await detail.getByLabel("Alasan koreksi bantuan").fill("Jumlah serah terima disesuaikan");
-    await detail.getByRole("button", { name: "Simpan koreksi bantuan" }).click();
+    const savedDeliveryRow = page
+      .getByRole("table", { name: "Riwayat penyaluran" })
+      .getByRole("row")
+      .filter({ hasText: saved.recipient });
+    await savedDeliveryRow.getByRole("button", { name: "Koreksi penyaluran" }).click();
+    const deliveryCorrectionDialog = page.getByRole("dialog", { name: "Koreksi penyaluran" });
+    await deliveryCorrectionDialog.getByLabel("Jumlah penyaluran").fill("6");
+    await deliveryCorrectionDialog.getByLabel("Alasan koreksi penyaluran").fill("Jumlah serah terima disesuaikan");
+    await deliveryCorrectionDialog.getByRole("button", { name: "Simpan koreksi penyaluran" }).click();
+    await expect(page.getByRole("dialog", { name: "Koreksi penyaluran tersimpan." })).toBeVisible();
+    await expect(deliveryCorrectionDialog).toBeHidden();
     await expect(aid.getByText("Sisa 6 pasang")).toBeVisible();
     expect((await staff.request.post(deliveryPath, { headers: origin, data: saved })).status()).toBe(200);
-    await detail.getByRole("link", { name: `Batalkan penyaluran ${saved.recipient}` }).click();
-    await detail.getByLabel("Alasan pembatalan").fill("Bukti penyaluran dibatalkan");
-    await detail.getByRole("button", { name: "Konfirmasi pembatalan penyaluran" }).click();
+    await savedDeliveryRow.getByRole("button", { name: "Batalkan penyaluran" }).click();
+    const cancelDialog = page.getByRole("dialog", { name: "Batalkan penyaluran" });
+    await cancelDialog.getByLabel("Alasan pembatalan").fill("Bukti penyaluran dibatalkan");
+    await cancelDialog.getByRole("button", { name: "Konfirmasi pembatalan penyaluran" }).click();
+    await expect(page.getByRole("dialog", { name: "Penyaluran dibatalkan." })).toBeVisible();
+    await expect(cancelDialog).toBeHidden();
     await expect(aid.getByText("Sisa 12 pasang")).toBeVisible();
     await expect(detail.getByText("Dibatalkan", { exact: true })).toBeVisible();
     await expect(

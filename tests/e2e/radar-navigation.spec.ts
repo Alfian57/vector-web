@@ -328,8 +328,9 @@ test("the landing, legacy alert link and radar map keep working during a style l
     await expect(searchTrigger).toBeFocused();
     const filter = page.getByLabel("Filter temuan radar");
     await expect(filter).toHaveValue("");
-    await filter.selectOption("blast");
-    await expect(page.getByText("Tidak ada temuan untuk filter ini")).toBeVisible();
+    await filter.selectOption("disease_leaf_blast");
+    await expect(page).toHaveURL(/(?:\?|&)finding=disease_leaf_blast(?:&|$)/);
+    await expect(page.getByRole("table", { name: "Temuan per kecamatan" })).toContainText("Blas daun");
     await page.getByRole("button", { name: "Hapus filter" }).click();
     await expect(filter).toHaveValue("");
     await expect(page.locator("canvas.maplibregl-canvas")).toBeVisible();

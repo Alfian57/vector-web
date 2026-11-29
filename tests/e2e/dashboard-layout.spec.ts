@@ -103,7 +103,7 @@ test("Radar keeps its dashboard shell while loading and fits filters and cluster
     const alignment = await Promise.all([
       brand.evaluate((element) => element.getBoundingClientRect().height),
       navbar.evaluate((element) => element.getBoundingClientRect().height),
-      brand.locator(".brand-mark").evaluate((element) => getComputedStyle(element).padding),
+      brand.locator("a > span:first-child").evaluate((element) => getComputedStyle(element).padding),
     ]);
     expect(Math.abs(alignment[0] - alignment[1])).toBeLessThanOrEqual(1);
     expect(alignment[2]).not.toBe("0px");
@@ -137,11 +137,11 @@ test("Radar keeps its dashboard shell while loading and fits filters and cluster
 
     await cropFilter.selectOption("rice");
     await expect(page).toHaveURL(/(?:\?|&)crop=rice(?:&|$)/);
-    await findingFilter.selectOption("blast");
-    await expect(page).toHaveURL(/(?:\?|&)finding=blast(?:&|$)/);
+    await findingFilter.selectOption("disease_leaf_blast");
+    await expect(page).toHaveURL(/(?:\?|&)finding=disease_leaf_blast(?:&|$)/);
     await page.reload({ waitUntil: "domcontentloaded" });
     await expect(cropFilter).toHaveValue("rice");
-    await expect(findingFilter).toHaveValue("blast");
+    await expect(findingFilter).toHaveValue("disease_leaf_blast");
     await page.goBack();
     await expect(page).toHaveURL(/(?:\?|&)crop=rice(?:&|$)/);
   } finally {

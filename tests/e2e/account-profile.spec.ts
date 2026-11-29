@@ -71,7 +71,7 @@ for (const entry of dashboardRoles) {
         })
           .png()
           .toBuffer();
-        await page.getByLabel("Pilih foto profil (opsional)").setInputFiles({
+        await page.locator("#profile-avatar-file").setInputFiles({
           name: "avatar.png",
           mimeType: "image/png",
           buffer: avatar,
@@ -134,11 +134,11 @@ test("admin manages account access and article forms with their parent menu acti
       .getByRole("table", { name: "Akun dan akses" })
       .getByRole("row")
       .filter({ hasText: farmer.name });
+    const nav = page.getByRole("navigation", { name: "Navigasi admin" });
+    await expect(nav.getByRole("link", { name: "Akun dan akses" })).toHaveAttribute("aria-current", "page");
     await farmerRow.getByRole("button", { name: "Kelola akses" }).click();
     const accessDialog = page.getByRole("dialog", { name: "Kelola akses" });
     await expect(accessDialog).toContainText(farmer.name);
-    const nav = page.getByRole("navigation", { name: "Navigasi admin" });
-    await expect(nav.getByRole("link", { name: "Akun dan akses" })).toHaveAttribute("aria-current", "page");
     await accessDialog.getByLabel("Peran baru").selectOption("officer");
     await accessDialog.getByRole("button", { name: "Simpan peran" }).click();
     await expect(page.getByText("Perubahan akses tersimpan.")).toBeVisible();
@@ -146,13 +146,15 @@ test("admin manages account access and article forms with their parent menu acti
     await accessDialog.getByRole("button", { name: "Nonaktifkan", exact: true }).click();
     await accessDialog.getByRole("button", { name: "Konfirmasi penonaktifan" }).click();
     await expect(accessDialog.getByRole("button", { name: "Aktifkan akun" })).toBeVisible();
+    await accessDialog.getByRole("button", { name: "Tutup dialog akses" }).click();
+    await expect(accessDialog).toBeHidden();
 
     await nav.getByRole("link", { name: "Edukasi", exact: true }).click();
+    await expect(nav.getByRole("link", { name: "Edukasi", exact: true })).toHaveAttribute("aria-current", "page");
     await page.getByRole("button", { name: "Artikel baru" }).click();
     const editorDialog = page.getByRole("dialog", { name: "Artikel baru" });
     await expect(editorDialog).toBeVisible();
     await expect(page).toHaveURL(/\/admin\/education\?create=1$/);
-    await expect(nav.getByRole("link", { name: "Edukasi", exact: true })).toHaveAttribute("aria-current", "page");
     await editorDialog.getByLabel("Judul", { exact: false }).fill(title);
     await editorDialog.getByLabel("Kategori").fill("Pemantauan padi");
     await editorDialog.getByRole("textbox", { name: /Ringkasan/ }).fill("Panduan memeriksa gejala pada tanaman padi.");
