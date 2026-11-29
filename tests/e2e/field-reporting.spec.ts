@@ -457,7 +457,7 @@ test("mobile offline reporting, private photos, live review and area alerts", as
     expect((await approve(another)).status()).toBe(200);
     expect(await (await mobile.request.get("/api/alerts")).json()).toHaveLength(1);
 
-    await officerPage.goto("/ppl/follow-ups/broadcast");
+    await officerPage.goto("/ppl/follow-ups?dialog=broadcast");
     let dropped = false;
     await officerPage.route("**/api/ppl/broadcasts", async (route) => {
       if (dropped) return route.continue();
