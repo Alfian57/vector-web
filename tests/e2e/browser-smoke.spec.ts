@@ -4,7 +4,7 @@ test("the public landing and sign-in pages render and navigate in the secondary 
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Pantau sawah. Jaga panen." })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Buka Radar", exact: true })).toBeVisible();
+  await expect(page.getByRole("banner").getByRole("link", { name: "Buka Radar", exact: true })).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.reload();
   await page.getByRole("button", { name: "Buka menu" }).click();

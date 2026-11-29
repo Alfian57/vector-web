@@ -43,6 +43,12 @@ test("mobile offline reporting, private photos, live review and area alerts", as
     await expect(hero.getByRole("link", { name: "Buka Radar" })).toHaveCount(0);
     await hero.getByRole("link", { name: "Gulir ke pengantar VECTOR" }).click();
     await expect(mobilePage.getByRole("heading", { name: "Dari laporan petani ke peta bersama." })).toBeInViewport();
+    await mobilePage.locator("[data-hero]").evaluate((hero) => {
+      const stage = hero.querySelector<HTMLElement>("[data-stage]");
+      if (!stage) throw new Error("Hero video stage must be present.");
+      const release = hero.getBoundingClientRect().top + window.scrollY + hero.offsetHeight - stage.offsetHeight + 2;
+      window.scrollTo({ top: release, behavior: "instant" });
+    });
     await expect
       .poll(() => hero.locator("video").evaluate((video) => video instanceof HTMLVideoElement && video.paused))
       .toBe(true);

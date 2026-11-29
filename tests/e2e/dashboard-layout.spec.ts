@@ -77,12 +77,14 @@ test("Radar keeps its dashboard shell while loading and fits filters and cluster
     await page.route("**/api/map-package", (route) => route.fulfill({ status: 503, body: "{}" }));
 
     await page.goto("/radar", { waitUntil: "domcontentloaded" });
-    const shell = page.locator(".dashboard-shell");
+    const visibleShells = page.locator(".dashboard-shell:visible");
+    await expect(visibleShells).toHaveCount(1);
+    const shell = visibleShells.first();
     await expect(shell).toBeVisible();
-    await expect(page.locator(".dashboard-rail")).toBeVisible();
-    await expect(page.locator(".dashboard-top")).toBeVisible();
-    await expect(page.locator(".dashboard-skeleton").first()).toBeVisible();
-    await expect(page.locator(".dashboard-nav")).toHaveCount(1);
+    await expect(page.locator(".dashboard-rail:visible").first()).toBeVisible();
+    await expect(page.locator(".dashboard-top:visible").first()).toBeVisible();
+    await expect(page.locator(".dashboard-skeleton:visible").first()).toBeVisible();
+    await expect(page.locator(".dashboard-nav:visible")).toHaveCount(1);
 
     releaseRadar();
     await expect(page.getByRole("heading", { name: "Klaster aktif" })).toBeVisible();
@@ -108,7 +110,7 @@ test("Radar keeps its dashboard shell while loading and fits filters and cluster
 
     for (const width of [1600, 1050, 390]) {
       await page.setViewportSize({ width, height: 980 });
-      await expect(page.locator(".dashboard-shell")).toBeVisible();
+      await expect(page.locator(".dashboard-shell:visible").first()).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       if (width >= 1050) {
         const tableRegion = page.getByRole("region", { name: "Kecamatan dengan klaster aktif" });

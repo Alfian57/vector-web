@@ -219,7 +219,9 @@ test("IndexedDB sync queue retains reports on connection failure, isolates accou
     });
     expect(lostAckFailed).toBe(true);
     const lostAckQueue = await page.evaluate(async (id) => window.__vektorOffline.offlineDb().queue.get(id), lostAckId);
-    expect(lostAckQueue).toMatchObject({ id: lostAckId, claimedUntil: undefined, error: undefined });
+    expect(lostAckQueue).toMatchObject({ id: lostAckId });
+    expect(lostAckQueue).not.toHaveProperty("claimedUntil");
+    expect(lostAckQueue).not.toHaveProperty("error");
     expect(await db().report.count({ where: { ownerId: accountA.id, clientId: lostAckId } })).toBe(1);
     await page.unroute("**/api/reports");
     await page.evaluate(() => window.__vektorOffline.syncReports());
@@ -324,7 +326,9 @@ test("IndexedDB sync queue retains reports on connection failure, isolates accou
       const database = window.__vektorOffline.offlineDb();
       return { queued: await database.queue.get(id), sent: await database.sent.get(id) };
     }, invalidAckId);
-    expect(invalidAcknowledgement.queued).toMatchObject({ id: invalidAckId, claimedUntil: undefined, error: undefined });
+    expect(invalidAcknowledgement.queued).toMatchObject({ id: invalidAckId });
+    expect(invalidAcknowledgement.queued).not.toHaveProperty("claimedUntil");
+    expect(invalidAcknowledgement.queued).not.toHaveProperty("error");
     expect(invalidAcknowledgement.sent).toBeUndefined();
   } finally {
     await page.unrouteAll({ behavior: "wait" });

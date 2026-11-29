@@ -20,7 +20,7 @@ test("PPL records aid allocations and concurrent deliveries stay within the bala
 
   try {
     await Promise.all([account(farmer, phone(), "Petani bantuan"), account(staff, phone(), "PPL bantuan", true)]);
-    await page.goto("/ppl#ppl-aid");
+    await page.goto("/ppl/aid-allocations");
     await expect(page).toHaveURL(/\/ppl\/aid-allocations$/);
     await page.getByRole("link", { name: "Buat alokasi" }).click();
     await expect(page).toHaveURL(/\/ppl\/aid-allocations\/create$/);

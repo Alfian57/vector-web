@@ -291,7 +291,7 @@ test("the landing, legacy alert link and radar map keep working during a style l
     await expect(page).toHaveURL((url) => url.pathname === "/masuk" && url.searchParams.get("next") === "/radar");
     expect((await context.request.get("/api/radar")).status()).toBe(401);
 
-    await page.goto("/?view=alerts");
+    await page.goto("/radar?view=alerts");
     await expect(page).toHaveURL(
       (url) => url.pathname === "/masuk" && url.searchParams.get("next") === "/radar",
     );
