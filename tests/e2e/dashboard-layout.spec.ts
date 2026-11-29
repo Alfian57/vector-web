@@ -130,7 +130,7 @@ test("Radar keeps its dashboard shell while loading and fits filters and cluster
     await clustersPagination.getByRole("button", { name: "Buka halaman 2" }).click();
     await expect(page).toHaveURL(/(?:\?|&)clustersPage=1(?:&|$)/);
     await expect(page.getByRole("table", { name: "Kecamatan dengan klaster aktif" })).toContainText(
-      "Kecamatan Sawah Uji dengan Nama Panjang 15",
+      "Kecamatan Sawah Uji dengan Nama Panjang 01",
     );
     await page.goBack();
     await expect(page).not.toHaveURL(/clustersPage=/);

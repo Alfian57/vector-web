@@ -76,7 +76,7 @@ test("mobile offline reporting, private photos, live review and area alerts", as
     await mobilePage.getByRole("button", { name: "Buat akun", exact: true }).click();
     await expect(mobilePage).toHaveURL(/\/radar$/);
     await expect(mobilePage.getByRole("heading", { name: "Radar hama tanaman" })).toBeVisible();
-    await expect(mobilePage.getByText("Petani uji", { exact: true })).toBeVisible();
+    await expect(mobilePage.getByRole("button", { name: "Akun Petani uji, Petani" })).toBeVisible();
     const owner = (await (await mobile.request.get("/api/session")).json()) as { id: string };
 
     await account(other, phones[1], "Petani lain");

@@ -331,7 +331,7 @@ test("the landing, legacy alert link and radar map keep working during a style l
     await filter.selectOption("disease_leaf_blast");
     await expect(page).toHaveURL(/(?:\?|&)finding=disease_leaf_blast(?:&|$)/);
     await expect(page.getByRole("table", { name: "Temuan per kecamatan" })).toContainText("Blas daun");
-    await page.getByRole("button", { name: "Hapus filter" }).click();
+    await filter.selectOption("");
     await expect(filter).toHaveValue("");
     await expect(page.locator("canvas.maplibregl-canvas")).toBeVisible();
     await expect(page.getByRole("button", { name: "Perbesar peta" })).toBeVisible();

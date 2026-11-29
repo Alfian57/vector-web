@@ -25,7 +25,7 @@ export function patchBrowserQuery(patch: QueryPatch, mode: "push" | "replace" = 
   const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
   if (href === current) return href;
 
-  if (mode === "replace") window.history.replaceState(window.history.state, "", href);
+  if (mode === "replace") window.history.replaceState(null, "", href);
   else window.history.pushState(null, "", href);
   return href;
 }
