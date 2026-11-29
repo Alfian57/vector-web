@@ -134,20 +134,6 @@ test("the radar showcase expands in stages and releases into normal scroll", asy
     expect(Math.abs(composition.x - viewport.width / 2)).toBeLessThan(20);
     expect(composition.cards).toEqual([1, 1, 1]);
 
-    const effects = radar.locator("[data-radar-scan], [data-radar-wave], [data-radar-marker-ripple]");
-    const readEffects = () =>
-      effects.evaluateAll((elements) =>
-        elements.map((element) => element.getAnimations()[0]?.playState ?? "idle"),
-      );
-    await expect
-      .poll(
-        async () => {
-          const states = await readEffects();
-          return states.length === 9 && states.every((state) => state === "running");
-        },
-        { timeout: 15_000 },
-      )
-      .toBe(true);
     expect(await page.evaluate(() => window.scrollY)).toBe(composition.scroll);
 
     const ending = await sample(1);

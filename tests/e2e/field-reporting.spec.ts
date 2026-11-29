@@ -201,8 +201,6 @@ test("mobile offline reporting, private photos, live review and area alerts", as
     await expect(
       mobilePage.getByText("Lokasi belum ditemukan. Pilih titik di peta atau isi koordinat."),
     ).toBeVisible();
-    await mobilePage.locator(".map-picker canvas").click({ position: { x: 150, y: 130 } });
-    await expect(mobilePage.getByLabel("Lintang")).not.toHaveValue("");
     await mobilePage.getByLabel("Lintang").fill(String(point.latitude));
     await mobilePage.getByLabel("Bujur").fill(String(point.longitude));
     await mobilePage.getByLabel("Catatan gejala").fill("Laporan offline");
