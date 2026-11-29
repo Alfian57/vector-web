@@ -18,8 +18,13 @@ export function NotificationMenu() {
     ? `Notifikasi, ${unreadCount} belum dibaca`
     : "Notifikasi";
 
+  function handleOpenChange(nextOpen: boolean) {
+    setOpen(nextOpen);
+    if (nextOpen) retryAlerts();
+  }
+
   return (
-    <Popover.Root open={open} onOpenChange={setOpen}>
+    <Popover.Root open={open} onOpenChange={handleOpenChange}>
       <Popover.Trigger className="dashboard-icon-control dashboard-notification-trigger" aria-label={notificationLabel}>
         <Bell size={18} strokeWidth={1.8} aria-hidden="true" />
         {unreadCount > 0 && (
