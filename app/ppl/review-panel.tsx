@@ -7,7 +7,19 @@ import { api, errorMessage, jsonRequest } from "@/lib/client";
 import { DashboardSkeleton, DashboardState } from "../_components/dashboard-state";
 import { FieldLabel } from "../_components/field-label";
 import { SeverityBadge } from "../_components/severity-badge";
-import { findings, formatDate, severities, statuses, type Report } from "@/lib/domain";
+import {
+  conditionIdsByCrop,
+  cropIds,
+  cropLabels,
+  findings,
+  isFindingForCrop,
+  formatDate,
+  severities,
+  statuses,
+  type Crop,
+  type Finding,
+  type Report,
+} from "@/lib/domain";
 import { tw } from "@/lib/tw";
 
 export function ReviewPanel({
@@ -26,6 +38,8 @@ export function ReviewPanel({
   const [decision, setDecision] = useState<"verified" | "rejected" | "">(
     correcting && report.status !== "pending" ? report.status : "",
   );
+  const [crop, setCrop] = useState<Crop>(report.crop);
+  const [finding, setFinding] = useState<Finding | "">(report.finding === "unknown" ? "" : report.finding);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [photo, setPhoto] = useState<"loading" | "ready" | "failed">("loading");
@@ -42,6 +56,7 @@ export function ReviewPanel({
         correcting ? historyPath : `reports/${report.id}/review`,
         jsonRequest("PATCH", {
           status: decision,
+          crop: form.get("crop"),
           finding: form.get("finding"),
           severity: form.get("severity"),
           note: form.get("note"),
@@ -84,7 +99,9 @@ export function ReviewPanel({
       </div>
       <div className={tw("review-summary")}>
         <div className="dashboard-enum-cell">
-          <strong>{findings[report.finding]}</strong>
+          <strong>
+            {cropLabels[report.crop]} · {findings[report.finding]}
+          </strong>
           {report.severity && <SeverityBadge severity={report.severity} />}
         </div>
         <p>
@@ -93,6 +110,24 @@ export function ReviewPanel({
         {report.notes && <p>{report.notes}</p>}
         {report.reviewNote && <p>Catatan PPL · {report.reviewNote}</p>}
       </div>
+      {report.aiPrediction && (
+        <section className={tw("panel-note")} aria-label="Saran AI">
+          <h3>Saran AI · belum diverifikasi</h3>
+          <p>
+            {cropLabels[report.aiPrediction.crop.label]} · {findings[report.aiPrediction.condition.label]}
+            {" · "}
+            {Math.round(report.aiPrediction.crop.confidence * 100)}% keyakinan tanaman ·{" "}
+            {Math.round(report.aiPrediction.condition.confidence * 100)}% keyakinan kondisi
+          </p>
+          <ul>
+            {report.aiPrediction.topConditions.map((candidate) => (
+              <li key={candidate.label}>
+                {findings[candidate.label]} · {Math.round(candidate.confidence * 100)}%
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {report.status !== "pending" && (
         <>
           {!correcting && (
@@ -124,36 +159,59 @@ export function ReviewPanel({
             </select>
           </label>
           {decision === "verified" && (
-            <div className={tw("form-two")}>
+            <>
               <label>
-                <FieldLabel required>Temuan terverifikasi</FieldLabel>
-                <select name="finding" required defaultValue={report.finding === "unknown" ? "" : report.finding}>
-                  <option value="" disabled>
-                    Pilih temuan
-                  </option>
-                  {Object.entries(findings)
-                    .filter(([key]) => key !== "unknown")
-                    .map(([key, label]) => (
-                      <option key={key} value={key}>
-                        {label}
-                      </option>
-                    ))}
-                </select>
-              </label>
-              <label>
-                <FieldLabel required>Keparahan</FieldLabel>
-                <select name="severity" required defaultValue={correcting ? (report.severity ?? "") : ""}>
-                  <option value="" disabled>
-                    Pilih keparahan
-                  </option>
-                  {Object.entries(severities).map(([key, label]) => (
-                    <option key={key} value={key}>
-                      {label}
+                <FieldLabel required>Komoditas terverifikasi</FieldLabel>
+                <select
+                  name="crop"
+                  value={crop}
+                  onChange={(event) => {
+                    const next = event.currentTarget.value as Crop;
+                    setCrop(next);
+                    if (finding && !isFindingForCrop(next, finding)) setFinding("");
+                  }}
+                >
+                  {cropIds.map((value) => (
+                    <option key={value} value={value}>
+                      {cropLabels[value]}
                     </option>
                   ))}
                 </select>
               </label>
-            </div>
+              <div className={tw("form-two")}>
+                <label>
+                  <FieldLabel required>Temuan terverifikasi</FieldLabel>
+                  <select
+                    name="finding"
+                    required
+                    value={finding}
+                    onChange={(event) => setFinding(event.currentTarget.value as Finding | "")}
+                  >
+                    <option value="" disabled>
+                      Pilih temuan
+                    </option>
+                    {conditionIdsByCrop[crop].map((key) => (
+                      <option key={key} value={key}>
+                        {findings[key]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  <FieldLabel required>Keparahan</FieldLabel>
+                  <select name="severity" required defaultValue={correcting ? (report.severity ?? "") : ""}>
+                    <option value="" disabled>
+                      Pilih keparahan
+                    </option>
+                    {Object.entries(severities).map(([key, label]) => (
+                      <option key={key} value={key}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+            </>
           )}
           {decision && (
             <label key={decision}>

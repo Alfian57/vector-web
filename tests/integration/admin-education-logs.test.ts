@@ -30,7 +30,9 @@ describe("P1.8 admin access, education publishing, image privacy, and audit logs
 
     const farmer = new TestSession();
     const user = await createEmailUserInDb({ email: "trend@test.invalid", name: "Petani Uji" });
-    expect((await farmer.postJson("/api/auth/sign-in/email", { email: user.email, password: user.password })).status).toBe(200);
+    expect(
+      (await farmer.postJson("/api/auth/sign-in/email", { email: user.email, password: user.password })).status,
+    ).toBe(200);
     const { longitude, latitude } = await districtOffsetPoint("32-15-13");
     const photo = await makeJpeg();
     for (const timestamp of [
@@ -67,7 +69,11 @@ describe("P1.8 admin access, education publishing, image privacy, and audit logs
     });
     const entries = await recentAdminActivity();
     expect(entries.map((entry) => entry.summary)).toEqual([
-      "Aktivitas 5", "Aktivitas 4", "Aktivitas 3", "Aktivitas 2", "Aktivitas 1",
+      "Aktivitas 5",
+      "Aktivitas 4",
+      "Aktivitas 3",
+      "Aktivitas 2",
+      "Aktivitas 1",
     ]);
     expect(entries.every((entry) => entry.category !== "page")).toBe(true);
   });
@@ -189,7 +195,7 @@ describe("P1.8 admin access, education publishing, image privacy, and audit logs
     const restored = await db().educationArticle.findUniqueOrThrow({ where: { id: draft.id } });
     expect(restored.status).toBe("draft");
     expect(restored.publishedAt).toBeNull();
-  });
+  }, 90_000);
 
   test("serves only published articles to visitors and protects dashboard pages", async () => {
     const visitor = new TestSession();

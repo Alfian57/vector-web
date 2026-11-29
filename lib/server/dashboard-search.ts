@@ -1,5 +1,5 @@
 import type { Account, DashboardSearchEntry, DashboardSearchResponse } from "@/lib/domain";
-import { findings, statuses } from "@/lib/domain";
+import { cropLabels, findings, statuses, type Crop } from "@/lib/domain";
 import {
   educationArticlePath,
   officerAllocationPath,
@@ -13,13 +13,15 @@ import { RequestError } from "./http";
 
 const resultLimit = 5;
 const findingLabel = Prisma.sql`CASE r.finding::text
-  WHEN 'healthy' THEN 'Sehat'
-  WHEN 'blast' THEN 'Blas daun'
-  WHEN 'blight' THEN 'Hawar daun bakteri'
-  WHEN 'tungro' THEN 'Tungro'
-  WHEN 'planthopper' THEN 'Wereng batang cokelat'
-  WHEN 'brown_spot' THEN 'Bercak cokelat'
-  ELSE 'Belum diketahui' END`;
+  ${Prisma.join(
+    Object.entries(findings).map(([id, label]) => Prisma.sql`WHEN ${id} THEN ${label}`),
+    " ",
+  )}
+  ELSE r.finding::text END`;
+const cropLabel = Prisma.sql`CASE r.crop::text
+  WHEN 'chili' THEN ${cropLabels.chili}
+  WHEN 'corn' THEN ${cropLabels.corn}
+  ELSE ${cropLabels.rice} END`;
 const reportStatusLabel = Prisma.sql`CASE r.status::text
   WHEN 'pending' THEN 'Menunggu verifikasi'
   WHEN 'verified' THEN 'Terverifikasi'
@@ -27,6 +29,7 @@ const reportStatusLabel = Prisma.sql`CASE r.status::text
 
 type ReportSearchRow = {
   id: string;
+  crop: Crop;
   finding: keyof typeof findings;
   status: keyof typeof statuses;
   districtName: string;
@@ -46,14 +49,14 @@ function shortDescription(value: string) {
 async function searchReports(account: Account, pattern: string): Promise<DashboardSearchEntry[]> {
   const staff = account.role === "officer";
   const rows = await db().$queryRaw<ReportSearchRow[]>`
-    SELECT r.id::text AS id, r.finding::text AS finding, r.status::text AS status,
+    SELECT r.id::text AS id, r.crop::text AS crop, r.finding::text AS finding, r.status::text AS status,
       d.name AS "districtName", r.notes
     FROM reports r JOIN districts d ON d.id = r.district_id
     WHERE (${staff}::boolean OR r.owner_id = ${account.id})
       AND (
         r.id::text ILIKE ${pattern} OR r.notes ILIKE ${pattern} OR d.name ILIKE ${pattern}
-        OR r.finding::text ILIKE ${pattern} OR r.status::text ILIKE ${pattern}
-        OR ${findingLabel} ILIKE ${pattern} OR ${reportStatusLabel} ILIKE ${pattern}
+        OR r.crop::text ILIKE ${pattern} OR r.finding::text ILIKE ${pattern} OR r.status::text ILIKE ${pattern}
+        OR ${cropLabel} ILIKE ${pattern} OR ${findingLabel} ILIKE ${pattern} OR ${reportStatusLabel} ILIKE ${pattern}
       )
     ORDER BY r.submitted_at DESC, r.id DESC
     LIMIT ${resultLimit}
@@ -62,7 +65,7 @@ async function searchReports(account: Account, pattern: string): Promise<Dashboa
   return rows.map((row): DashboardSearchEntry => ({
     id: row.id,
     kind: "report",
-    label: `${findings[row.finding]} · ${row.districtName}`,
+    label: `${cropLabels[row.crop]} · ${findings[row.finding]} · ${row.districtName}`,
     description: shortDescription(`${statuses[row.status]} · ${row.notes}`),
     href: staff ? officerReportPath(row.id) : radarSectionPath("reports"),
   }));

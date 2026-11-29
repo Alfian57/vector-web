@@ -5,7 +5,7 @@ import { ClipboardCheck, NotebookPen, Sprout, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { DashboardState } from "./dashboard-state";
 import { DataTable } from "./data-table";
-import { findings, formatDate, statuses, type Report } from "@/lib/domain";
+import { cropLabels, findings, formatDate, statuses, type Report } from "@/lib/domain";
 import { tw } from "@/lib/tw";
 import { ActionIcon } from "./action-icon";
 import { SeverityBadge } from "./severity-badge";
@@ -30,18 +30,15 @@ export function ReportList({
   busy?: boolean;
 }) {
   if (!reports.length) return <DashboardState title="Belum ada laporan." />;
-  const columns = ["Temuan", "Kecamatan", "Waktu pengamatan", "Keparahan", "Status"];
+  const columns = ["Komoditas", "Temuan", "Kecamatan", "Waktu pengamatan", "Keparahan", "Status"];
   if (reviewDialog) columns.push("Catatan PPL");
   columns.push("Aksi");
 
   return (
-    <DataTable
-      label={reviewDialog ? "Antrean laporan" : "Laporan terkirim"}
-      columns={columns}
-      busy={busy}
-    >
+    <DataTable label={reviewDialog ? "Antrean laporan" : "Laporan terkirim"} columns={columns} busy={busy}>
       {reports.map((report) => (
         <tr key={report.id}>
+          <td>{cropLabels[report.crop]}</td>
           <td>
             <strong>{findings[report.finding]}</strong>
           </td>
@@ -58,11 +55,7 @@ export function ReportList({
             ) : (
               <div className="dashboard-action-group">
                 <Dialog.Root>
-                  <ActionIcon
-                    label="Lihat detail"
-                    icon="file"
-                    render={<Dialog.Trigger />}
-                  />
+                  <ActionIcon label="Lihat detail" icon="file" render={<Dialog.Trigger />} />
                   <Dialog.Portal>
                     <Dialog.Backdrop className="dashboard-backdrop" />
                     <Dialog.Viewport className="dashboard-dialog-viewport">
@@ -71,7 +64,8 @@ export function ReportList({
                           <div>
                             <Dialog.Title className="dashboard-report-detail-title">Detail laporan</Dialog.Title>
                             <Dialog.Description className="dashboard-report-detail-description">
-                              {findings[report.finding]} · {report.districtName} · {formatDate(report.observedAt)} WIB
+                              {cropLabels[report.crop]} · {findings[report.finding]} · {report.districtName} ·{" "}
+                              {formatDate(report.observedAt)} WIB
                             </Dialog.Description>
                           </div>
                           <Dialog.Close className="dashboard-icon-control" aria-label="Tutup detail laporan">

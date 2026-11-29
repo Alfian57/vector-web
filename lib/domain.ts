@@ -1,14 +1,241 @@
 import { z } from "zod";
 
-export const findings = {
+export const cropIds = ["chili", "corn", "rice"] as const;
+export const cropSchema = z.enum(cropIds);
+export type Crop = z.infer<typeof cropSchema>;
+
+export const cropLabels: Record<Crop, string> = { chili: "Cabai", corn: "Jagung", rice: "Padi" };
+
+export const conditionIdsByCrop = {
+  chili: [
+    "deficiency_nutrient",
+    "disease_anthracnose",
+    "disease_bacterial_spot",
+    "disease_bbwv2_virus",
+    "disease_blight",
+    "disease_cercospora_leaf_spot",
+    "disease_fruit_rot",
+    "disease_leaf_curl_virus",
+    "disease_leaf_spot",
+    "disease_powdery_mildew",
+    "disease_root_rot",
+    "disease_viral_infection",
+    "disease_white_spot",
+    "healthy",
+    "pest_mites",
+    "pest_mites_and_thrips",
+    "pest_thrips",
+    "stress_overwatering",
+  ],
+  corn: [
+    "disease_bacterial_leaf_streak",
+    "disease_common_rust",
+    "disease_ear_rot",
+    "disease_gray_leaf_spot",
+    "disease_leaf_blight",
+    "disease_leaf_spot",
+    "disease_maize_streak_virus",
+    "disease_northern_leaf_blight",
+    "healthy",
+    "pest_armyworm",
+    "pest_corn_borer",
+    "pest_fall_armyworm",
+    "pest_grasshopper",
+    "pest_insect_damage",
+    "pest_leaf_beetle",
+  ],
+  rice: [
+    "deficiency_potassium",
+    "disease_bacterial_leaf_blight",
+    "disease_bacterial_leaf_streak",
+    "disease_bacterial_panicle_blight",
+    "disease_brown_spot",
+    "disease_downy_mildew",
+    "disease_leaf_blast",
+    "disease_leaf_scald",
+    "disease_leaf_smut",
+    "disease_narrow_brown_spot",
+    "disease_neck_blast",
+    "disease_rice_stem_rot",
+    "disease_sheath_blight",
+    "disease_tungro",
+    "healthy",
+    "pest_asiatic_rice_borer",
+    "pest_beet_armyworm",
+    "pest_black_cutworm",
+    "pest_brown_planthopper",
+    "pest_cotton_bollworm",
+    "pest_fall_armyworm",
+    "pest_grain_spreader_thrips",
+    "pest_green_leafhopper",
+    "pest_green_rice_caterpillar",
+    "pest_mole_cricket",
+    "pest_paddy_stem_maggot",
+    "pest_pink_stem_borer",
+    "pest_rice_bug",
+    "pest_rice_ear_borer",
+    "pest_rice_gall_midge",
+    "pest_rice_hispa",
+    "pest_rice_leaf_caterpillar",
+    "pest_rice_leaf_roller",
+    "pest_rice_leafhopper",
+    "pest_rice_shell_pest",
+    "pest_rice_stemfly",
+    "pest_rice_water_weevil",
+    "pest_small_brown_planthopper",
+    "pest_stem_borer",
+    "pest_stem_borer_dead_heart",
+    "pest_tobacco_cutworm",
+    "pest_white_backed_planthopper",
+    "pest_whorl_maggot",
+    "pest_yellow_rice_borer",
+  ],
+} as const;
+
+export type ModelCondition = (typeof conditionIdsByCrop)[Crop][number];
+const modelConditionIds = [
+  ...conditionIdsByCrop.chili,
+  ...conditionIdsByCrop.corn,
+  ...conditionIdsByCrop.rice,
+] as const;
+const legacyFindingIds = ["blast", "blight", "tungro", "planthopper", "brown_spot"] as const;
+const findingIds = ["unknown", ...modelConditionIds, ...legacyFindingIds] as const;
+export const findLabel = z.enum(findingIds);
+export const modelConditionSchema = z.enum(modelConditionIds);
+export type Finding = z.infer<typeof findLabel>;
+
+export const findings: Record<Finding, string> = {
   unknown: "Belum diketahui",
+  deficiency_nutrient: "Kekurangan nutrisi",
+  disease_anthracnose: "Antraknosa",
+  disease_bacterial_spot: "Bercak bakteri",
+  disease_bbwv2_virus: "Virus BBWV2",
+  disease_blight: "Hawar",
+  disease_cercospora_leaf_spot: "Bercak daun Cercospora",
+  disease_fruit_rot: "Busuk buah",
+  disease_leaf_curl_virus: "Virus keriting daun",
+  disease_leaf_spot: "Bercak daun",
+  disease_powdery_mildew: "Embun tepung",
+  disease_root_rot: "Busuk akar",
+  disease_viral_infection: "Infeksi virus",
+  disease_white_spot: "Bercak putih",
   healthy: "Sehat",
+  pest_mites: "Tungau",
+  pest_mites_and_thrips: "Tungau dan trips",
+  pest_thrips: "Trips",
+  stress_overwatering: "Stres akibat kelebihan air",
+  disease_bacterial_leaf_streak: "Hawar garis bakteri",
+  disease_common_rust: "Karat daun umum",
+  disease_ear_rot: "Busuk tongkol",
+  disease_gray_leaf_spot: "Bercak daun abu-abu",
+  disease_leaf_blight: "Hawar daun",
+  disease_maize_streak_virus: "Virus garis jagung",
+  disease_northern_leaf_blight: "Hawar daun utara",
+  pest_armyworm: "Ulat grayak",
+  pest_corn_borer: "Penggerek jagung",
+  pest_fall_armyworm: "Ulat grayak jagung",
+  pest_grasshopper: "Belalang",
+  pest_insect_damage: "Kerusakan akibat serangga",
+  pest_leaf_beetle: "Kumbang daun",
+  deficiency_potassium: "Kekurangan kalium",
+  disease_bacterial_leaf_blight: "Hawar daun bakteri",
+  disease_bacterial_panicle_blight: "Hawar malai bakteri",
+  disease_brown_spot: "Bercak cokelat",
+  disease_downy_mildew: "Bulai",
+  disease_leaf_blast: "Blas daun",
+  disease_leaf_scald: "Lepuh daun",
+  disease_leaf_smut: "Jelaga daun",
+  disease_narrow_brown_spot: "Bercak cokelat sempit",
+  disease_neck_blast: "Blas leher malai",
+  disease_rice_stem_rot: "Busuk batang padi",
+  disease_sheath_blight: "Hawar pelepah",
+  disease_tungro: "Tungro",
+  pest_asiatic_rice_borer: "Penggerek padi Asia",
+  pest_beet_armyworm: "Ulat grayak bit",
+  pest_black_cutworm: "Ulat tanah hitam",
+  pest_brown_planthopper: "Wereng batang cokelat",
+  pest_cotton_bollworm: "Ulat buah",
+  pest_grain_spreader_thrips: "Trips penyebar gabah",
+  pest_green_leafhopper: "Wereng hijau",
+  pest_green_rice_caterpillar: "Ulat hijau padi",
+  pest_mole_cricket: "Orong-orong",
+  pest_paddy_stem_maggot: "Lalat penggerek batang padi",
+  pest_pink_stem_borer: "Penggerek batang merah muda",
+  pest_rice_bug: "Walang sangit",
+  pest_rice_ear_borer: "Penggerek malai padi",
+  pest_rice_gall_midge: "Lalat puru padi",
+  pest_rice_hispa: "Hispa padi",
+  pest_rice_leaf_caterpillar: "Ulat daun padi",
+  pest_rice_leaf_roller: "Penggulung daun padi",
+  pest_rice_leafhopper: "Wereng daun padi",
+  pest_rice_shell_pest: "Hama kulit padi",
+  pest_rice_stemfly: "Lalat batang padi",
+  pest_rice_water_weevil: "Kumbang air padi",
+  pest_small_brown_planthopper: "Wereng cokelat kecil",
+  pest_stem_borer: "Penggerek batang",
+  pest_stem_borer_dead_heart: "Penggerek batang (sundep)",
+  pest_tobacco_cutworm: "Ulat grayak tembakau",
+  pest_white_backed_planthopper: "Wereng punggung putih",
+  pest_whorl_maggot: "Lalat pucuk",
+  pest_yellow_rice_borer: "Penggerek padi kuning",
   blast: "Blas daun",
   blight: "Hawar daun bakteri",
   tungro: "Tungro",
   planthopper: "Wereng batang cokelat",
   brown_spot: "Bercak cokelat",
-} as const;
+};
+
+const legacyFindingMap: Record<(typeof legacyFindingIds)[number], ModelCondition> = {
+  blast: "disease_leaf_blast",
+  blight: "disease_bacterial_leaf_blight",
+  tungro: "disease_tungro",
+  planthopper: "pest_brown_planthopper",
+  brown_spot: "disease_brown_spot",
+};
+const legacyFindingByCanonical = Object.fromEntries(
+  Object.entries(legacyFindingMap).map(([legacy, canonical]) => [canonical, legacy]),
+) as Partial<Record<ModelCondition, (typeof legacyFindingIds)[number]>>;
+
+export function normalizeFinding(value: Finding): Finding {
+  return value in legacyFindingMap ? legacyFindingMap[value as keyof typeof legacyFindingMap] : value;
+}
+
+export function legacyFindingFor(value: Finding): Finding {
+  return legacyFindingByCanonical[normalizeFinding(value) as ModelCondition] ?? value;
+}
+
+export function isFindingForCrop(crop: Crop, finding: Finding) {
+  const normalized = normalizeFinding(finding);
+  return normalized === "unknown" || (conditionIdsByCrop[crop] as readonly string[]).includes(normalized);
+}
+
+export function isModelCondition(value: Finding): value is ModelCondition {
+  return (modelConditionIds as readonly string[]).includes(value);
+}
+
+export const aiConditionCategorySchema = z.enum(["healthy", "disease", "pest", "deficiency", "stress", "other"]);
+export const aiPredictionSchema = z.object({
+  modelVersion: z.string().min(1),
+  crop: z.object({ label: cropSchema, confidence: z.number().min(0).max(1) }),
+  condition: z.object({
+    label: modelConditionSchema,
+    category: aiConditionCategorySchema,
+    confidence: z.number().min(0).max(1),
+  }),
+  topConditions: z
+    .array(
+      z.object({
+        label: modelConditionSchema,
+        category: aiConditionCategorySchema,
+        confidence: z.number().min(0).max(1),
+      }),
+    )
+    .max(3),
+});
+export type AiPrediction = z.infer<typeof aiPredictionSchema>;
+
+export const aiPredictionResponseSchema = aiPredictionSchema.extend({ proof: z.string().min(1) });
+export type AiPredictionResponse = z.infer<typeof aiPredictionResponseSchema>;
 
 export const severities = {
   mild: "Ringan",
@@ -22,7 +249,6 @@ export const statuses = {
   rejected: "Ditolak",
 } as const;
 
-export const findLabel = z.enum(Object.keys(findings) as (keyof typeof findings)[]);
 const severity = z.enum(Object.keys(severities) as (keyof typeof severities)[]);
 export const uuid = z.uuid();
 const note = z.string().trim().max(600);
@@ -33,12 +259,14 @@ export const position = z.object({
 export const reportInput = position.extend({
   id: uuid,
   observedAt: z.iso.datetime(),
+  crop: cropSchema.default("rice"),
   finding: findLabel,
   notes: note,
 });
 export const reviewInput = z.discriminatedUnion("status", [
   z.object({
     status: z.literal("verified"),
+    crop: cropSchema.default("rice"),
     finding: findLabel.exclude(["unknown"]),
     severity,
     note,
@@ -107,7 +335,6 @@ export const subscriptionInput = z.object({
 });
 
 export type Position = z.infer<typeof position>;
-export type Finding = z.infer<typeof findLabel>;
 export type ReportInput = z.infer<typeof reportInput>;
 export type ReviewInput = z.infer<typeof reviewInput>;
 export type ReviewCorrection = z.infer<typeof reviewCorrectionInput>;
@@ -174,6 +401,7 @@ export type DashboardSearchEntry = {
 };
 export type DashboardSearchResponse = { entries: DashboardSearchEntry[] };
 export type Report = ReportInput & {
+  aiPrediction: AiPrediction | null;
   status: keyof typeof statuses;
   severity: keyof typeof severities | null;
   reviewNote: string | null;
@@ -182,6 +410,7 @@ export type Report = ReportInput & {
   districtName: string;
 };
 export type ReviewEntry = Pick<Report, "status" | "finding" | "severity" | "reviewNote" | "reviewRevision"> & {
+  crop: Crop;
   reason: string | null;
   reviewer: string | null;
   recordedAt: string;
@@ -214,6 +443,7 @@ export type AidHistory = { deliveries: AidDelivery[]; hasMore: boolean; totalPag
 export type DistrictSummary = {
   id: string;
   name: string;
+  crop: Crop;
   finding: Finding;
   count: number;
   clustered: boolean;

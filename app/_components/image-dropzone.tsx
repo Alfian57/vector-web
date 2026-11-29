@@ -41,7 +41,9 @@ export function ImageDropzone({
 
   return (
     <div
-      className={tw(`dashboard-image-dropzone ${dragging ? "is-dragging" : ""} ${disabled ? "is-disabled" : ""} ${className}`)}
+      className={tw(
+        `dashboard-image-dropzone ${dragging ? "is-dragging" : ""} ${disabled ? "is-disabled" : ""} ${className}`,
+      )}
       onDragEnter={(event) => {
         if (disabled || !event.dataTransfer.types.includes("Files")) return;
         event.preventDefault();
@@ -69,6 +71,7 @@ export function ImageDropzone({
         accept={accept}
         hidden
         disabled={disabled}
+        aria-invalid={invalid || undefined}
         onChange={(event) => {
           receiveFile(event.currentTarget.files?.[0]);
           event.currentTarget.value = "";
@@ -80,7 +83,6 @@ export function ImageDropzone({
         className={tw("dashboard-image-dropzone-trigger")}
         aria-label={inputLabel}
         aria-describedby={`${inputId}-description${describedBy ? ` ${describedBy}` : ""}`}
-        aria-invalid={invalid || undefined}
         disabled={disabled}
         onClick={() => inputRef.current?.click()}
       />

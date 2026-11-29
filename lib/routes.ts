@@ -28,8 +28,7 @@ export const radarReportEditPath = (id: string) => `${radarReportsPath}/${encode
 export const officerReportPath = (id: string) => `${officerReportsPath}/${encodeURIComponent(id)}`;
 export const officerReportCorrectPath = (id: string) => `${officerReportPath(id)}/correct`;
 export const officerAllocationPath = (id: string) => `${officerAidPath}/${encodeURIComponent(id)}`;
-export const adminAccountManagePath = (id: string) =>
-  `${adminAccountsPath}?manage=${encodeURIComponent(id)}`;
+export const adminAccountManagePath = (id: string) => `${adminAccountsPath}?manage=${encodeURIComponent(id)}`;
 export const adminArticleEditPath = (id: string) => `${adminEducationPath}?edit=${encodeURIComponent(id)}`;
 
 export function isRouteWithin(pathname: string, parent: string) {
@@ -84,18 +83,32 @@ const dashboardPaths = new Set([
   profilePath,
 ]);
 
-const dashboardDetails = [
-  `${officerReportsPath}/${uuidSegment}(?:/correct)?`,
-  `${officerAidPath}/${uuidSegment}`,
-];
+const dashboardDetails = [`${officerReportsPath}/${uuidSegment}(?:/correct)?`, `${officerAidPath}/${uuidSegment}`];
 const dashboardDetailPattern = new RegExp(`^(?:${dashboardDetails.join("|")})$`);
 
 export function dashboardReturnPath(value: string | null, role?: AccountRole): string | undefined {
   if (!value?.startsWith("/") || value.startsWith("//") || /[\\\\#\r\n\t]/.test(value)) return undefined;
-  const [pathname] = value.split("?");
+  const [rawPathname, rawQuery] = value.split("?");
+  let pathname = rawPathname;
+  let query = rawQuery ?? "";
+  if (pathname === radarPath && query) {
+    const params = new URLSearchParams(query);
+    const legacyView = params.get("view");
+    if (legacyView === "reports" || legacyView === "create") pathname = radarReportsPath;
+    else if (legacyView === "plots") pathname = radarPlotsPath;
+    params.delete("view");
+    query = params.toString();
+  }
+  if (pathname === adminEducationPath && query) {
+    const params = new URLSearchParams(query);
+    const legacyArticle = params.get("article");
+    if (legacyArticle && !params.has("edit")) params.set("edit", legacyArticle);
+    params.delete("article");
+    query = params.toString();
+  }
   const radarPage = radarScreen(pathname);
-  const officerPage = isRouteWithin(pathname, officerPath) &&
-    (dashboardPaths.has(pathname) || dashboardDetailPattern.test(pathname));
+  const officerPage =
+    isRouteWithin(pathname, officerPath) && (dashboardPaths.has(pathname) || dashboardDetailPattern.test(pathname));
   const adminPage = isRouteWithin(pathname, adminPath) && dashboardPaths.has(pathname);
   if (!radarPage && !dashboardPaths.has(pathname) && !dashboardDetailPattern.test(pathname)) return undefined;
   if (
@@ -104,5 +117,5 @@ export function dashboardReturnPath(value: string | null, role?: AccountRole): s
     (role === "admin" && (radarPage || officerPage))
   )
     return undefined;
-  return value;
+  return `${pathname}${query ? `?${query}` : ""}`;
 }

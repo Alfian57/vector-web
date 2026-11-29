@@ -96,6 +96,7 @@ describe("P1.7 database migrations, legacy upgrade, and demo seed guard", () => 
         "006_education_admin_logs",
         "007_user_avatars",
         "008_education_thumbnails",
+        "009_plant_ai",
       ]);
 
       const postgisCols = await fresh.$queryRaw<{ table_name: string; column_name: string; udt_name: string }[]>`
@@ -200,6 +201,7 @@ describe("P1.7 database migrations, legacy upgrade, and demo seed guard", () => 
         "006_education_admin_logs",
         "007_user_avatars",
         "008_education_thumbnails",
+        "009_plant_ai",
       ]);
       // Verify legacy data preserved and backfilled cleanly
       expect(await legacy.district.count()).toBe(30);
@@ -217,7 +219,12 @@ describe("P1.7 database migrations, legacy upgrade, and demo seed guard", () => 
 
       const reviewHistory = await legacy.reportReviewHistory.findMany({ where: { reportId: legacyVerifiedReportId } });
       expect(reviewHistory).toHaveLength(1);
-      expect(reviewHistory[0]).toMatchObject({ revision: 1, status: "verified", finding: "blast", severity: "mild" });
+      expect(reviewHistory[0]).toMatchObject({
+        revision: 1,
+        status: "verified",
+        finding: "disease_leaf_blast",
+        severity: "mild",
+      });
 
       const followUpHistory = await legacy.followUpEntry.findMany({ where: { districtId: "32-15-13" } });
       expect(followUpHistory).toHaveLength(1);

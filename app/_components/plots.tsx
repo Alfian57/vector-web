@@ -60,12 +60,18 @@ export function Plots({ tiles, offlineMap }: { tiles?: MapPackage; offlineMap?: 
   });
 
   useEffect(() => {
+    let mounted = true;
     function onHashChange() {
       openCreateFromHash();
     }
-    openCreateFromHash();
+    queueMicrotask(() => {
+      if (mounted) openCreateFromHash();
+    });
     window.addEventListener("hashchange", onHashChange);
-    return () => window.removeEventListener("hashchange", onHashChange);
+    return () => {
+      mounted = false;
+      window.removeEventListener("hashchange", onHashChange);
+    };
   }, []);
   const formInstance = createFormInstance;
 
@@ -142,7 +148,7 @@ export function Plots({ tiles, offlineMap }: { tiles?: MapPackage; offlineMap?: 
         ) : (
           !issue && <DashboardSkeleton label="Memuat petak…" kind="table" columns={3} />
         )}
-          <Pagination
+        <Pagination
           label="Halaman petak pantauan"
           page={currentPage}
           hasNext={currentPage < totalPages - 1}

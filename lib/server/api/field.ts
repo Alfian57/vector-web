@@ -1,5 +1,7 @@
-import { reviewCorrectionInput, reviewInput, subscriptionInput, uuid } from "@/lib/domain";
+import { maxPhotoBytes, reviewCorrectionInput, reviewInput, subscriptionInput, uuid } from "@/lib/domain";
 import { RequestError, json } from "../http";
+import { readLimitedMultipartForm } from "../multipart";
+import { predictPlantImage } from "../plant-ai";
 import {
   addPlot,
   deletePlot,
@@ -31,6 +33,18 @@ export async function handleFieldApi({
   account,
 }: ApiRouteContext): Promise<Response | null> {
   const [resource = "", id, action] = segments;
+  if (resource === "ai" && id === "predict" && !action && method === "POST") {
+    requireFarmer(account);
+    const form = await readLimitedMultipartForm(request, maxPhotoBytes + 20_000);
+    const files = form.getAll("file");
+    const file = files[0];
+    if (files.length !== 1) throw new RequestError(422, "Sertakan tepat satu foto.");
+    if (!(file instanceof File) || !file.size || file.size > maxPhotoBytes) {
+      throw new RequestError(422, "Sertakan satu foto berukuran maksimal 1,5 MB.");
+    }
+    const result = await predictPlantImage(Buffer.from(await file.arrayBuffer()), account.id);
+    return json({ ...result.prediction, proof: result.proof });
+  }
   if (resource === "search" && !id && method === "GET")
     return json(await searchDashboardData(account, params.get("q") ?? ""));
   if (method === "GET" && !id) {

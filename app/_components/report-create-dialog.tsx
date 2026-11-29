@@ -38,7 +38,7 @@ export function ReportCreateDialog({
         </button>
       }
       title="Buat laporan"
-      description="Catat temuan padi dan lokasi pengamatan dari lahan."
+      description="Catat temuan tanaman dan lokasi pengamatan dari lahan."
     >
       <ReportForm
         key={formInstance}

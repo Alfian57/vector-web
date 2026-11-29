@@ -1,4 +1,4 @@
-import type { DistrictSummary, RadarSnapshot, Weather } from "@/lib/domain";
+import { cropLabels, findings, type DistrictSummary, type RadarSnapshot, type Weather } from "@/lib/domain";
 import { Prisma } from "../../generated/prisma/client";
 import { db, type DatabaseTransaction } from "./db";
 
@@ -8,11 +8,19 @@ export async function bumpRevision(client: DatabaseTransaction) {
 
 export async function createAlert(
   client: DatabaseTransaction,
-  alert: { districtId: string; title: string; body: string; finding?: string; authorId?: string; id?: string },
+  alert: {
+    districtId: string;
+    title: string;
+    body: string;
+    crop?: string;
+    finding?: string;
+    authorId?: string;
+    id?: string;
+  },
 ) {
   const [saved] = await client.$queryRaw<{ id: string }[]>`
-    INSERT INTO alerts (district_id, finding, author_id, title, body, request_id)
-    VALUES (${alert.districtId}, ${alert.finding ?? null}::finding, ${alert.authorId ?? null},
+    INSERT INTO alerts (district_id, crop, finding, author_id, title, body, request_id)
+    VALUES (${alert.districtId}, ${alert.crop ?? null}::crop, ${alert.finding ?? null}::finding, ${alert.authorId ?? null},
       ${alert.title}, ${alert.body}, ${alert.id ?? null}::uuid)
     ON CONFLICT (author_id, request_id) DO NOTHING
     RETURNING id
@@ -31,7 +39,7 @@ export async function createAlert(
   return true;
 }
 
-const summaryColumns = Prisma.sql`d.id, d.name, c.finding::text AS finding, c.count, c.clustered`;
+const summaryColumns = Prisma.sql`d.id, d.name, c.crop::text AS crop, c.finding::text AS finding, c.count, c.clustered`;
 
 export async function radarSnapshot(): Promise<RadarSnapshot> {
   const [row] = await db().$queryRaw<RadarSnapshot[]>`
@@ -46,7 +54,7 @@ export async function radarSnapshot(): Promise<RadarSnapshot> {
       GROUP BY start_day
     )
     SELECT updated_at AS "updatedAt", (
-      SELECT COALESCE(jsonb_agg(summary ORDER BY id, finding::finding), '[]'::jsonb)
+      SELECT COALESCE(jsonb_agg(summary ORDER BY id, crop::crop, finding::finding), '[]'::jsonb)
       FROM (SELECT ${summaryColumns} FROM radar_counts c JOIN districts d ON d.id = c.district_id) summary
     ) AS summaries, (SELECT jsonb_agg(week ORDER BY "startOn") FROM weekly_counts week) AS trend
     FROM radar_state WHERE only_row
@@ -61,22 +69,23 @@ export async function recomputeRadar(
   await client.$queryRaw`SELECT 1 FROM radar_state WHERE only_row FOR UPDATE`;
   const previous = await client.$queryRaw<DistrictSummary[]>`
     SELECT ${summaryColumns} FROM radar_counts c JOIN districts d ON d.id = c.district_id
-    ORDER BY d.id, c.finding::text
+    ORDER BY d.id, c.crop::text, c.finding::text
   `;
   const current = await client.$queryRaw<DistrictSummary[]>`
     WITH recent AS (
-      SELECT district_id, finding,
+      SELECT district_id, crop, finding,
         ST_ClusterDBSCAN(ST_Transform(geom, 32748), 500, 3)
-          OVER (PARTITION BY finding ORDER BY id) AS cluster
+          OVER (PARTITION BY crop, finding ORDER BY id) AS cluster
       FROM reports
       WHERE status = 'verified'
         AND finding NOT IN ('unknown', 'healthy')
         AND observed_at BETWEEN now() - INTERVAL '7 days' AND now()
     )
-    SELECT d.id, d.name, r.finding::text AS finding, count(*)::int AS count, bool_or(cluster IS NOT NULL) AS clustered
+    SELECT d.id, d.name, r.crop::text AS crop, r.finding::text AS finding,
+      count(*)::int AS count, bool_or(cluster IS NOT NULL) AS clustered
     FROM recent r JOIN districts d ON d.id = r.district_id
-    GROUP BY d.id, d.name, r.finding
-    ORDER BY d.id, r.finding::text
+    GROUP BY d.id, d.name, r.crop, r.finding
+    ORDER BY d.id, r.crop::text, r.finding::text
   `;
   if (JSON.stringify(previous) === JSON.stringify(current)) return false;
 
@@ -84,7 +93,13 @@ export async function recomputeRadar(
   await client.radarCount.deleteMany();
   if (current.length) {
     await client.radarCount.createMany({
-      data: current.map(({ id, finding, count, clustered }) => ({ districtId: id, finding, count, clustered })),
+      data: current.map(({ id, crop, finding, count, clustered }) => ({
+        districtId: id,
+        crop,
+        finding,
+        count,
+        clustered,
+      })),
     });
   }
   await client.$executeRaw`UPDATE radar_state SET revision = revision + 1, updated_at = clock_timestamp() WHERE only_row`;
@@ -97,21 +112,24 @@ async function notifyRadarChanges(
   current: DistrictSummary[],
   corrected: boolean,
 ) {
-  const active = new Set(previous.filter((row) => row.clustered).map((row) => `${row.id}:${row.finding}`));
+  const active = new Set(previous.filter((row) => row.clustered).map((row) => `${row.id}:${row.crop}:${row.finding}`));
   for (const row of current) {
-    if (!row.clustered || active.has(`${row.id}:${row.finding}`)) continue;
+    if (!row.clustered || active.has(`${row.id}:${row.crop}:${row.finding}`)) continue;
     await createAlert(client, {
       districtId: row.id,
+      crop: row.crop,
       finding: row.finding,
-      title: "Klaster terverifikasi",
-      body: `Ada klaster laporan terverifikasi di ${row.name}. Periksa tanaman di petak pantauan Anda.`,
+      title: `Klaster ${cropLabels[row.crop]} terverifikasi`,
+      body: `Ada klaster ${findings[row.finding].toLowerCase()} pada tanaman ${cropLabels[row.crop]} di ${row.name}. Periksa tanaman di petak pantauan Anda.`,
     });
   }
   if (corrected) {
-    const stillActive = new Set(current.filter((row) => row.clustered).map((row) => `${row.id}:${row.finding}`));
+    const stillActive = new Set(
+      current.filter((row) => row.clustered).map((row) => `${row.id}:${row.crop}:${row.finding}`),
+    );
     const affected = new Map(
       previous
-        .filter((row) => row.clustered && !stillActive.has(`${row.id}:${row.finding}`))
+        .filter((row) => row.clustered && !stillActive.has(`${row.id}:${row.crop}:${row.finding}`))
         .map((row) => [row.id, row.name]),
     );
     for (const [districtId, name] of affected)

@@ -36,6 +36,8 @@ Pelihara test regresi bermakna untuk perubahan perilaku. Laporkan hasil aktual d
 
 Skrip `bun run test:integration` menjalankan database PostGIS dan server Next.js sementara pada port terpisah. Server Next.js memakai direktori build `.next-integration` agar dapat berjalan saat server development utama aktif; skrip menghapus direktori itu dan container saat selesai.
 
+Pengujian model ONNX, endpoint AI, evaluasi test split, preprocessing, foto luar domain, dan benchmark tercantum di [panduan pengujian AI tanaman](plant-ai-testing.md).
+
 
 ## Penerapan pada stack yang terdeteksi
 

@@ -1,5 +1,14 @@
 import { z } from "zod";
-import { aidAllocationInput, aidDeliveryInput, findLabel, followUpInput, position, reportInput } from "./domain";
+import {
+  aiPredictionSchema,
+  aidAllocationInput,
+  aidDeliveryInput,
+  cropSchema,
+  findLabel,
+  followUpInput,
+  position,
+  reportInput,
+} from "./domain";
 import type {
   Account,
   AccountProfile,
@@ -137,6 +146,7 @@ export const dashboardSearchResponseSchema: z.ZodType<DashboardSearchResponse> =
 });
 
 export const reportSchema: z.ZodType<Report> = reportInput.extend({
+  aiPrediction: aiPredictionSchema.nullable().default(null),
   status: reportStatus,
   severity: severity.nullable(),
   reviewNote: z.string().nullable(),
@@ -191,6 +201,7 @@ export const followUpEntrySchema: z.ZodType<FollowUpEntry> = followUpBaseSchema.
 
 export const reviewEntrySchema: z.ZodType<ReviewEntry> = z.object({
   status: reportStatus,
+  crop: cropSchema.default("rice"),
   finding: findLabel,
   severity: severity.nullable(),
   reviewNote: z.string().nullable(),
@@ -255,6 +266,7 @@ export const radarSnapshotSchema: z.ZodType<RadarSnapshot> = z.object({
     z.object({
       id: z.string(),
       name: z.string(),
+      crop: cropSchema.default("rice"),
       finding: findLabel,
       count: z.number().int().nonnegative(),
       clustered: z.boolean(),

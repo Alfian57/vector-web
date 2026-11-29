@@ -134,8 +134,22 @@ describe("P0.3 report verification, PostGIS clustering, and radar trends", () =>
     // Radar summary contains only verified non-healthy/non-unknown reports within last 7 days
     const radar = (await (await farmer.get("/api/radar")).json()) as RadarSnapshot;
     expect(radar.summaries).toEqual([
-      { id: cikampek, name: pCikampek.name, finding: "blast", count: 1, clustered: false },
-      { id: jatisari, name: pJatisari.name, finding: "tungro", count: 1, clustered: false },
+      {
+        id: cikampek,
+        name: pCikampek.name,
+        crop: "rice",
+        finding: "disease_leaf_blast",
+        count: 1,
+        clustered: false,
+      },
+      {
+        id: jatisari,
+        name: pJatisari.name,
+        crop: "rice",
+        finding: "disease_tungro",
+        count: 1,
+        clustered: false,
+      },
     ]);
     // Trend (4 weeks = 28 days) counts recent blast, Jatisari tungro, and 8-day-old blast = 3 (excludes pending, rejected, healthy)
     expect(radar.trend?.reduce((sum, w) => sum + w.count, 0)).toBe(3);
@@ -160,7 +174,7 @@ describe("P0.3 report verification, PostGIS clustering, and radar trends", () =>
     expect(verifiedTungroList.reports[0]).toMatchObject({
       id: verifiedTungroJatisari,
       districtId: jatisari,
-      finding: "tungro",
+      finding: "disease_tungro",
     });
 
     const rejectedList = (await (await officer.get("/api/reports?scope=ppl&status=rejected")).json()) as {
@@ -222,7 +236,7 @@ describe("P0.3 report verification, PostGIS clustering, and radar trends", () =>
     const id1 = await createAndVerify(p1, "blast");
     await createAndVerify(p2, "blast");
     let radar = (await (await farmer.get("/api/radar")).json()) as RadarSnapshot;
-    expect(radar.summaries.find((s) => s.id === cikampek && s.finding === "blast")).toMatchObject({
+    expect(radar.summaries.find((s) => s.id === cikampek && s.finding === "disease_leaf_blast")).toMatchObject({
       count: 2,
       clustered: false,
     });
@@ -230,7 +244,7 @@ describe("P0.3 report verification, PostGIS clustering, and radar trends", () =>
     // 3rd blast report >500m away -> still not clustered
     await createAndVerify(pFar, "blast");
     radar = (await (await farmer.get("/api/radar")).json()) as RadarSnapshot;
-    expect(radar.summaries.find((s) => s.id === cikampek && s.finding === "blast")).toMatchObject({
+    expect(radar.summaries.find((s) => s.id === cikampek && s.finding === "disease_leaf_blast")).toMatchObject({
       count: 3,
       clustered: false,
     });
@@ -239,11 +253,11 @@ describe("P0.3 report verification, PostGIS clustering, and radar trends", () =>
     // Different finding (planthopper) right next to p1/p2 -> does NOT merge with blast cluster
     await createAndVerify(pSameSpot, "planthopper");
     radar = (await (await farmer.get("/api/radar")).json()) as RadarSnapshot;
-    expect(radar.summaries.find((s) => s.id === cikampek && s.finding === "blast")).toMatchObject({
+    expect(radar.summaries.find((s) => s.id === cikampek && s.finding === "disease_leaf_blast")).toMatchObject({
       count: 3,
       clustered: false,
     });
-    expect(radar.summaries.find((s) => s.id === cikampek && s.finding === "planthopper")).toMatchObject({
+    expect(radar.summaries.find((s) => s.id === cikampek && s.finding === "pest_brown_planthopper")).toMatchObject({
       count: 1,
       clustered: false,
     });
@@ -251,14 +265,14 @@ describe("P0.3 report verification, PostGIS clustering, and radar trends", () =>
     // 3rd nearby blast report within 500m -> cluster forms and alerts plot owners in district
     const idClose = await createAndVerify(pSameSpot, "blast");
     radar = (await (await farmer.get("/api/radar")).json()) as RadarSnapshot;
-    expect(radar.summaries.find((s) => s.id === cikampek && s.finding === "blast")).toMatchObject({
+    expect(radar.summaries.find((s) => s.id === cikampek && s.finding === "disease_leaf_blast")).toMatchObject({
       count: 4,
       clustered: true,
     });
 
     const alertsAfterCluster = (await (await farmer.get("/api/alerts")).json()) as { title: string }[];
     expect(alertsAfterCluster).toHaveLength(1);
-    expect(alertsAfterCluster[0].title).toBe("Klaster terverifikasi");
+    expect(alertsAfterCluster[0].title).toBe("Klaster Padi terverifikasi");
     expect(await (await otherFarmer.get("/api/alerts")).json()).toEqual([]);
 
     // Initial /review cannot be repeated -> 409
@@ -311,11 +325,17 @@ describe("P0.3 report verification, PostGIS clustering, and radar trends", () =>
     const history = (await (await officer.get(`/api/reports/${idClose}/reviews`)).json()) as Page<ReviewEntry>;
     expect(history.entries).toMatchObject([
       { reviewRevision: 2, status: "rejected", reason: "Verifikasi ulang di lapangan" },
-      { reviewRevision: 1, status: "verified", finding: "blast", severity: "mild", reason: null },
+      {
+        reviewRevision: 1,
+        status: "verified",
+        finding: "disease_leaf_blast",
+        severity: "mild",
+        reason: null,
+      },
     ]);
 
     radar = (await (await farmer.get("/api/radar")).json()) as RadarSnapshot;
-    expect(radar.summaries.find((s) => s.id === cikampek && s.finding === "blast")).toMatchObject({
+    expect(radar.summaries.find((s) => s.id === cikampek && s.finding === "disease_leaf_blast")).toMatchObject({
       count: 3,
       clustered: false,
     });

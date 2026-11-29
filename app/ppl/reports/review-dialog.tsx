@@ -4,7 +4,7 @@ import { Dialog } from "@base-ui/react/dialog";
 import { X } from "lucide-react";
 import { useState } from "react";
 import { reviewEntrySchema } from "@/lib/api-contracts";
-import { findings, formatDate, statuses, type Report, type ReviewEntry } from "@/lib/domain";
+import { cropLabels, findings, formatDate, statuses, type Report, type ReviewEntry } from "@/lib/domain";
 import { tw } from "@/lib/tw";
 import { ActionIcon } from "../../_components/action-icon";
 import { SeverityBadge } from "../../_components/severity-badge";
@@ -64,9 +64,10 @@ export function OfficerReviewDialog({
                   revision={report.reviewRevision}
                   schema={reviewEntrySchema}
                   entryKey={(entry) => entry.reviewRevision}
-                  columns={["Temuan", "Waktu", "Petugas", "Status", "Catatan", "Alasan koreksi"]}
+                  columns={["Komoditas", "Temuan", "Waktu", "Petugas", "Status", "Catatan", "Alasan koreksi"]}
                   renderEntry={(entry) => (
                     <>
+                      <td>{cropLabels[entry.crop]}</td>
                       <td>
                         <div className="dashboard-enum-cell">
                           <span>{findings[entry.finding]}</span>
