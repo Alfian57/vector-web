@@ -36,7 +36,7 @@ export async function ProtectedProfile() {
         <div className={tw(styles.heading)}>
           <h1 className={tw(styles.headingTitle)}>Profil akun</h1>
           <p className={tw(styles.headingDescription)}>
-            Kelola nama dan foto yang digunakan di VEKTOR, serta perbarui kata sandi akun Anda.
+            Kelola nama dan foto yang digunakan di VECTOR, serta perbarui kata sandi akun Anda.
           </p>
         </div>
         <ProfileForm initial={profile} />

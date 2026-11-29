@@ -35,13 +35,21 @@ test("mobile offline reporting, private photos, live review and area alerts", as
     .toBuffer();
   try {
     await mobilePage.goto("/");
-    await expect(mobilePage.getByRole("heading", { name: "Pantau temuan padi dari lahan" })).toBeVisible();
-    await expect(
-      mobilePage
-        .getByRole("region", { name: "Pantau temuan padi dari lahan" })
-        .getByRole("link", { name: "Buka Radar" }),
-    ).toHaveAttribute("href", "/radar");
-    await mobilePage.getByRole("link", { name: "Masuk" }).click();
+    const hero = mobilePage.getByRole("region", { name: "Video pembuka VECTOR" });
+    const title = hero.getByRole("heading", { name: "Pantau sawah. Jaga panen." });
+    await expect(hero.locator("video")).toBeInViewport();
+    await expect(title).toBeInViewport();
+    await expect(hero.getByRole("link", { name: "Buka Radar" })).toHaveCount(0);
+    await hero.getByRole("link", { name: "Gulir ke pengantar VECTOR" }).click();
+    await expect(mobilePage.getByRole("heading", { name: "Dari laporan petani ke peta bersama." })).toBeInViewport();
+    await expect
+      .poll(() => hero.locator("video").evaluate((video) => video instanceof HTMLVideoElement && video.paused))
+      .toBe(true);
+    const radarLink = mobilePage.getByRole("banner").getByRole("link", { name: "Buka Radar" });
+    await expect(radarLink).toBeInViewport();
+    await expect(radarLink).toHaveAttribute("href", "/radar");
+    await mobilePage.getByRole("button", { name: "Buka menu", exact: true }).click();
+    await mobilePage.getByRole("link", { name: "Masuk", exact: true }).click();
     await expect(mobilePage.getByLabel("Nomor WhatsApp atau email")).toHaveAttribute(
       "placeholder",
       "Contoh: 081234567890",
@@ -57,7 +65,7 @@ test("mobile offline reporting, private photos, live review and area alerts", as
     });
     await mobilePage.getByLabel("Kode WhatsApp").fill(await receivedCode(phones[0]));
     await mobilePage.getByLabel("Nama").fill("Petani uji");
-    await mobilePage.getByLabel("Kata sandi").fill(password);
+    await mobilePage.getByLabel(/^Kata sandi/).fill(password);
     await mobilePage.getByRole("button", { name: "Buat akun", exact: true }).click();
     await expect(mobilePage).toHaveURL(/\/radar$/);
     await expect(mobilePage.getByRole("heading", { name: "Radar hama tanaman" })).toBeVisible();
@@ -78,6 +86,40 @@ test("mobile offline reporting, private photos, live review and area alerts", as
       data: { name: "Petak uji", longitude: point.longitude, latitude: point.latitude },
     });
     expect(add.status(), await add.text()).toBe(201);
+
+    let analysisAvailable = true;
+    const analysisRoute = "**/api/reports/analysis";
+    await mobilePage.route(analysisRoute, async (route) => {
+      if (analysisAvailable) {
+        await route.fulfill({
+          json: {
+            crop: { label: "rice", confidence: 0.98 },
+            candidates: [{ label: "disease_leaf_blast", confidence: 0.81, finding: "blast" }],
+          },
+        });
+      } else {
+        await route.fulfill({ status: 503, json: { message: "Layanan analisis foto sedang tidak tersedia." } });
+      }
+    });
+    await mobilePage.getByRole("button", { name: "Buat laporan" }).click();
+    await mobilePage
+      .getByLabel("Pilih dari galeri")
+      .setInputFiles({ name: "daun.jpg", mimeType: "image/jpeg", buffer: photo });
+    await mobilePage.getByRole("button", { name: "Analisis foto" }).click();
+    const suggestion = mobilePage.getByRole("button", { name: "Gunakan Blas daun (81%)" });
+    await expect(suggestion).toBeVisible();
+    await expect(mobilePage.getByLabel("Dugaan temuan")).toHaveValue("unknown");
+    await suggestion.click();
+    await expect(mobilePage.getByLabel("Dugaan temuan")).toHaveValue("blast");
+    analysisAvailable = false;
+    await mobilePage.getByRole("button", { name: "Analisis foto" }).click();
+    await expect(
+      mobilePage.getByText("Anda tetap bisa mengisi laporan secara manual.", { exact: false }),
+    ).toBeVisible();
+    await expect(mobilePage.getByLabel("Dugaan temuan")).toHaveValue("blast");
+    await mobilePage.unroute(analysisRoute);
+    await mobilePage.goto("/radar");
+
     await mobilePage.getByRole("button", { name: "Siapkan offline" }).click();
     await expect(mobilePage.getByText("Peta Karawang siap dibuka offline.")).toBeVisible({ timeout: 25_000 });
     await expect(mobilePage.locator("canvas.maplibregl-canvas")).toBeVisible();
@@ -87,7 +129,8 @@ test("mobile offline reporting, private photos, live review and area alerts", as
 
     await mobile.setOffline(true);
     await mobilePage.goto("/");
-    await expect(mobilePage.getByRole("heading", { name: "Pantau temuan padi dari lahan" })).toBeVisible();
+    await expect(mobilePage.getByRole("region", { name: "Video pembuka VECTOR" }).locator("video")).toBeInViewport();
+    await mobilePage.getByRole("button", { name: "Buka menu" }).click();
     await mobilePage
       .getByRole("navigation", { name: "Navigasi beranda" })
       .getByRole("link", { name: "Tanya jawab" })
@@ -98,7 +141,7 @@ test("mobile offline reporting, private photos, live review and area alerts", as
     await mobilePage.keyboard.press("Enter");
     await expect(mobilePage.getByText("Masuk untuk membuka radar", { exact: false })).toBeVisible();
     await mobilePage
-      .getByRole("region", { name: "Mulai dari radar Karawang" })
+      .getByRole("region", { name: "Bagaimana kondisi padi di dekat Anda?" })
       .getByRole("link", { name: "Buka Radar" })
       .click();
     await expect(mobilePage).toHaveURL(/\/radar$/);
@@ -120,7 +163,8 @@ test("mobile offline reporting, private photos, live review and area alerts", as
     await mobilePage
       .getByLabel("Pilih dari galeri")
       .setInputFiles({ name: "daun.jpg", mimeType: "image/jpeg", buffer: photo });
-    await expect(mobilePage.getByText("Analisis foto belum tersedia.", { exact: false })).toBeVisible();
+    await expect(mobilePage.getByRole("button", { name: "Analisis foto" })).toBeDisabled();
+    await expect(mobilePage.getByText("Analisis foto memerlukan koneksi.", { exact: false })).toBeVisible();
     await mobilePage.evaluate(() => {
       Object.defineProperty(navigator.geolocation, "getCurrentPosition", {
         configurable: true,
@@ -153,7 +197,7 @@ test("mobile offline reporting, private photos, live review and area alerts", as
     async function loginInBrowser(recipient: string) {
       await mobilePage.goto("/masuk");
       await mobilePage.getByLabel("Nomor WhatsApp atau email").fill(recipient);
-      await mobilePage.getByLabel("Kata sandi").fill(password);
+      await mobilePage.getByLabel(/^Kata sandi/).fill(password);
       const signIn = async () => {
         const response = mobilePage.waitForResponse(
           (item) => new URL(item.url()).pathname === "/api/auth/sign-in/phone-number",

@@ -89,7 +89,7 @@ test("all dashboard roles can manage their profile and confirm logout", async ({
       await page.getByRole("button", { name: updatedTrigger }).click();
       const updatedPanel = page.getByRole("region", { name: "Menu akun" });
       await updatedPanel.getByRole("button", { name: "Keluar", exact: true }).click();
-      const confirmation = page.getByRole("dialog", { name: "Keluar dari VEKTOR?" });
+      const confirmation = page.getByRole("dialog", { name: "Keluar dari VECTOR?" });
       await expect(confirmation).toBeVisible();
       await confirmation.getByRole("button", { name: "Batal" }).click();
       await expect(confirmation).toBeHidden();
@@ -101,7 +101,7 @@ test("all dashboard roles can manage their profile and confirm logout", async ({
         .getByRole("region", { name: "Menu akun" })
         .getByRole("button", { name: "Keluar", exact: true })
         .click();
-      const finalConfirmation = page.getByRole("dialog", { name: "Keluar dari VEKTOR?" });
+      const finalConfirmation = page.getByRole("dialog", { name: "Keluar dari VECTOR?" });
       if (entry.role === "farmer") {
         await context.setOffline(true);
         await finalConfirmation.getByRole("button", { name: "Ya, keluar" }).click();

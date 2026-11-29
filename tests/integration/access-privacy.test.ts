@@ -56,6 +56,7 @@ describe("P0.1 access control and cross-account privacy", () => {
       () => visitor.get("/api/search?q=petak"),
       () => visitor.get("/api/reports"),
       () => visitor.postJson("/api/reports", {}),
+      () => visitor.postJson("/api/reports/analysis", {}),
       () => visitor.get(`/api/reports/${sampleUuid}/photo`),
       () => visitor.patchJson(`/api/reports/${sampleUuid}/review`, {}),
       () => visitor.get(`/api/reports/${sampleUuid}/reviews`),
@@ -94,6 +95,24 @@ describe("P0.1 access control and cross-account privacy", () => {
     const accountA = await createWhatsAppAccount(farmerA, { name: "Petani A" });
     const accountB = await createWhatsAppAccount(farmerB, { name: "Petani B" });
     await createWhatsAppAccount(officer, { name: "PPL Uji", role: "officer" });
+
+    const analysisPath = "/api/reports/analysis";
+    expect((await farmerA.postJson(analysisPath, {})).status).toBe(403);
+    expect((await farmerA.postJson(analysisPath, {}, { headers: { "x-vektor-account": accountB.id } })).status).toBe(
+      403,
+    );
+    expect(
+      (
+        await farmerA.postJson(
+          analysisPath,
+          {},
+          {
+            headers: { "x-vektor-account": accountA.id },
+            omitOrigin: true,
+          },
+        )
+      ).status,
+    ).toBe(403);
 
     const point = await districtOffsetPoint("32-15-03");
     const jpeg = await makeJpeg();

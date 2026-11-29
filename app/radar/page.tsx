@@ -4,7 +4,7 @@ import { Brand } from "../_components/brand";
 import { RadarContent } from "./radar-content";
 import { tw } from "@/lib/tw";
 
-export const metadata: Metadata = { title: "Radar Karawang · VEKTOR" };
+export const metadata: Metadata = { title: "Radar Karawang · VECTOR" };
 
 export default function RadarPage() {
   return (

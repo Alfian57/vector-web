@@ -1,0 +1,667 @@
+.section {
+  --radar-paper: #f4f5e9;
+  --radar-ink: #143b2c;
+  --radar-muted: #4c614e;
+  position: relative;
+  background: var(--radar-paper);
+  color: var(--radar-ink);
+}
+
+.stage {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  min-height: 690px;
+}
+
+.backdrop,
+.topography {
+  position: absolute;
+  z-index: -1;
+  inset: -5% 0;
+  pointer-events: none;
+}
+
+.backdrop {
+  background:
+    radial-gradient(ellipse at 62% 54%, #e7ebd7, transparent 67%),
+    linear-gradient(180deg, var(--landing-paper), var(--radar-paper) 17%, #f5f6eb 86%, var(--landing-paper));
+}
+
+.topography {
+  opacity: 0.42;
+  background: url("/radar-topography.svg") center / cover no-repeat;
+}
+
+.composition {
+  position: relative;
+  display: flex;
+  width: min(100% - var(--landing-gutter) * 2, var(--landing-content-max));
+  min-height: inherit;
+  height: 100%;
+  flex-direction: column;
+  justify-content: center;
+  margin-inline: auto;
+}
+
+.intro {
+  position: relative;
+  z-index: 2;
+  width: min(39%, 420px);
+  margin-inline-start: 0;
+}
+
+@media (min-width: 760px) {
+  .intro {
+    inset-block-start: -20px;
+  }
+}
+
+.intro:focus-within {
+  z-index: 4;
+}
+
+.intro:focus-within [data-radar-intro] {
+  opacity: 1 !important;
+  transform: none !important;
+  pointer-events: auto !important;
+}
+
+.intro:focus-within::before {
+  position: absolute;
+  z-index: -1;
+  inset: -12px;
+  border-radius: 16px;
+  background: var(--radar-paper);
+  content: "";
+}
+
+.kicker,
+.sceneLabel {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #506548;
+  font-size: clamp(0.65rem, 1vw, 0.74rem);
+  font-weight: 670;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.intro h2 {
+  max-width: 9ch;
+  margin-top: 15px;
+  font-size: clamp(46px, 5.5vw, 82px);
+  font-weight: 740;
+  line-height: 0.99;
+  letter-spacing: -0.06em;
+}
+
+.description {
+  max-width: 42ch;
+  margin-top: 17px;
+  color: var(--radar-muted);
+  font-size: clamp(0.93rem, 1.42vw, 1.23rem);
+  line-height: 1.55;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 20px;
+  margin-top: 22px;
+}
+
+.primary,
+.secondary {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.83rem;
+  font-weight: 690;
+}
+
+.primary {
+  padding-inline: 20px;
+  border-radius: 999px;
+  background: var(--radar-ink);
+  color: #fcfcf5;
+}
+
+.primary:hover {
+  background: #2c553c;
+}
+
+.secondary:hover,
+.officer:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.figure {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  pointer-events: none;
+}
+
+.rigAnchor {
+  position: absolute;
+  top: 49%;
+  left: 50%;
+  width: min(35vw, 460px, 53svh);
+  aspect-ratio: 430 / 520;
+  translate: -50% -50%;
+}
+
+.rig {
+  position: absolute;
+  inset: 0;
+  transform: translateX(min(18vw, 250px)) scale(0.76);
+}
+
+.mapLift {
+  position: absolute;
+  inset: 0;
+}
+
+.map {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(5px 12px 8px rgb(42 68 26 / 19%));
+}
+
+.markerRipple {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.platform {
+  position: absolute;
+  top: 62%;
+  left: -51%;
+  width: 202%;
+  aspect-ratio: 1 / 0.365;
+}
+
+.plane {
+  position: absolute;
+  top: 50%;
+  width: 100%;
+  aspect-ratio: 1;
+  transform: translateY(-50%) scaleY(0.365);
+}
+
+.rings,
+.scan,
+.wave {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+}
+
+.rings {
+  border: 1px solid #76945b50;
+  background: radial-gradient(
+    circle closest-side,
+    transparent 24%,
+    #7f9d655c 24.3% 24.7%,
+    transparent 25% 43%,
+    #7f9d6550 43.3% 43.7%,
+    transparent 44% 61%,
+    #7f9d6547 61.3% 61.7%,
+    transparent 62% 80%,
+    #7f9d653a 80.3% 80.7%,
+    transparent 81%
+  );
+}
+
+.scan {
+  opacity: 0;
+  background: conic-gradient(
+    from 34deg,
+    transparent 0deg,
+    #99b47718 24deg,
+    #8faa684a 53deg,
+    #657f4cb8 55deg,
+    transparent 56deg
+  );
+}
+
+.wave {
+  opacity: 0;
+  border: 1.5px solid #74945d;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .stage[data-radar-in-view] .scan {
+    opacity: 0.65;
+    animation: radar-sweep 7.4s linear infinite;
+  }
+
+  .stage[data-radar-in-view] .wave {
+    animation: radar-platform-signal 3.8s cubic-bezier(0.24, 0.48, 0.42, 1) infinite;
+  }
+
+  .stage[data-radar-in-view] .wave + .wave {
+    animation-delay: 1.9s;
+  }
+
+  .stage[data-radar-in-view][data-radar-signals] .markerRipple,
+  .section:not([data-radar-motion]) .stage[data-radar-in-view] .markerRipple {
+    animation: radar-marker-signal 2.8s ease-out infinite;
+  }
+}
+
+@keyframes radar-sweep {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@keyframes radar-platform-signal {
+  0% {
+    transform: scale(0.15);
+    opacity: 0;
+  }
+  16% {
+    opacity: 0.7;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+
+@keyframes radar-marker-signal {
+  0% {
+    transform: scale(0.8);
+    opacity: 0;
+  }
+  13% {
+    opacity: 0.85;
+  }
+  74%,
+  100% {
+    transform: scale(2.9);
+    opacity: 0;
+  }
+}
+
+.caption {
+  position: absolute;
+  bottom: 57px;
+  width: 100%;
+  color: var(--radar-muted);
+  font-size: 0.72rem;
+  text-align: center;
+}
+
+.sceneLabel {
+  position: absolute;
+  z-index: 1;
+  top: clamp(25px, 5.5svh, 56px);
+  inset-inline: 0;
+  justify-content: center;
+  visibility: hidden;
+}
+
+.sceneLabel span {
+  color: #748752;
+}
+
+.cards {
+  position: absolute;
+  z-index: 3;
+  inset: auto 0 105px;
+  display: flex;
+  justify-content: flex-start;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  pointer-events: none;
+}
+
+.card {
+  display: flex;
+  min-height: clamp(64px, 9svh, 80px);
+  align-items: center;
+  gap: 9px;
+  padding: 11px 14px;
+  border: 1px solid #dce2cd;
+  border-radius: 13px;
+  background: #fcfcf7;
+  box-shadow:
+    0 9px 21px #37512617,
+    0 2px 4px #37512609;
+  pointer-events: auto;
+}
+
+.cardIcon {
+  display: grid;
+  width: 33px;
+  height: 33px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 10px;
+  background: #e8eed7;
+  color: #476448;
+}
+
+.card h3 {
+  font-size: 0.92rem;
+  font-weight: 720;
+  line-height: 1.2;
+}
+
+.card p {
+  margin-top: 4px;
+  color: var(--radar-muted);
+  font-size: 0.77rem;
+  line-height: 1.3;
+}
+
+.officer {
+  position: absolute;
+  z-index: 3;
+  bottom: 14px;
+  left: 50%;
+  display: inline-flex;
+  width: max-content;
+  min-height: 36px;
+  align-items: center;
+  gap: 5px;
+  color: var(--radar-muted);
+  font-size: 0.75rem;
+  translate: -50%;
+}
+
+.scrollProgress {
+  position: absolute;
+  inset: auto auto 26px 0;
+  display: none;
+  align-items: center;
+  gap: 12px;
+  pointer-events: none;
+}
+
+.scrollHint {
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: #e8ecdb;
+  color: #52634d;
+  font-size: 0.62rem;
+  font-weight: 650;
+}
+
+.scrollTrack {
+  width: clamp(70px, 9vw, 136px);
+  height: 3px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: #d4dcc8;
+}
+
+.scrollTrack > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #6f8d59;
+  transform: scaleX(0);
+  transform-origin: left center;
+}
+
+@media (min-width: 1100px) {
+  .section[data-radar-motion] .scrollProgress {
+    display: flex;
+  }
+}
+
+/* Sticky keeps the stage in flow. The scene length defines the scroll distance. */
+.section[data-radar-motion] {
+  min-height: 207svh;
+}
+
+.section[data-radar-motion] .stage {
+  position: sticky;
+  top: var(--landing-nav-height);
+  min-height: 0;
+  height: calc(100svh - var(--landing-nav-height));
+}
+
+.section[data-radar-motion] .rig {
+  transform: none;
+}
+
+.section[data-radar-motion] .marker,
+.section[data-radar-motion] .cards li {
+  visibility: hidden;
+  opacity: 0;
+}
+
+.section[data-radar-motion] .cards {
+  --card-edge-adjustment: max(0px, calc((1240px - 100vw) * 0.22));
+  inset: 0;
+  display: block;
+}
+
+.section[data-radar-motion] .cards li {
+  position: absolute;
+  top: 49%;
+  left: calc(13.2% - var(--card-edge-adjustment));
+  width: clamp(162px, 17vw, 245px);
+}
+
+.section[data-radar-motion] .cards li:nth-child(2) {
+  top: 27%;
+  right: calc(9.5% - var(--card-edge-adjustment));
+  left: auto;
+}
+
+.section[data-radar-motion] .cards li:nth-child(3) {
+  top: 64%;
+  right: calc(13% - var(--card-edge-adjustment));
+  left: auto;
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .marker {
+    pointer-events: auto;
+    transition: filter 180ms ease;
+  }
+
+  .marker:hover {
+    filter: drop-shadow(0 0 4px #567849);
+  }
+
+  .card {
+    transition:
+      transform 180ms ease,
+      box-shadow 180ms ease;
+  }
+
+  .card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 13px 25px #37512624;
+  }
+}
+
+@media (min-width: 760px) and (max-width: 1099px) {
+  .section[data-radar-motion] {
+    min-height: 184svh;
+  }
+
+  .section[data-radar-motion] .cards li {
+    left: 0;
+  }
+
+  .section[data-radar-motion] .cards li:nth-child(n + 2) {
+    right: 0;
+    left: auto;
+  }
+}
+
+@media (max-width: 759px) {
+  .stage {
+    min-height: 0;
+    padding-block: 38px 14px;
+  }
+
+  .composition {
+    justify-content: flex-start;
+  }
+
+  .intro {
+    width: 100%;
+    margin-inline-start: 0;
+  }
+
+  .intro h2 {
+    max-width: none;
+    margin-top: 10px;
+    font-size: clamp(32px, 8.8vw, 53px);
+  }
+
+  .description {
+    margin-top: 10px;
+    font-size: 0.875rem;
+    line-height: 1.5;
+  }
+
+  .actions {
+    gap: 4px 14px;
+    margin-top: 11px;
+  }
+
+  .primary,
+  .secondary {
+    font-size: 0.77rem;
+  }
+
+  .primary {
+    padding-inline: 14px;
+  }
+
+  .figure {
+    position: relative;
+    height: clamp(290px, 80vw, 450px);
+  }
+
+  .rigAnchor {
+    top: 41%;
+    width: min(64vw, 340px);
+  }
+
+  .rig {
+    transform: none;
+  }
+
+  .platform {
+    width: 155%;
+    left: -27.5%;
+  }
+
+  .caption {
+    bottom: 8px;
+    font-size: 0.65rem;
+  }
+
+  .cards {
+    position: relative;
+    inset: auto;
+  }
+
+  .cards,
+  .section[data-radar-motion] .cards {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+  }
+
+  .card {
+    min-height: 79px;
+    height: 100%;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 5px;
+    padding: 7px;
+    border-radius: 10px;
+  }
+
+  .cardIcon {
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+  }
+
+  .cardIcon svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  .card h3 {
+    font-size: 0.69rem;
+  }
+
+  .card p {
+    font-size: 0.63rem;
+  }
+
+  .officer {
+    position: relative;
+    inset: auto;
+    align-self: center;
+    margin-top: 3px;
+    translate: none;
+  }
+
+  .section[data-radar-motion] {
+    min-height: 163svh;
+  }
+
+  .section[data-radar-motion] .stage {
+    padding-block: clamp(24px, 4svh, 42px) 0;
+  }
+
+  .section[data-radar-motion] .figure {
+    position: absolute;
+    height: auto;
+  }
+
+  .section[data-radar-motion] .rigAnchor {
+    top: 51%;
+    width: min(62vw, 310px, 47svh);
+  }
+
+  .section[data-radar-motion] .cards {
+    position: absolute;
+    inset: auto 0 44px;
+  }
+
+  .section[data-radar-motion] .cards li:nth-child(n) {
+    position: relative;
+    inset: auto;
+    width: auto;
+  }
+
+  .section[data-radar-motion] .caption {
+    bottom: 59px;
+  }
+
+  .section[data-radar-motion] .officer {
+    position: absolute;
+    inset: auto auto 2px 50%;
+    translate: -50%;
+  }
+
+  .sceneLabel {
+    top: 3px;
+  }
+}

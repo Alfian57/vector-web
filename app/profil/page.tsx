@@ -4,7 +4,7 @@ import { ProtectedProfile } from "./protected-profile";
 import { profileStyles } from "./profile-classes";
 import { tw } from "@/lib/tw";
 
-export const metadata: Metadata = { title: "Profil akun · VEKTOR" };
+export const metadata: Metadata = { title: "Profil akun · VECTOR" };
 
 export default function ProfilePage() {
   return (

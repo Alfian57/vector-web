@@ -46,7 +46,7 @@ function validateDocument(input: unknown): JSONContent {
       if (value.type === "image") {
         const source = value.attrs?.src;
         if (typeof source !== "string" || !educationImagePath.test(source)) {
-          throw new Error("Images must use the VEKTOR media endpoint.");
+          throw new Error("Images must use the VECTOR media endpoint.");
         }
       }
       for (const mark of value.marks ?? []) {

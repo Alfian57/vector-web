@@ -28,7 +28,7 @@ Gunakan helper rute proyek dan jaga perilaku URL pada boundary pemiliknya.
 
 - Pertahankan struktur App Router dan file privat sesuai pola route yang ada.
 
-## Route VEKTOR
+## Route VECTOR
 
 - `/` adalah landing page publik. `/edukasi` dan `/edukasi/[slug]` menyajikan artikel yang sudah terbit. `/masuk` tersedia tanpa sesi; akun dengan sesi valid diarahkan ke dashboard sesuai rolenya, kecuali mode `link` untuk menghubungkan WhatsApp.
 - `/radar` memerlukan sesi aktif. `/ppl` hanya untuk peran `officer`; `/admin` beserta subroute `/admin/accounts`, `/admin/education`, dan `/admin/logs` hanya untuk peran `admin`.

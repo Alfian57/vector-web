@@ -53,7 +53,7 @@ export function useAlerts() {
 
   async function togglePushNotifications() {
     if (!("PushManager" in window) || !("Notification" in window) || !navigator.serviceWorker) {
-      setMessage("Perangkat ini belum mendukung Web Push. Di iPhone, buka VEKTOR dari Layar Utama.");
+      setMessage("Perangkat ini belum mendukung Web Push. Di iPhone, buka VECTOR dari Layar Utama.");
       return;
     }
     setBusy(true);

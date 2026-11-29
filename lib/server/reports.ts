@@ -1,5 +1,4 @@
 import { createHash } from "node:crypto";
-import sharp from "sharp";
 import {
   findLabel,
   maxPhotoBytes,
@@ -13,8 +12,9 @@ import {
 } from "@/lib/domain";
 import { Prisma } from "../../generated/prisma/client";
 import { db, transaction, type DatabaseTransaction } from "./db";
-import { RequestError } from "./http";
+import { readBoundedBody, RequestError } from "./http";
 import { bumpRevision, recomputeRadar } from "./radar";
+import { normalizeReportPhoto } from "./report-photo";
 
 const reportColumns = Prisma.sql`r.id, ST_X(r.geom) AS longitude, ST_Y(r.geom) AS latitude,
   r.observed_at AS "observedAt", r.finding::text, r.notes, r.status::text, r.severity::text,
@@ -63,20 +63,8 @@ export async function createReport(request: Request, owner: Account) {
   if (!request.body || !request.headers.get("content-type")?.startsWith("multipart/form-data;")) {
     throw new RequestError(422, "Sertakan data laporan dan foto.");
   }
-  const reader = request.body.getReader();
-  const parts: Uint8Array<ArrayBuffer>[] = [];
-  let bytes = 0;
-  while (true) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    bytes += value.byteLength;
-    if (bytes > maxPhotoBytes + 20_000) {
-      await reader.cancel();
-      throw new RequestError(413, "Ukuran foto terlalu besar.");
-    }
-    parts.push(new Uint8Array(value));
-  }
-  const form = await new Response(new Blob(parts), { headers: request.headers }).formData().catch(() => null);
+  const body = await readBoundedBody(request.body, maxPhotoBytes + 20_000, "Ukuran foto terlalu besar.");
+  const form = await new Response(body, { headers: request.headers }).formData().catch(() => null);
   if (!form) throw new RequestError(422, "Sertakan data laporan dan foto.");
   const payload = form.get("report");
   const photo = form.get("photo");
@@ -89,18 +77,7 @@ export async function createReport(request: Request, owner: Account) {
   }
   const image = Buffer.from(await photo.arrayBuffer());
   const digest = createHash("sha256").update(JSON.stringify(input)).update(image).digest("hex");
-  const processor = sharp(image, { limitInputPixels: 20_000_000 });
-  const metadata = await processor.metadata().catch(() => null);
-  if (!metadata || !["jpeg", "png", "webp"].includes(metadata.format ?? "")) {
-    throw new RequestError(422, "Gunakan foto JPEG, PNG, atau WebP.");
-  }
-  const jpeg = await processor
-    .rotate()
-    .resize(1280, 1280, { fit: "inside", withoutEnlargement: true })
-    .jpeg({ quality: 77 })
-    .toBuffer()
-    .catch(() => null);
-  if (!jpeg || jpeg.byteLength > maxPhotoBytes) throw new RequestError(422, "Foto tidak dapat diproses.");
+  const jpeg = await normalizeReportPhoto(image);
 
   return transaction(async (client) => {
     const district = await locateDistrict(client, input);

@@ -1,14 +1,17 @@
+import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { headers } from "next/headers";
+import { ArrowLeft, ArrowRight, BookOpen, CalendarDays, Sprout, UserRound } from "lucide-react";
 import { ArticleRichText } from "../article-rich-text";
 import { educationPath } from "@/lib/routes";
 import { getPublishedArticle } from "@/lib/server/education";
 import { getAccount } from "@/lib/server/auth";
 import { recordPageView } from "@/lib/server/activity-log";
 import { RequestError } from "@/lib/server/http";
-import { tw } from "@/lib/tw";
+import { educationCategoryVisual, EducationBackdrop, EducationFooter, EducationHeader } from "../education-frame";
+import styles from "../education.module.css";
 
 export async function EducationArticleContent({ params }: Pick<PageProps<"/edukasi/[slug]">, "params">) {
   await connection();
@@ -22,64 +25,61 @@ export async function EducationArticleContent({ params }: Pick<PageProps<"/eduka
   }
   const account = await getAccount(await headers()).catch(() => null);
   await recordPageView(account, `${educationPath}/${slug}`);
+  const { Icon, image } = educationCategoryVisual(article.category);
 
   return (
-    <main className={tw("mx-auto flex min-h-screen w-[min(calc(100%_-_2_*_clamp(16px,_5vw,_70px)),1080px)] flex-col")}>
-      <header className={tw("flex min-h-[78px] items-center justify-between gap-3 border-b border-line")}>
-        <Link href={educationPath} className={tw("font-[720] tracking-[.025em] text-forest")}>
-          VEKTOR <span className={tw("mx-1 text-[#83937e]")}>·</span> Edukasi
-        </Link>
-        <Link
-          className={tw(
-            "inline-flex min-h-[42px] w-fit items-center justify-center gap-2 rounded-[7px] border border-line bg-surface px-[13px] py-[9px] text-[.87rem] leading-[1.25] font-[640] text-forest hover:bg-[#edf2e7]",
-          )}
-          href="/masuk"
-        >
-          Masuk
-        </Link>
-      </header>
-      <article className={tw("mx-auto w-full max-w-[760px] py-[clamp(32px,_6vw,_66px)]")}>
-        <Link className={tw("mb-[27px] block text-[.88rem] font-[660] text-forest")} href={educationPath}>
-          ← Semua panduan
-        </Link>
-        <span
-          className={tw(
-            "w-fit self-start rounded-full bg-[#e7eee0] px-[9px] py-[5px] text-[.76rem] font-[680] text-[#3e6241]",
-          )}
-        >
-          {article.category}
-        </span>
-        <h1 className={tw("mt-[14px] text-[clamp(2rem,_5vw,_3.6rem)] text-forest")}>{article.title}</h1>
-        <p className={tw("mt-[14px] text-[1.09rem] leading-[1.65] text-muted")}>{article.summary}</p>
-        <p className={tw("mt-[15px] text-[.82rem] text-[#6a796e]")}>
-          Disusun oleh {article.author}
-          {article.publishedAt
-            ? ` · ${new Intl.DateTimeFormat("id-ID", { dateStyle: "long" }).format(new Date(article.publishedAt))}`
-            : ""}
-        </p>
-        <div className={tw("education-rich-text")}>
-          <ArticleRichText content={article.content} />
-        </div>
-        <aside
-          className={tw(
-            "mt-[38px] rounded-[4px_9px_9px_4px] border-s-[3px] border-[#658354] bg-[#e8eee0] px-[19px] py-[17px]",
-          )}
-        >
-          <strong>Catatan lapangan</strong>
-          <p className={tw("mt-[6px] text-[.9rem] leading-[1.55] text-muted")}>
-            Kenali kondisi tanaman secara langsung dan konsultasikan temuan dengan penyuluh setempat. Panduan ini tidak
-            menggantikan diagnosis atau rekomendasi perlakuan di lapangan.
-          </p>
-        </aside>
-      </article>
-      <footer
-        className={tw(
-          "mt-auto flex flex-wrap justify-between gap-[10px] py-[25px] text-[.82rem] text-muted [&_a]:font-[660] [&_a]:text-forest",
-        )}
-      >
-        <Link href={educationPath}>Jelajahi panduan lain</Link>
-        <Link href="/">Kembali ke beranda</Link>
-      </footer>
-    </main>
+    <div className={styles.page}>
+      <EducationBackdrop />
+      <div className={styles.shell}>
+        <EducationHeader article />
+        <main id="education-content">
+          <nav className={styles.breadcrumb} aria-label="Jejak navigasi">
+            <Link href={educationPath}><ArrowLeft size={16} aria-hidden="true" /> Semua panduan</Link>
+            <span aria-hidden="true">/</span>
+            <span>{article.category}</span>
+          </nav>
+          <article aria-labelledby="article-heading">
+            <header className={styles.articleHero}>
+              <div className={styles.articleHeroCopy}>
+                <span className={styles.badge}><Icon size={20} aria-hidden="true" /> {article.category}</span>
+                <h1 id="article-heading">{article.title}</h1>
+                <p className={styles.introduction}>{article.summary}</p>
+                <div className={styles.articleMeta}>
+                  <span><UserRound size={17} aria-hidden="true" /> Disusun oleh {article.author}</span>
+                  {article.publishedAt && (
+                    <time dateTime={article.publishedAt}>
+                      <CalendarDays size={16} aria-hidden="true" />
+                      {new Intl.DateTimeFormat("id-ID", { dateStyle: "long" }).format(new Date(article.publishedAt))}
+                    </time>
+                  )}
+                </div>
+              </div>
+              <div className={styles.detailArt} aria-hidden="true">
+                <Image src={image} alt="" width={500} height={500} unoptimized preload sizes="(min-width: 900px) 340px, 65vw" />
+              </div>
+            </header>
+            <div className={styles.readingLayout}>
+              <div className={styles.readingSurface}>
+                <div className={`education-rich-text ${styles.articleBody}`}>
+                  <ArticleRichText content={article.content} />
+                </div>
+                <Link className={styles.readingBack} href={educationPath}>
+                  <BookOpen size={19} aria-hidden="true" /> Jelajahi panduan lain <ArrowRight size={17} aria-hidden="true" />
+                </Link>
+              </div>
+              <aside className={styles.fieldNote}>
+                <span className={styles.noteIcon}><Sprout size={25} aria-hidden="true" /></span>
+                <h2>Catatan lapangan</h2>
+                <p>
+                  Kenali kondisi tanaman secara langsung dan konsultasikan temuan dengan penyuluh setempat.
+                  Panduan ini tidak menggantikan diagnosis atau rekomendasi perlakuan di lapangan.
+                </p>
+              </aside>
+            </div>
+          </article>
+        </main>
+        <EducationFooter article />
+      </div>
+    </div>
   );
 }

@@ -20,7 +20,7 @@ export default async function AdminHome() {
       <header className={tw("admin-heading")}>
         <div>
           <h1>Ringkasan operasional</h1>
-          <p>Pantau akun, laporan, konten edukasi, serta kesehatan proses latar VEKTOR.</p>
+          <p>Pantau akun, laporan, konten edukasi, serta kesehatan proses latar VECTOR.</p>
         </div>
         <span className={tw("admin-badge")}>Admin aktif</span>
       </header>

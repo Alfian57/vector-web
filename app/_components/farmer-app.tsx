@@ -215,6 +215,7 @@ export function FarmerApp() {
             <ReportForm
               key={edit?.id ?? "new"}
               ownerId={account.id}
+              online={online}
               edit={edit}
               onSaved={saved}
               tiles={radar.tiles}

@@ -173,7 +173,7 @@ export function AccountMenu({ account, beforeSignOut, afterSignOut }: AccountMen
             <UserRound size={21} aria-hidden="true" />
           </span>
           <h2 className={tw("text-[1.27rem]")} id="account-logout-title">
-            Keluar dari VEKTOR?
+            Keluar dari VECTOR?
           </h2>
           <p className={tw("text-[.88rem] leading-[1.55] text-muted")}>
             Sesi akun pada perangkat ini akan diakhiri. Anda perlu masuk kembali untuk membuka dashboard.

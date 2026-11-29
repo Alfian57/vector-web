@@ -125,7 +125,7 @@ worker.addEventListener("push", (event: WorkerPushEvent) => {
   }
   const id = data && typeof data === "object" && "id" in data && typeof data.id === "string" ? data.id : "vektor";
   event.waitUntil(
-    worker.registration.showNotification("Peringatan baru dari VEKTOR", {
+    worker.registration.showNotification("Peringatan baru dari VECTOR", {
       body: "Buka kotak masuk untuk melihat peringatan wilayah Anda.",
       icon: "/icon-192.png",
       tag: id,
