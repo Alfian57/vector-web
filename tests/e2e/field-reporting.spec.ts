@@ -332,9 +332,12 @@ test("mobile offline reporting, private photos, live review and area alerts", as
     await mobilePage.getByRole("button", { name: /Buka antrean perangkat/ }).click();
     await expect(mobilePage.getByText("Antrean kosong.")).toBeVisible({ timeout: 25_000 });
     await mobilePage.getByRole("button", { name: "Tutup antrean perangkat" }).click();
-    await expect(officerPage.getByRole("link", { name: `Tinjau Belum diketahui di ${point.name}` })).toBeVisible({
-      timeout: 12_000,
-    });
+    const submittedReview = officerPage
+      .getByRole("table", { name: "Antrean laporan" })
+      .getByRole("row")
+      .filter({ hasText: point.name })
+      .filter({ hasText: "Belum diketahui" });
+    await expect(submittedReview.getByRole("button", { name: "Tinjau laporan" })).toBeVisible({ timeout: 12_000 });
     const pending = (await (await mobile.request.get("/api/reports")).json()) as { reports: { id: string }[] };
     expect(pending.reports).toHaveLength(1);
     const first = pending.reports[0].id;
@@ -344,7 +347,7 @@ test("mobile offline reporting, private photos, live review and area alerts", as
       (await other.request.patch(`/api/reports/${first}/review`, { headers: origin, data: verified })).status(),
     ).toBe(403);
 
-    await officerPage.getByRole("link", { name: `Tinjau Belum diketahui di ${point.name}` }).click();
+    await submittedReview.getByRole("button", { name: "Tinjau laporan" }).click();
     await expect(officerPage.getByAltText("Foto daun dari laporan petani")).toBeVisible();
     await expect(officerPage.getByLabel("Keputusan")).toHaveValue("");
     await officerPage.getByLabel("Keputusan").selectOption("rejected");
@@ -548,8 +551,12 @@ test("mobile offline reporting, private photos, live review and area alerts", as
       .click();
     await officerPage.getByLabel("Status laporan").selectOption("verified");
     await officerPage
-      .getByRole("link", { name: `Tinjau Blas daun di ${point.name}` })
+      .getByRole("table", { name: "Antrean laporan" })
+      .getByRole("row")
+      .filter({ hasText: point.name })
+      .filter({ hasText: "Blas daun" })
       .first()
+      .getByRole("button", { name: "Tinjau laporan" })
       .click();
     await officerPage.getByRole("link", { name: "Koreksi keputusan" }).click();
     await officerPage.getByLabel("Keparahan").selectOption("severe");
