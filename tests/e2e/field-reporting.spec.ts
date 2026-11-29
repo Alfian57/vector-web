@@ -428,7 +428,7 @@ test("mobile offline reporting, private photos, live review and area alerts", as
     ).toMatchObject({ clustered: true, count: 4 });
     expect(JSON.stringify(radar)).not.toMatch(/latitude|longitude|ownerId/);
     expect(radar.trend).toHaveLength(4);
-    expect(radar.trend?.reduce((total, week) => total + week.count, 0)).toBe(5);
+    expect(radar.trend?.at(-1)?.count).toBe((before.trend?.at(-1)?.count ?? 0) + 1);
     const another = await addReport(point.longitude + 0.0002);
     expect((await approve(another)).status()).toBe(200);
     expect(await (await mobile.request.get("/api/alerts")).json()).toHaveLength(1);
