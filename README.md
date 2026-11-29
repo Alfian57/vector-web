@@ -128,7 +128,7 @@ Aplikasi memakai ID permintaan yang sama saat mencoba ulang siaran dan tindak la
 
 ## Radar dan data
 
-Landing page `/` dan pusat edukasi `/edukasi` terbuka untuk pengunjung. Seluruh halaman Radar memerlukan akun terverifikasi. Tautan dasbor mengarahkan pengunjung ke halaman masuk dan kembali ke tujuan setelah sesi aktif. Dasbor `/ppl` khusus petugas, dan `/admin` khusus Admin. Permintaan peran yang tidak sesuai dialihkan ke Radar. Radar, antrean lokal, dan formulir laporan tersedia saat offline pada perangkat yang sudah disiapkan ketika masuk. Lihat [panduan rute](docs/application/routes.md) untuk URL daftar, detail, dan formulir.
+Landing page `/` dan pusat edukasi `/edukasi` terbuka untuk pengunjung. Seluruh halaman Radar memerlukan akun terverifikasi. Tautan dasbor mengarahkan pengunjung ke halaman masuk dan kembali ke tujuan setelah sesi aktif. Dasbor `/ppl` khusus petugas, dan `/admin` khusus Admin. Jika peran tidak sesuai, aplikasi mengarahkan petugas/Admin ke dashboard perannya dan petani ke Radar. Radar, antrean lokal, dan formulir laporan tersedia saat offline pada perangkat yang sudah disiapkan ketika masuk. Lihat [panduan rute](docs/application/routes.md) untuk URL daftar, detail, dan formulir.
 
 Radar menghitung temuan terverifikasi selama tujuh hari terakhir per jenis dan kecamatan. Klaster DBSCAN dihitung di PostGIS dalam UTM zona 48S dengan radius 500 meter dan minimum tiga laporan. Kondisi cuaca ditampilkan untuk wilayah Karawang. Peringatan mengikuti kemunculan klaster aktif dan dikirim kepada akun dengan petak di kecamatan tersebut. Data radar agregat dapat tersimpan di perangkat untuk dibuka kembali tanpa jaringan. Foto, koordinat laporan, dan data petak dibatasi ke akun terkait sesuai perannya.
 

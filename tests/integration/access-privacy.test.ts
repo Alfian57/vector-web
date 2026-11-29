@@ -51,9 +51,9 @@ describe("P0.1 access control and cross-account privacy", () => {
       `/radar/reports/${sampleUuid}/edit`,
       "/radar/plots",
       `/ppl/reports/${sampleUuid}?status=verified&page=2`,
-      "/ppl/follow-ups/broadcast",
+      "/ppl/follow-ups?dialog=broadcast",
       `/ppl/aid-allocations/${sampleUuid}`,
-      `/admin/education/${sampleUuid}/edit`,
+      `/admin/education?edit=${sampleUuid}`,
       "/admin/accounts",
     ]) {
       const result = await visitor.get(path);
@@ -240,9 +240,9 @@ describe("P0.1 access control and cross-account privacy", () => {
     expect(privateReportPage.status).toBe(307);
     expect(privateReportPage.headers.get("location")).toContain("/radar?notice=ppl-required");
 
-    const privateAdminPage = await officer.get("/admin/education/create");
+    const privateAdminPage = await officer.get("/admin/education?create=1");
     expect(privateAdminPage.status).toBe(307);
-    expect(privateAdminPage.headers.get("location")).toContain("/radar?notice=admin-required");
+    expect(privateAdminPage.headers.get("location")).toBe("/ppl");
 
     const legacy = await farmerA.get("/radar?view=reports&page=1");
     expect(legacy.status).toBe(307);
