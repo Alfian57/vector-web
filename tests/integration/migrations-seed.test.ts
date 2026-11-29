@@ -95,6 +95,7 @@ describe("P1.7 database migrations, legacy upgrade, and demo seed guard", () => 
         "005_whatsapp_accounts",
         "006_education_admin_logs",
         "007_user_avatars",
+        "008_education_thumbnails",
       ]);
 
       const postgisCols = await fresh.$queryRaw<{ table_name: string; column_name: string; udt_name: string }[]>`
@@ -198,8 +199,8 @@ describe("P1.7 database migrations, legacy upgrade, and demo seed guard", () => 
         "005_whatsapp_accounts",
         "006_education_admin_logs",
         "007_user_avatars",
+        "008_education_thumbnails",
       ]);
-
       // Verify legacy data preserved and backfilled cleanly
       expect(await legacy.district.count()).toBe(30);
       const preservedUser = await legacy.user.findUniqueOrThrow({ where: { id: legacyUserId } });
@@ -280,12 +281,16 @@ describe("P1.7 database migrations, legacy upgrade, and demo seed guard", () => 
 
       const seeded = makeClient(seedUrl);
       try {
-        expect(await seeded.user.count()).toBe(3);
-        const roles = await seeded.user.groupBy({ by: ["role"], _count: { _all: true } });
-        expect(roles.map((row) => [row.role, row._count._all]).sort()).toEqual([
-          ["admin", 1],
-          ["farmer", 1],
-          ["officer", 1],
+        const accounts = await seeded.user.findMany({
+          select: { email: true, role: true, emailVerified: true },
+          orderBy: { email: "asc" },
+        });
+        expect(accounts).toEqual([
+          { email: "admin@gmail.com", role: "admin", emailVerified: true },
+          { email: "dery@gmail.com", role: "farmer", emailVerified: true },
+          { email: "gading@gmail.com", role: "farmer", emailVerified: true },
+          { email: "petugas@gmail.com", role: "officer", emailVerified: true },
+          { email: "rafli@gmail.com", role: "farmer", emailVerified: true },
         ]);
         expect(await seeded.educationArticle.count()).toBe(3);
         expect(await seeded.report.count()).toBe(27);

@@ -1,12 +1,13 @@
 "use client";
 
 import { Camera, Save } from "lucide-react";
-import { useId, useRef } from "react";
+import { useId, useRef, useState } from "react";
 import { findings, type MapPackage } from "@/lib/domain";
 import type { OfflineMap, QueuedReport } from "@/lib/pwa/storage";
 import { FieldLabel } from "./field-label";
 import { ImageDropzone } from "./image-dropzone";
 import { LocationFields } from "./location-fields";
+import { ReportPhotoAnalysis } from "./report-photo-analysis";
 import { useReportForm } from "./use-report-form";
 import { tw } from "@/lib/tw";
 
@@ -17,6 +18,7 @@ function localDate(value?: string) {
 
 export function ReportForm({
   ownerId,
+  online,
   tiles,
   offlineMap,
   edit,
@@ -24,6 +26,7 @@ export function ReportForm({
   onSaved,
 }: {
   ownerId: string;
+  online: boolean;
   tiles?: MapPackage;
   offlineMap?: OfflineMap;
   edit?: QueuedReport;
@@ -32,6 +35,7 @@ export function ReportForm({
 }) {
   const photoHint = useId();
   const dateHint = useId();
+  const [finding, setFinding] = useState<string>(edit?.report.finding ?? "unknown");
   const issueId = useId();
   const photoTriggerButton = useRef<HTMLButtonElement>(null);
   const { photo, preview, coordinates, setCoordinates, issue, busy, processing, choosePhoto, submit } = useReportForm({
@@ -93,9 +97,9 @@ export function ReportForm({
           <>
             {/* eslint-disable-next-line @next/next/no-img-element -- This preview comes from a local object URL. */}
             <img className={tw("photo-preview")} ref={preview} alt="Pratinjau foto daun" />
-            <p className={tw("inline-note")} role="status">
-              Analisis foto belum tersedia. Isi gejala yang terlihat.
-            </p>
+            {!processing && (
+              <ReportPhotoAnalysis photo={photo} online={online} ownerId={ownerId} onSelect={setFinding} />
+            )}
           </>
         )}
       </fieldset>
@@ -123,7 +127,7 @@ export function ReportForm({
         </div>
         <label>
           <FieldLabel>Dugaan temuan</FieldLabel>
-          <select name="finding" defaultValue={edit?.report.finding ?? "unknown"}>
+          <select name="finding" value={finding} onChange={(event) => setFinding(event.target.value)}>
             <option value="unknown">Pilih dugaan temuan bila diketahui</option>
             {Object.entries(findings)
               .filter(([value]) => value !== "unknown")

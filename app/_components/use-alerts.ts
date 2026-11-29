@@ -66,7 +66,7 @@ export function useAlerts() {
   async function togglePushNotifications() {
     if (busy) return;
     if (!("PushManager" in window) || !("Notification" in window) || !navigator.serviceWorker) {
-      showToast("Perangkat ini belum mendukung Web Push. Di iPhone, buka VEKTOR dari Layar Utama.", "warning");
+      showToast("Perangkat ini belum mendukung Web Push. Di iPhone, buka VECTOR dari Layar Utama.", "warning");
       return;
     }
     setBusy(true);

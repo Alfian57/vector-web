@@ -50,7 +50,7 @@ function validateDocument(input: unknown, images: ReadonlyMap<string, File>): JS
       if (value.type === "image") {
         const source = value.attrs?.src;
         if (typeof source !== "string" || (!educationImageId(source) && !images.has(source))) {
-          throw new Error("Images must use the VEKTOR media endpoint.");
+          throw new Error("Images must use the VECTOR media endpoint.");
         }
       }
       for (const mark of value.marks ?? []) {

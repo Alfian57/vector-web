@@ -3,7 +3,7 @@
 * **Tema Lomba:** *Empowering Innovation Through Technology*
 * **Subtema:** Pertanian dan Ketahanan Pangan
 * **Pendekatan Teknologi:** Client-Side Edge AI (ONNX), WebGIS (PostGIS & MapLibre GL), Offline-First Progressive Web App (PWA), dan Integrasi Meteorologi *Real-Time*
-* **Nama Aplikasi:** VEKTOR (Vegetation Epidemic & Crop Threat Observation Radar)
+* **Nama Aplikasi:** VECTOR (Vegetation Epidemic & Crop Threat Observation Radar)
 
 ---
 

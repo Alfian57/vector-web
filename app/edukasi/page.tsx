@@ -1,19 +1,13 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { EducationContent } from "./education-content";
-import { DashboardSkeleton } from "@/app/_components/dashboard-state";
+import { EducationLoading } from "./education-frame";
 
-export const metadata: Metadata = { title: "Edukasi tanaman · VEKTOR" };
+export const metadata: Metadata = { title: "Edukasi tanaman · VECTOR" };
 
 export default function EducationPage({ searchParams }: PageProps<"/edukasi">) {
   return (
-    <Suspense
-      fallback={
-        <main className="education-skeleton-page">
-          <DashboardSkeleton label="Memuat panduan edukasi…" kind="education-list" />
-        </main>
-      }
-    >
+    <Suspense fallback={<EducationLoading />}>
       <EducationContent searchParams={searchParams} />
     </Suspense>
   );

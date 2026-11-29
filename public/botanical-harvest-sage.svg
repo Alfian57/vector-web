@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 88 1754 656" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="sage" gradientUnits="userSpaceOnUse" x1="195" y1="462" x2="1465" y2="594">
+      <stop stop-color="#a5b371" stop-opacity=".74" />
+      <stop offset=".23" stop-color="#87974f" stop-opacity=".9" />
+      <stop offset=".56" stop-color="#86954f" stop-opacity=".86" />
+      <stop offset="1" stop-color="#aab65b" stop-opacity=".92" />
+    </linearGradient>
+    <linearGradient id="rim" gradientUnits="userSpaceOnUse" x1="175" x2="1570" y1="0" y2="0">
+      <stop stop-color="#d2da9d" stop-opacity=".24" />
+      <stop offset=".43" stop-color="#c1cd7a" stop-opacity=".42" />
+      <stop offset="1" stop-color="#e4e995" stop-opacity=".73" />
+    </linearGradient>
+    <linearGradient id="pale-bank" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="550" y2="688">
+      <stop stop-color="#c2ca8f" stop-opacity=".59" />
+      <stop offset="1" stop-color="#e0e2bc" stop-opacity=".95" />
+    </linearGradient>
+  </defs>
+  <path fill="url(#sage)" stroke="url(#rim)" stroke-width="2" d="M-4 531 C109 533 186 465 298 467 C396 467 454 522 555 560 C645 595 702 616 790 605 C889 593 972 560 1055 543 C1130 526 1212 539 1276 539 C1330 539 1385 460 1451 426 C1516 392 1555 394 1603 413 C1672 440 1707 482 1758 501 V749 H-4Z" />
+  <path fill="url(#pale-bank)" d="M-4 585 C86 596 162 566 223 575 C320 579 414 646 542 645 C670 644 706 620 793 614 C908 606 987 601 1068 615 C1167 634 1270 611 1362 578 C1443 549 1482 518 1553 519 C1639 522 1701 552 1758 562 V749 H-4Z" />
+</svg>

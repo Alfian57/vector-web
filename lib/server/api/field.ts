@@ -14,6 +14,7 @@ import { pushConfig } from "../push-config";
 import { getWeather, radarSnapshot } from "../radar";
 import { createReport, listReportReviews, listReports, reportPhoto, reviewReport } from "../reports";
 import { searchDashboardData } from "../dashboard-search";
+import { analyzePlantPhoto } from "../plant-analysis";
 import { pageNumber, type ApiRouteContext } from "./shared";
 
 const pushEndpoint = subscriptionInput.pick({ endpoint: true });
@@ -61,6 +62,11 @@ export async function handleFieldApi({
       const { id: reportId, created } = await createReport(request, account);
       return json({ id: reportId }, created ? 201 : 200);
     }
+  }
+  if (resource === "reports" && id === "analysis" && !action && method === "POST") {
+    requireFarmer(account);
+    if (!requestedOwner) throw new RequestError(403, "Masuk kembali dengan akun pemilik laporan.");
+    return json(await analyzePlantPhoto(request));
   }
   if (resource === "reports" && id && action === "photo" && method === "GET") {
     return reportPhoto(account, uuid.parse(id));

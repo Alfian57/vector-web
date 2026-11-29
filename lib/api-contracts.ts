@@ -152,6 +152,17 @@ export const reportPageResponseSchema = z.object({
   totalReports: z.number().int().nonnegative().optional(),
 });
 
+const photoConfidence = z.number().min(0).max(1);
+export const plantCandidateSchema = z.object({
+  label: z.string().regex(/^[a-z][a-z0-9_]{0,99}$/),
+  confidence: photoConfidence,
+  finding: findLabel.exclude(["unknown"]).nullable(),
+});
+export const plantAnalysisSchema = z.object({
+  crop: z.object({ label: z.enum(["rice", "chili", "corn"]), confidence: photoConfidence }),
+  candidates: z.array(plantCandidateSchema).max(3),
+});
+
 export const plotSchema: z.ZodType<Plot> = position.extend({
   id: z.string(),
   name: z.string(),

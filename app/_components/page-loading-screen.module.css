@@ -1,0 +1,106 @@
+.overlay {
+  position: fixed;
+  z-index: 9999;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: #f8f7f0;
+  color: #143b2c;
+  transition: opacity 260ms ease, visibility 260ms;
+  animation: loader-failsafe 0s 8s forwards;
+}
+
+.overlay::before {
+  position: absolute;
+  inset: auto -18% -42% auto;
+  width: min(950px, 100vw);
+  aspect-ratio: 1;
+  background: url("/radar-topography.svg") center / contain no-repeat;
+  opacity: 0.19;
+  pointer-events: none;
+  content: "";
+}
+
+.radar {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(470px, calc(100vw - 24px));
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  overflow: hidden;
+  border: 1px solid #adc49455;
+  border-radius: 50%;
+  background: radial-gradient(circle, #e6edd643, #f8f7f000 73%);
+  pointer-events: none;
+}
+
+.radarRings, .radarSweep { position: absolute; inset: 0; border-radius: inherit; }
+.radarRings {
+  background:
+    linear-gradient(transparent calc(50% - .5px), #b8c9a329 50%, transparent calc(50% + .5px)),
+    linear-gradient(90deg, transparent calc(50% - .5px), #b8c9a329 50%, transparent calc(50% + .5px)),
+    repeating-radial-gradient(circle, transparent 0 16.4%, #adc49450 16.5% 16.7%, transparent 16.8% 33.2%);
+}
+.radarSweep {
+  background: conic-gradient(from 0deg, transparent 0deg 242deg, #92ad6304 270deg, #92ad6329 357deg, #a5be744d 359deg, transparent 360deg);
+  animation: radar-scan 7s linear infinite;
+}
+.radarWave {
+  position: absolute;
+  inset: 30%;
+  border: 1px solid #94af6770;
+  border-radius: 50%;
+  opacity: 0;
+  animation: radar-wave 3.4s ease-out infinite;
+}
+.radarWave:nth-of-type(2) { animation-delay: -1.7s; }
+.radarDot { position: absolute; top: 23%; left: 69%; width: 5px; height: 5px; border-radius: 50%; background: #87a45e; opacity: 0; animation: radar-detect 7s ease-in-out infinite; }
+.radarDot:nth-of-type(2) { top: 68%; left: 21%; animation-delay: -2.3s; }
+.radarDot:nth-of-type(3) { top: 76%; left: 72%; animation-delay: -4.6s; }
+
+.overlay[data-phase="exiting"] {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.content {
+  position: relative;
+  width: min(280px, calc(100% - 64px));
+  text-align: center;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 32px;
+  color: #244c36;
+  font-size: 13px;
+  font-weight: 730;
+  letter-spacing: 0.08em;
+}
+
+.brand img { width: 30px; height: 30px; object-fit: contain; }
+.counter { display: flex; align-items: baseline; justify-content: center; gap: 5px; font-size: clamp(74px, 12vw, 112px); font-weight: 540; font-variant-numeric: tabular-nums; line-height: 1; letter-spacing: -0.075em; }
+.counter > span { text-align: center; }
+.counter small { padding-right: 0.15em; color: #7e9d4c; font-size: 0.3em; font-weight: 500; letter-spacing: -0.04em; }
+.track { height: 2px; margin-top: 25px; overflow: hidden; border-radius: 999px; background: #dce4cc; }
+.track > span { display: block; width: 100%; height: 100%; transform-origin: left center; background: #6b8a44; }
+.label { margin-top: 15px; color: #778369; font-size: 12px; font-weight: 500; letter-spacing: 0.035em; }
+
+@keyframes loader-failsafe { to { visibility: hidden; opacity: 0; pointer-events: none; } }
+@keyframes radar-scan { to { transform: rotate(360deg); } }
+@keyframes radar-wave { 0% { transform: scale(.3); opacity: .8; } 85%, 100% { transform: scale(2.5); opacity: 0; } }
+@keyframes radar-detect { 0%, 14%, 65%, 100% { opacity: 0; transform: scale(.7); } 25%, 39% { opacity: .68; transform: scale(1); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .overlay { transition: none; }
+  .radarSweep, .radarWave, .radarDot { animation: none; }
+  .radar { opacity: .55; }
+  .brand { margin-bottom: 12px; }
+  .counter { display: none; }
+  .track { margin-top: 18px; }
+}

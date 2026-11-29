@@ -73,6 +73,7 @@ describe("P0.1 access control and cross-account privacy", () => {
       () => visitor.get("/api/search?q=petak"),
       () => visitor.get("/api/reports"),
       () => visitor.postJson("/api/reports", {}),
+      () => visitor.postJson("/api/reports/analysis", {}),
       () => visitor.get(`/api/reports/${sampleUuid}/photo`),
       () => visitor.patchJson(`/api/reports/${sampleUuid}/review`, {}),
       () => visitor.get(`/api/reports/${sampleUuid}/reviews`),
@@ -112,6 +113,24 @@ describe("P0.1 access control and cross-account privacy", () => {
     const accountB = await createWhatsAppAccount(farmerB, { name: "Petani B" });
     await createWhatsAppAccount(officer, { name: "PPL Uji", role: "officer" });
 
+    const analysisPath = "/api/reports/analysis";
+    expect((await farmerA.postJson(analysisPath, {})).status).toBe(403);
+    expect((await farmerA.postJson(analysisPath, {}, { headers: { "x-vektor-account": accountB.id } })).status).toBe(
+      403,
+    );
+    expect(
+      (
+        await farmerA.postJson(
+          analysisPath,
+          {},
+          {
+            headers: { "x-vektor-account": accountA.id },
+            omitOrigin: true,
+          },
+        )
+      ).status,
+    ).toBe(403);
+
     const point = await districtOffsetPoint("32-15-03");
     const jpeg = await makeJpeg();
 
@@ -136,7 +155,7 @@ describe("P0.1 access control and cross-account privacy", () => {
 
     const farmerSearchResponse = await farmerA.get("/api/search?q=rahasia%20Petani%20A");
     const farmerSearch = (await farmerSearchResponse.json()) as { entries: { id: string; kind: string }[] };
-    expect(farmerSearch.entries).toContainEqual({ id: reportId, kind: "report" });
+    expect(farmerSearch.entries).toContainEqual(expect.objectContaining({ id: reportId, kind: "report" }));
     const otherFarmerSearchResponse = await farmerB.get("/api/search?q=rahasia%20Petani%20A");
     const otherFarmerSearch = (await otherFarmerSearchResponse.json()) as { entries: { id: string; kind: string }[] };
     expect(otherFarmerSearch.entries.filter((entry) => entry.kind === "report")).toEqual([]);
@@ -144,7 +163,7 @@ describe("P0.1 access control and cross-account privacy", () => {
     const officerReportSearch = (await officerReportSearchResponse.json()) as {
       entries: { id: string; kind: string }[];
     };
-    expect(officerReportSearch.entries).toContainEqual({ id: reportId, kind: "report" });
+    expect(officerReportSearch.entries).toContainEqual(expect.objectContaining({ id: reportId, kind: "report" }));
 
     const officerOperationsResponse = await officer.get("/api/search?q=Catatan%20operasional%20PPL%20rahasia%20khusus");
     const officerOperationsSearch = (await officerOperationsResponse.json()) as {
@@ -169,7 +188,7 @@ describe("P0.1 access control and cross-account privacy", () => {
 
     const plotSearchResponse = await farmerA.get("/api/search?q=Petak%20A");
     const plotSearch = (await plotSearchResponse.json()) as { entries: { id: string; kind: string }[] };
-    expect(plotSearch.entries).toContainEqual({ id: plotId, kind: "plot" });
+    expect(plotSearch.entries).toContainEqual(expect.objectContaining({ id: plotId, kind: "plot" }));
     const otherPlotSearchResponse = await farmerB.get("/api/search?q=Petak%20A");
     const otherPlotSearch = (await otherPlotSearchResponse.json()) as { entries: { id: string; kind: string }[] };
     expect(otherPlotSearch.entries.filter((entry) => entry.kind === "plot")).toEqual([]);

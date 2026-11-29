@@ -15,9 +15,7 @@ export const coreClasses = {
   brand: tailwind(
     "[display:inline-flex] [width:fit-content] [flex:0_0_auto] [align-items:center] [gap:11px] [color:var(--forest)] [&_small]:[margin-top:3px] [&_small]:[display:block] [&_small]:[font-size:.72rem] [&_small]:[white-space:nowrap] [&_small]:[color:var(--muted)] max-[380px]:[&_small]:[display:none] [&_strong]:[display:block] [&_strong]:[font-size:1.18rem] [&_strong]:[line-height:1.1] [&_strong]:[letter-spacing:.08em] [.sidebar_&]:[margin-inline:5px] max-[700px]:[.sidebar_&]:[margin:0]",
   ),
-  "brand-mark": tailwind(
-    "[display:grid] [place-items:center] [border-radius:11px] [color:var(--accent)] [background:var(--forest)] [block-size:43px] [inline-size:43px]",
-  ),
+  "brand-mark": tailwind("[display:grid] [place-items:center] [block-size:43px] [inline-size:43px]"),
   "button-row": tailwind(
     "[display:flex] [flex-wrap:wrap] [align-items:center] [gap:8px] [.panel-note_&]:[margin-top:8px]",
   ),

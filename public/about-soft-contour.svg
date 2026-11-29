@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 135" preserveAspectRatio="none">
+  <defs><linearGradient id="sage" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#a8b580" stop-opacity=".48" /><stop offset="1" stop-color="#d6dcb5" stop-opacity="0" /></linearGradient></defs>
+  <path fill="url(#sage)" d="M0 97 C241 132 356 33 531 40 C701 53 736 117 913 85 C1076 58 1131 50 1200 62 V135 H0Z" />
+</svg>

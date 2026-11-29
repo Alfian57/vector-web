@@ -3,7 +3,7 @@ import { DashboardPageSkeleton } from "../_components/dashboard-state";
 import { Suspense } from "react";
 import { ProtectedProfile } from "./protected-profile";
 
-export const metadata: Metadata = { title: "Profil akun · VEKTOR" };
+export const metadata: Metadata = { title: "Profil akun · VECTOR" };
 
 export default function ProfilePage() {
   return (

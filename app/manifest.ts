@@ -3,8 +3,8 @@ import { homePath, radarPath } from "@/lib/routes";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "VEKTOR — Radar Hama Tanaman",
-    short_name: "VEKTOR",
+    name: "VECTOR — Radar Hama Tanaman",
+    short_name: "VECTOR",
     description: "Radar laporan dan pemantauan tanaman padi di Karawang.",
     lang: "id",
     id: homePath,

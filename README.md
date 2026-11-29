@@ -1,6 +1,6 @@
-# VEKTOR
+# VECTOR
 
-VEKTOR menerima laporan temuan padi di Karawang, termasuk saat perangkat kehilangan koneksi. Petugas penyuluh lapangan (PPL) memverifikasi laporan dan memantau klaster teramati pada radar. Pemindaian foto memakai placeholder. Petani memasukkan dugaan dan catatan gejala secara manual.
+VECTOR menerima laporan temuan padi di Karawang, termasuk saat perangkat kehilangan koneksi. Petugas penyuluh lapangan (PPL) memverifikasi laporan dan memantau klaster teramati pada radar. Layanan Vector AI dapat memberi saran dugaan dari foto. Petani juga dapat mengisi dugaan dan catatan gejala secara manual.
 
 ## Pengembangan lokal dengan Bun dan Docker
 
@@ -9,9 +9,33 @@ Gunakan Bun sesuai `package.json` dan Node.js 24.11 atau lebih baru pada seri 24
 1. Salin `.env.example` ke `.env`. Isi kata sandi PostgreSQL dan rahasia Better Auth dengan nilai acak. Samakan kata sandi pada `POSTGRES_PASSWORD` dan `DATABASE_URL`.
 2. Salin `.env` ke `.env.local` dan ubah host database menjadi `127.0.0.1:5433`. Bun dan Next.js memakai nilai host itu saat berjalan di luar Docker.
 3. Jalankan `bun install --frozen-lockfile` untuk memasang dependensi dan membuat Prisma Client.
-4. Isi `FONNTE_TOKEN` dengan token perangkat WhatsApp yang terhubung di Fonnte. Simpan di `.env.local` untuk Next.js di host atau `.env` untuk aplikasi di Docker. Lihat [cara mendapatkan token perangkat](https://docs.fonnte.com/token-api-key/).
+4. Untuk pendaftaran dan pemulihan kata sandi lewat WhatsApp, isi `FONNTE_TOKEN` dengan token perangkat yang terhubung di Fonnte. Simpan di `.env.local` untuk Next.js di host atau `.env` untuk aplikasi di Docker. Lihat [cara mendapatkan token perangkat](https://docs.fonnte.com/token-api-key/).
 5. Jalankan `bun run dev:all`. Perintah ini menyalakan PostGIS melalui Docker, menerapkan migrasi Prisma, lalu menjalankan Next.js dengan hot reload dan worker dalam satu terminal.
 6. Buka `http://localhost:3000/masuk`. Daftar sebagai petani dengan nomor WhatsApp dan kode yang diterima. Untuk mengaktifkan akses PPL, jalankan `bun --env-file=.env.local run officer:grant +6281234567890` dengan nomor yang sudah terverifikasi, lalu masuk kembali.
+
+Jika versi sistem di Windows berbeda dari versi proyek, gunakan perintah berikut dari folder `vector-web`.
+
+```powershell
+npm.cmd exec --yes --package=node@24.11.1 --package=bun@1.4.5 -- bun install --frozen-lockfile
+npm.cmd exec --yes --package=node@24.11.1 --package=bun@1.4.5 -- bun run dev:all --hostname 127.0.0.1
+```
+
+Untuk mencoba web lokal tanpa konfigurasi Fonnte, jalankan `bun run db:seed` dari terminal lain setelah migrasi selesai, lalu masuk dengan akun petani demo di bagian **Data demo untuk presentasi**. Jika memakai versi Node dan Bun lewat npm, awali perintah tersebut dengan `npm.cmd exec --yes --package=node@24.11.1 --package=bun@1.4.5 --`.
+
+### Analisis foto dengan Vector AI
+
+1. Dari folder `vector-AI`, siapkan dan jalankan API ONNX di terminal terpisah. Contoh PowerShell menggunakan Python 3.12.
+
+   ```powershell
+   py -3.12 -m venv .venv
+   .\.venv\Scripts\python.exe -m pip install -r requirements-inference.txt
+   .\.venv\Scripts\python.exe -m uvicorn src.api_server:app --host 127.0.0.1 --port 8000
+   ```
+
+2. Untuk Next.js yang berjalan di host, isi `PLANT_AI_URL=http://127.0.0.1:8000` di `vector-web/.env.local`, lalu mulai ulang web. `http://127.0.0.1:8000/health` menampilkan status model.
+3. Masuk sebagai petani, buka **Laporan → Buat laporan**, pilih foto daun, lalu pilih **Analisis foto**. Untuk foto yang diperkirakan sebagai padi, form menampilkan hingga tiga kandidat dari model. Kandidat yang punya padanan pada daftar temuan dapat dipilih sebagai dugaan, dan petugas tetap menetapkan hasil verifikasi. Form manual tersedia saat perangkat offline, model mengenali komoditas lain, atau layanan AI gagal.
+
+Endpoint `POST /api/reports/analysis` memerlukan sesi, origin web, header `x-vektor-account` untuk akun aktif, dan isi foto JPEG, PNG, atau WebP hingga 1.500.000 byte. Next.js meneruskan foto yang sudah dinormalisasi ke FastAPI tanpa identitas akun, koordinat, atau catatan gejala. Hasil tampil pada form. Laporan menyimpan pilihan dugaan petani melalui alur sinkronisasi yang sama.
 
 ### Format kode dan styling
 
@@ -25,19 +49,19 @@ Di mode development, PostGIS memakai kebijakan restart `no`: menyalakan Docker s
 
 Uji reload offline dengan `bun run build` dan `bun run start`. Worker produksi menyimpan landing page dan aset dari build. Masuk lalu pilih **Siapkan offline** untuk menyimpan halaman radar dan peta pada perangkat. Ikon PWA membuka radar.
 
-Untuk menjalankan seluruh aplikasi di Compose, gunakan `docker compose --env-file .env -f docker/compose.yaml up --build -d` dengan `.env` yang memakai host `db`. Compose menerapkan migrasi, mengisi akun dan konten demo, lalu menjalankan aplikasi dan worker. Seeder deployment membuat akun presentasi `admin@gmail.com`, `petani@gmail.com`, dan `petugas@gmail.com` dengan kata sandi `password`, serta mengatur ulang kata sandi demo itu setiap deployment. Nonaktifkan layanan seeder dan hapus akun demo sebelum membuka instance dengan data privat kepada pengguna. Jalankan `docker compose --env-file .env -f docker/compose.yaml exec app bun run officer:grant +6281234567890` untuk mengaktifkan akses PPL pada nomor yang sudah terverifikasi.
+Untuk menjalankan seluruh aplikasi di Compose, gunakan `docker compose --env-file .env -f docker/compose.yaml up --build -d` dengan `.env` yang memakai host `db`. Compose menerapkan migrasi, mengisi akun dan konten demo, lalu menjalankan aplikasi dan worker. Seeder deployment mengatur ulang kata sandi [akun demo](#data-demo-untuk-presentasi) setiap deployment. Nonaktifkan layanan seeder dan hapus akun demo sebelum membuka instance dengan data privat kepada pengguna. Jalankan `docker compose --env-file .env -f docker/compose.yaml exec app bun run officer:grant +6281234567890` untuk mengaktifkan akses PPL pada nomor yang sudah terverifikasi.
 
 ### Akun dan WhatsApp
 
 Pendaftaran dan **Lupa kata sandi** menggunakan kode enam digit yang dikirim lewat WhatsApp. Kode berlaku lima menit. Permintaan kode ke nomor yang sama dibatasi sekali per menit untuk tiap alur. Masuk dengan nomor WhatsApp dan kata sandi. Nomor Indonesia bisa ditulis dengan awalan `08`, `62`, atau `+62`.
 
-Akun lama yang sudah memverifikasi email, termasuk akun demo, tetap bisa masuk dengan email. Pilih **Hubungkan WhatsApp** pada radar atau dasbor PPL, lalu masukkan kode WhatsApp dan kata sandi saat ini. Nomor terverifikasi dapat dipakai untuk masuk dan memulihkan kata sandi. Perintah `officer:grant` juga masih menerima email akun lama yang sudah terverifikasi. Akun Admin demo dapat masuk dengan `admin@gmail.com`; Admin mengelola akun petani/PPL, artikel edukasi, ringkasan worker, dan log aktivitas di `/admin`.
+Akun yang sudah memverifikasi email dapat masuk dengan email. Pilih **Hubungkan WhatsApp** pada radar atau dasbor PPL, lalu masukkan kode WhatsApp dan kata sandi saat ini. Nomor terverifikasi dapat dipakai untuk masuk dan memulihkan kata sandi. Perintah `officer:grant` juga masih menerima email akun lama yang sudah terverifikasi. Admin mengelola akun petani/PPL, artikel edukasi, ringkasan worker, dan log aktivitas di `/admin`.
 
 ### Migrasi Prisma
 
 Schema berada di [prisma/schema.prisma](prisma/schema.prisma) dan histori SQL di [prisma/migrations](prisma/migrations). Prisma menangani akun dan operasi database aplikasi. Kueri spasial dan batas database tetap dikelola dengan SQL PostGIS.
 
-Untuk database baru maupun database VEKTOR yang sudah berjalan, jalankan `bun --env-file=.env.local run db:migrate` di host atau gunakan layanan `migrate` dari Compose. Perintah ini menandai migrasi lama yang sudah tercatat, menerapkan migrasi yang tersisa, lalu memuat batas 30 kecamatan. Gunakan perintah ini saat beralih ke Prisma agar data lama dan riwayat migrasi tetap dipertahankan.
+Untuk database baru maupun database VECTOR yang sudah berjalan, jalankan `bun --env-file=.env.local run db:migrate` di host atau gunakan layanan `migrate` dari Compose. Perintah ini menandai migrasi lama yang sudah tercatat, menerapkan migrasi yang tersisa, lalu memuat batas 30 kecamatan. Gunakan perintah ini saat beralih ke Prisma agar data lama dan riwayat migrasi tetap dipertahankan.
 
 Migrasi `008_education_thumbnails` menambahkan kolom thumbnail sambil mempertahankan artikel dan gambar yang sudah ada. `bun run dev` dan `bun run dev:all` memperbarui Prisma Client saat startup. Jika skema berubah saat server masih berjalan, terapkan migrasi yang diperlukan dan mulai ulang server agar proses memuat Prisma Client terbaru.
 
@@ -47,18 +71,32 @@ Radar, PPL, Admin, dan Profil menggunakan navigasi bawah di ponsel. Di layar leb
 
 ### Data demo untuk presentasi
 
-Setelah PostGIS lokal berjalan dan migrasi selesai, jalankan `bun run db:seed`. Seeder host hanya berjalan pada database pengembangan VEKTOR. Seeder Compose memakai flag deployment eksplisit dan hanya membuat data demo pada host database `db` dalam jaringan Compose. Seeder dapat dijalankan ulang tanpa menambah duplikat laporan, artikel, akun, atau log demo.
+Setelah PostGIS lokal berjalan dan migrasi selesai, jalankan `bun run db:seed`. Seeder host hanya berjalan pada database pengembangan VECTOR. Seeder Compose memakai flag deployment eksplisit dan hanya membuat data demo pada host database `db` dalam jaringan Compose. Seeder dapat dijalankan ulang tanpa menambah duplikat laporan, artikel, akun, atau log demo.
 
-Tiga akun demo memiliki nomor WhatsApp unik yang ditandai terverifikasi untuk presentasi. Gambar sumber avatar berada di `public/demo-avatars`; seeder menyalin dan memproses semua avatar melalui pipeline yang sama dengan unggahan web, menyimpan avatar akun sebagai WebP privat di tabel avatar, dan menaruh salinan bernama ID akun serta `default.webp` di `uploads/avatars`. Compose memakai volume persisten `uploads` yang dipakai bersama oleh layanan seed dan app. `uploads/` adalah data runtime dan tidak dilacak Git; hanya sumber di `public/demo-avatars` yang dilacak.
+Semua akun demo menggunakan kata sandi `password`. Masukkan identitas berikut pada halaman **Masuk**.
+
+| Peran  | Identitas masuk     |
+| ------ | ------------------- |
+| Admin  | `admin@gmail.com`   |
+| Petani | `gading@gmail.com`  |
+| Petani | `dery@gmail.com`    |
+| Petani | `rafli@gmail.com`   |
+| PPL    | `petugas@gmail.com` |
+
+Gading, PPL, dan Admin memiliki nomor WhatsApp demo yang ditandai terverifikasi. Dery dan Rafli dapat masuk menggunakan email.
+
+Gambar sumber avatar berada di `public/demo-avatars`. Seeder memproses avatar melalui pipeline unggahan web, menyimpan avatar sebagai WebP privat di tabel avatar, dan menaruh salinan bernama ID akun serta `default.webp` di `uploads/avatars`. Compose memakai volume persisten `uploads` bersama untuk layanan seed dan app. Git hanya melacak sumber gambar di `public/demo-avatars`.
 
 - Buka **Radar** untuk melihat dua klaster contoh, kondisi cuaca, dan tren empat minggu. Data laporan dan lokasi adalah ilustrasi presentasi.
-- Masuk sebagai `petani@gmail.com` untuk membuka petak pantauan, laporan dan foto, serta kotak masuk dengan pesan yang sudah dibaca dan belum dibaca.
+- Masuk sebagai `gading@gmail.com` untuk membuka petak pantauan, laporan dan foto, serta kotak masuk dengan pesan yang sudah dibaca dan belum dibaca.
 - Masuk sebagai `petugas@gmail.com`, lalu buka **Dasbor PPL** untuk meninjau antrean, riwayat koreksi verifikasi, tindak lanjut, dan bantuan dengan contoh alokasi penuh atau sebagian tersalurkan.
-- Masuk sebagai `admin@gmail.com` untuk mengelola akun non-Admin, menerbitkan panduan di **Edukasi**, dan meninjau log. Artikel terbit dapat dibaca pengunjung di `/edukasi`; artikel draf hanya terlihat oleh Admin.
+- Masuk sebagai `admin@gmail.com` untuk mengelola akun petani dan PPL, menerbitkan panduan di **Edukasi**, dan meninjau log. Pengunjung dapat membaca artikel terbit di `/edukasi` dan Admin dapat membuka draf.
 
 ### Edukasi, Admin, dan audit
 
 Editor edukasi memakai Tiptap 3 (MIT) untuk menyimpan konten terstruktur serta merendernya di server. Field **Gambar artikel** mengatur thumbnail opsional untuk daftar `/edukasi`. Tambahkan gambar ke isi panduan lewat toolbar editor. Keduanya dapat dipilih sejak dialog **Artikel baru** dan akan tersimpan bersama artikel. Gambar JPEG, PNG, dan WebP hingga 5 MB diproses menjadi WebP. Setiap penyimpanan menerima maksimal 10 gambar baru dengan total 20 MB. Artikel terbit dan media yang dirujuknya dapat dibaca publik. Draf dan medianya memerlukan sesi Admin. Artikel demo menyertakan rujukan resmi Kementerian Pertanian. LogTape 2 (MIT) menghasilkan log sistem JSON Lines dan catatan audit disimpan di PostgreSQL.
+
+Pusat Edukasi menampilkan pencarian dan kartu panduan dengan ilustrasi kategori. Halaman baca menggunakan area teks utama dan catatan lapangan yang menyesuaikan layar. Ilustrasi WebP transparan beserta prompt pembuatannya berada di `public/education/`; kategorisasi ilustrasi tidak mengubah konten artikel.
 
 Log mencatat autentikasi tanpa isi kredensial, perubahan data melalui API, kunjungan ke dashboard dan edukasi, perubahan akun/artikel, dan transisi status worker. Log dipertahankan 90 hari, lalu dihapus worker. Log tidak merekam kata sandi, kode OTP, token WhatsApp, atau payload laporan.
 
@@ -66,13 +104,13 @@ Log mencatat autentikasi tanpa isi kredensial, perubahan data melalui API, kunju
 
 - `database_not_configured` berarti proses Next.js belum menerima `DATABASE_URL`. Periksa `.env.local` untuk mode Bun, lalu mulai ulang server pengembangan.
 - `database_connection_failed` berarti database belum dapat dijangkau atau kredensial koneksinya ditolak. Periksa status PostGIS dan alamat yang sesuai dengan mode aplikasi.
-- `database_schema_missing` berarti tabel atau kolom yang dibutuhkan belum tersedia. Jalankan migrasi pada database VEKTOR yang dipakai aplikasi.
+- `database_schema_missing` berarti tabel atau kolom yang dibutuhkan belum tersedia. Jalankan migrasi pada database VECTOR yang dipakai aplikasi.
 - Radar tetap menampilkan cuplikan dengan waktu pembaruan jika ada data tersimpan. Worker yang baru dimulai akan mengisi cuaca setelah berhasil menjangkau Open-Meteo.
 
 ## Uji lapangan
 
 - Sajikan aplikasi lewat HTTPS dan set `BETTER_AUTH_URL` ke origin yang digunakan peserta. Contoh konfigurasi Caddy pada host adalah blok domain dengan `reverse_proxy 127.0.0.1:3000`. Set `FONNTE_TOKEN` dengan token perangkat yang digunakan untuk OTP pilot.
-- Buka VEKTOR dan masuk saat terhubung. Pilih **Siapkan offline** sebelum berangkat. Untuk instalasi, gunakan menu browser **Instal aplikasi** atau **Tambahkan ke Layar Utama**. Saat koneksi kembali, VEKTOR mencoba mengirim ulang antrean. Browser tanpa Background Sync akan mencoba saat aplikasi dibuka atau mendeteksi koneksi kembali.
+- Buka VECTOR dan masuk saat terhubung. Pilih **Siapkan offline** sebelum berangkat. Untuk instalasi, gunakan menu browser **Instal aplikasi** atau **Tambahkan ke Layar Utama**. Saat koneksi kembali, VECTOR mencoba mengirim ulang antrean. Browser tanpa Background Sync akan mencoba saat aplikasi dibuka atau mendeteksi koneksi kembali.
 - Riwayat laporan terkirim memerlukan koneksi setelah pemuatan ulang. Saat offline, peta yang sudah disiapkan, cuplikan radar, dan antrean laporan lokal tetap tersedia.
 - Pada instalasi Compose yang baru, jalankan `bun run push:setup .env mailto:operator@contoh.id` dengan alamat kontak operator, lalu buat ulang container aplikasi dan worker agar membaca nilai terbaru. Web Push aktif saat `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, dan `VAPID_SUBJECT` terisi. Petani memilih **Aktifkan notifikasi** dari kotak masuk. iPhone dan iPad memerlukan aplikasi yang dibuka dari Layar Utama. Kotak masuk tetap dapat digunakan ketika izin notifikasi ditolak.
 - Worker memperbarui cuaca Karawang dari Open-Meteo dan mengirim push dari antrean database. Isi `OPEN_METEO_API_KEY` untuk memakai layanan pelanggan. Cadangkan volume PostgreSQL yang berisi laporan, foto, petak, kotak masuk, dan catatan penyaluran bantuan.
@@ -99,17 +137,41 @@ Radar menghitung temuan terverifikasi selama tujuh hari terakhir per jenis dan k
 
 Perbesar peta untuk menampilkan lebih banyak nama kecamatan. Klik kecamatan untuk melihat jumlah laporan terverifikasi dan status klaster sesuai filter temuan yang aktif.
 
-Isi `MAPTILER_API_KEY` di `.env.local` untuk pengembangan di host atau di `.env` untuk Compose, kemudian mulai ulang aplikasi. Gunakan kunci browser dan batasi ke origin VEKTOR di pengaturan MapTiler. Saat terhubung, **Peta** memakai Dataviz Light dan **Satelit** menampilkan citra. VEKTOR memakai PMTiles Karawang saat offline, tanpa kunci, atau saat peta online gagal dimuat. Tombol **Siapkan offline** menyimpan paket lokal. Lihat [pengaturan kunci MapTiler](https://docs.maptiler.com/guides/developer/credentials/api-key/).
+Isi `MAPTILER_API_KEY` di `.env.local` untuk pengembangan di host atau di `.env` untuk Compose, kemudian mulai ulang aplikasi. Gunakan kunci browser dan batasi ke origin VECTOR di pengaturan MapTiler. Saat terhubung, **Peta** memakai Dataviz Light dan **Satelit** menampilkan citra. VECTOR memakai PMTiles Karawang saat offline, tanpa kunci, atau saat peta online gagal dimuat. Tombol **Siapkan offline** menyimpan paket lokal. Lihat [pengaturan kunci MapTiler](https://docs.maptiler.com/guides/developer/credentials/api-key/).
 
 Radar menampilkan tren empat periode tujuh hari berdasarkan laporan kondisi tidak sehat yang terverifikasi dan tanggal pengamatan WIB. Buat laporan dari halaman Laporan. Setiap laporan memiliki saran tindak lanjut berdasarkan status dan hasil verifikasi PPL. Waktu pembaruan ringkasan radar berubah saat agregat temuan berubah. Panel menandai cuaca sebagai kedaluwarsa ketika pengamatannya berusia 45 menit atau lebih.
 
-Lihat [sumber dan lisensi peta](public/maps/README.md) dan [blueprint konsep VEKTOR](docs/blueprint_konsep_radar_hama_tanaman_webgis_pwa_edge_ai.md).
+Lihat [sumber dan lisensi peta](public/maps/README.md) dan [blueprint konsep VECTOR](docs/blueprint_konsep_radar_hama_tanaman_webgis_pwa_edge_ai.md).
 
 ## Pemeriksaan
 
 - `bun run lint`, `bun run typecheck`, `bun run test` (`bun test tests/unit`), dan `bun run build`.
 - `bun run test:integration` menjalankan pengujian non-UI P0 dan P1 pada container PostGIS disposable tersendiri (port default `55433`, database `vektor_test`), stub loopback Fonnte terisolasi, server Next.js tersendiri (`127.0.0.1:3101`), serta harness Chromium headless tanpa halaman produk untuk antrean IndexedDB dan service worker. Runner ini tidak membaca database pengembangan/demo di port `5433` dan menghapus container disposable setelah selesai. Catatan: uji eksekusi ganda `scripts/seed.ts` membutuhkan lingkungan terisolasi di `:5433/vektor` (`VEKTOR_SEED_TEST_ISOLATED=1` dan `VEKTOR_SEED_TEST_URL=...`) apabila port `5433` tidak sedang dipakai database aktif.
 - Untuk pengujian browser, jalankan `bunx playwright install chromium` dan `bun run test:fonnte` di terminal terpisah. Ekspor `FONNTE_TEST_URL=http://127.0.0.1:18080/send` untuk aplikasi dan runner. Gunakan database PostGIS tersendiri yang baru dimigrasikan, jalankan aplikasi dari build produksi dengan `BETTER_AUTH_URL` mengarah ke localhost, dan samakan `E2E_BASE_URL` dengan origin tersebut. Jalankan `bun --env-file=.env.local run test:e2e` jika konfigurasi VAPID aplikasi ada di `.env.local`. Stub OTP dan pengujian Web Push tidak menghubungi layanan eksternal.
-- Skrip browser mencatat waktu respons verifikasi yang pertama kali mengaktifkan klaster untuk tiga laporan uji. Ukur kembali pada perangkat dan data pilot untuk menilai target latensi. Evaluasi F1 dan latensi inferensi menunggu model ONNX.
+- Skrip browser mencatat waktu respons verifikasi yang pertama kali mengaktifkan klaster untuk tiga laporan uji. Ukur kembali pada perangkat dan data pilot untuk menilai target latensi. Metrik model tersedia di `vector-AI/checkpoints/test_evaluation.json`.
 
-Foto persawahan pada landing page bersumber dari [Njc012 di Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Cikampek_Rice_field_in_west_Java,_Indonesia.jpg) dengan lisensi CC0. Versi lokal diperkecil dan dikompresi ke WebP.
+Landing page dibuka dengan video sawah layar penuh dari `public/hero-vector.mp4` yang diputar tanpa suara. Judul ?Pantau sawah. Jaga panen.? dan deskripsi tetap di tengah video. Kontrol putar/jeda berada di kiri bawah, petunjuk gulir di kanan bawah, dan tombol Buka Radar di navbar. Judul memudar dan bergerak naik pada jarak gulir yang sama dengan sebelumnya.
+
+Video berada dalam container CSS sticky setinggi viewport. Area hero 280svh bertumpuk satu viewport dengan section Tentang sehingga posisi video tetap selama kurva dan konten naik. Pemutaran dijeda setelah section menutupi video. Satu timeline GSAP ScrollTrigger mengatur progres teks dan perbedaan kecepatan kurva serta rumpun padi. Lapisan krem bergerak bersama section Tentang dalam alur halaman normal.
+
+Refresh landing page mempertahankan posisi gulir dan penanda bagian seperti `#tentang` atau `#cara-kerja`. Posisi disimpan pada sesi tab dan dipulihkan setelah layout parallax serta font siap. Membuka tautan langsung dengan penanda tersebut membawa pengguna ke bagian yang dituju.
+
+Pemuatan dokumen awal dan refresh menampilkan layar krem dengan logo VECTOR serta animasi angka 0–100% di tengah layar. Sapuan radar dan gelombang sinyal bergerak di belakang angka. Animasi menyelesaikan progres setelah dokumen dan font siap, dengan batas tunggu untuk koneksi lambat. Perpindahan rute melalui navigasi aplikasi tidak mengulang layar ini. Preferensi pengurangan gerak memakai tampilan singkat tanpa hitungan bergerak; halaman tetap dapat dibuka ketika JavaScript dinonaktifkan.
+
+Bagian Tentang memakai komposisi teks dan foto pemeriksaan padi, panel statistik panen, serta kartu demo dengan pratinjau dari akun demo lokal. Angka panen menghitung dari nol sekali saat pertama terlihat, dengan format Indonesia; mode pengurangan gerak langsung menampilkan nilai akhir. Foto sawah pagi pada sambungan bawah dibuat dengan ImageGen dan disimpan sebagai `public/about-sawah-pagi.webp`, dengan teks terpusat di atas foto. Dekorasi padi tetap berada pada panel statistik. Tata letak statistik dan kartu demo menyesuaikan layar sempit.
+
+Pembatas memakai tiga SVG di `public/botanical-harvest-{olive,sage,paper}.svg`. Kurva zaitun dan sage semitransparan. Kurva krem menutupi pangkal rumpun padi dan menyatu dengan latar Tentang `#f8f6ee`. Rumpun padi berbulir emas dibuat dengan ImageGen dan disimpan sebagai WebP transparan. Helai hijau buram di kedua sudut berasal dari SVG terpisah. Mode pengurangan gerak atau layar pendek memakai poster video dan pembatas statis. Service worker menyimpan aset ini untuk akses offline.
+
+Bagian Cara Kerja menampilkan tiga langkah dengan ikon lingkaran dan garis penghubung, diikuti tiga kartu peran pengguna pada latar krem. Ukuran konten dibuat ringkas, dengan motif kurva sage pada sudut kanan bawah setiap kartu. Judul dan kartu peran memakai batas kiri dan kanan yang sama dengan konten navbar. Garis langkah disusun horizontal pada desktop dan vertikal pada ponsel. Bagian ini tidak memakai foto latar atau kurva di dasar section.
+
+Area Cara Kerja memiliki tinggi minimum yang responsif pada desktop untuk menjaga posisi awal Radar Karawang saat ukuran isinya diperkecil. Ruang antarjudul, alur langkah, dan kartu pengguna dibagi secara seimbang; pada ponsel, area dapat bertambah tinggi sesuai kebutuhan konten.
+
+Video hero berasal dari aset yang diberikan untuk proyek VECTOR. Cuplikan pertamanya memakai rekaman [Airlangga Jati](https://www.pexels.com/video/asian-farmer-working-in-a-lush-green-paddy-field-40476024/). PWA menyimpan gambar pembuka, ilustrasi pengamatan padi yang dibuat dengan ImageGen, serta pratinjau tampilan untuk akses offline.
+
+Bagian Radar Karawang dimulai dengan teks di kiri dan peta di kanan pada desktop. Penanda geografis muncul saat peta bergerak ke tengah, lalu kartu kecamatan, verifikasi PPL, dan cuaca tampil berurutan. Satu timeline GSAP ScrollTrigger mengendalikan lapisan dan indikator progres desktop, sementara CSS sticky menjaga transisi tetap berada dalam alur halaman. Sapuan dan gelombang radar berjalan sendiri selama adegan terlihat. Riak penanda mulai setelah ketiga titik terlihat. Ponsel memakai susunan vertikal dan jarak gulir yang lebih pendek. Viewport di bawah 620 piksel memakai layout tanpa parallax, dan preferensi pengurangan gerak menampilkan ilustrasi statis.
+
+Peta SVG memakai 30 batas kecamatan dari data proyek. Penanda merujuk pada lokasi geografis dan keterangan peta menandai tampilannya sebagai ilustrasi wilayah. Tombol radar, pencatatan laporan, dan akses PPL mengarah ke rute aplikasi sesuai hak akses. Demo VECTOR menampilkan tangkapan layar dasbor radar, form laporan, dan dasbor PPL dari akun demo. Daftar teknologi mengikuti komponen proyek yang digunakan, dan bagian panduan menampilkan artikel terbit dari pusat edukasi.
+
+Bagian Fitur memakai tiga ilustrasi isometrik dan satu panel interaktif dengan lima tab. Tombol panah atas/bawah, Home, dan End dapat digunakan saat tab memiliki fokus. Bagian bawah menampilkan logo teknologi, artikel terbit dari pusat edukasi, FAQ, dan CTA dengan kontur topografi. Aset WebP berada di `public/landing-features/` dan dicakup oleh precache landing page. Animasi ilustrasi hanya berjalan saat terlihat, dan preferensi pengurangan gerak menampilkan versi statis.
+
+Foto persawahan untuk laporan demo bersumber dari [Njc012 di Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Cikampek_Rice_field_in_west_Java,_Indonesia.jpg) dengan lisensi CC0. Versi lokal diperkecil dan dikompresi ke WebP.

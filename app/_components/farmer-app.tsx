@@ -161,6 +161,7 @@ export function FarmerApp({ initialScreen }: { initialScreen: RadarScreen }) {
             <ReportForm
               key={edit?.id ?? "new"}
               ownerId={account.id}
+              online={online}
               edit={edit}
               onSaved={() => window.location.assign(`${radarReportsPath}?notice=report-saved`)}
               tiles={radar.tiles}

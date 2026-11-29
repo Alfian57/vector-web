@@ -168,7 +168,7 @@ export async function seedEducation(client: DatabaseTransaction) {
         actorRole: "admin",
         targetType: "user",
         targetId: administrator.id,
-        summary: "Akun demo Admin disiapkan untuk pengelolaan VEKTOR.",
+        summary: "Akun demo Admin disiapkan untuk pengelolaan VECTOR.",
         createdAt: ago(72),
       },
     ],

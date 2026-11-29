@@ -59,7 +59,7 @@ export function AccountMenu({ account, beforeSignOut, afterSignOut, mobileLinks,
         <Popover.Portal>
           <Popover.Positioner className="dashboard-popover-positioner" align="end" sideOffset={8}>
             <Popover.Popup className="dashboard-theme dashboard-account-popover">
-              <Popover.Title className="sr-only">Akun VEKTOR</Popover.Title>
+              <Popover.Title className="sr-only">Akun VECTOR</Popover.Title>
               <section aria-label="Menu akun">
                 <div className="dashboard-account-contacts">
                   {profileLoading && <DashboardSkeleton label="Memuat informasi akun…" kind="contacts" rows={2} />}
@@ -132,7 +132,7 @@ export function AccountMenu({ account, beforeSignOut, afterSignOut, mobileLinks,
               initialFocus={cancel}
               finalFocus={trigger}
             >
-              <AlertDialog.Title>Keluar dari VEKTOR?</AlertDialog.Title>
+              <AlertDialog.Title>Keluar dari VECTOR?</AlertDialog.Title>
               <AlertDialog.Description>
                 Sesi akun pada perangkat ini akan diakhiri. Masuk kembali untuk membuka dashboard.
               </AlertDialog.Description>

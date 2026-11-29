@@ -9,7 +9,7 @@ import { seedPlots, seedReports } from "./seed/reports";
 import { seedInbox } from "./seed/inbox";
 import { seedFollowUps } from "./seed/follow-ups";
 import { seedAid } from "./seed/aid";
-import { ago, demoPassword } from "./seed/shared";
+import { ago, demoAccounts, demoPassword } from "./seed/shared";
 import { districts, reports, plots, allocations } from "./seed-data";
 
 function requireLocalDatabase() {
@@ -78,7 +78,7 @@ try {
   );
   await logSystemEvent("seed", "demo_seed_completed", "info", "success");
   console.log(
-    `Demo VEKTOR siap: 3 akun dengan WhatsApp terverifikasi (admin@gmail.com, petani@gmail.com, petugas@gmail.com; sandi password), ${educationArticles.length} artikel, ${reports.length} laporan, ${plots.length} petak, dan ${allocations.length} alokasi bantuan.`,
+    `Demo VEKTOR siap: ${demoAccounts.length} akun, ${educationArticles.length} artikel, ${reports.length} laporan, ${plots.length} petak, dan ${allocations.length} alokasi bantuan.`,
   );
 } finally {
   await prisma.$disconnect();

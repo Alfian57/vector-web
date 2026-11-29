@@ -1,0 +1,236 @@
+.art {
+  --aspect: 1.624;
+  --ground-x: 62%;
+  --ground-y: 52%;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  container-type: size;
+  pointer-events: none;
+}
+.art[data-resource-art="map"] { --aspect: 2.23; --ground-x: 59.5%; --ground-y: 51%; }
+.art[data-resource-art="report"] { --aspect: 0.812; }
+.art[data-resource-art="alert"] { --ground-x: 66.5%; --ground-y: 46%; }
+.art[data-resource-art="watch"] { --aspect: 0.735; --ground-x: 64%; --ground-y: 55%; }
+.art[data-resource-art="scan"] { --aspect: 0.626; }
+.art[data-resource-art="offline"] { --aspect: 0.676; }
+.art[data-resource-art="notice"] { --aspect: 1.585; --ground-x: 59%; --ground-y: 52%; }
+.art[data-resource-art="guide"] { --aspect: 1.385; }
+.artDepth, .overlayDepth {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: min(100%, calc(100cqh * var(--aspect)));
+  aspect-ratio: var(--aspect);
+  transform: translate(-50%, -50%);
+}
+.art[data-showcase-art] .artDepth {
+  width: min(90%, calc(93cqh * var(--aspect)));
+  transform: translate(-54%, calc(-50% + var(--depth, 0) * 13px));
+}
+.art[data-showcase-art] .overlayDepth {
+  width: min(90%, calc(93cqh * var(--aspect)));
+  transform: translate(-54%, calc(-50% + var(--depth, 0) * 21px));
+}
+.artFloat { position: absolute; inset: 0; }
+.artFloat img { object-fit: contain; }
+.pulse {
+  position: absolute;
+  left: var(--ground-x);
+  top: var(--ground-y);
+  width: 22%;
+  aspect-ratio: 2.3;
+  transform: translate(-50%, -50%) rotate(-4deg);
+}
+.pulse i {
+  position: absolute;
+  inset: 0;
+  border: 1.5px solid #fff3a2;
+  border-radius: 50%;
+  opacity: 0;
+}
+.art[data-resource-art="alert"] .pulse,
+.art[data-resource-art="notice"] .pulse {
+  width: 24%;
+  transform: translate(-50%, -50%) rotate(-29deg) skew(16deg);
+}
+.art[data-resource-art="alert"] .pulse i,
+.art[data-resource-art="notice"] .pulse i { border-color: #ffdc8b; border-radius: 15%; }
+.mapMarker { position: absolute; left: var(--ground-x); bottom: calc(100% - var(--ground-y)); width: 13%; transform: translateX(-50%); }
+.mapMarker svg { position: relative; display: block; width: 100%; filter: drop-shadow(1px 3px 3px #53631d52); }
+.signal { position: absolute; bottom: 86%; left: 24%; width: 78%; aspect-ratio: 1.1; transform: rotate(12deg); }
+.signal i { position: absolute; inset: 20% 0 0; border-top: 4px solid #e7a449; border-radius: 65%; }
+.signal i + i { inset: 48% 18% 0; }
+.alertSignal {
+  position: absolute;
+  bottom: calc(100% - var(--ground-y) + 8px);
+  left: var(--ground-x);
+  display: flex;
+  min-height: 44px;
+  width: 32%;
+  align-items: center;
+  justify-content: center;
+  gap: 8%;
+  transform: translateX(-50%) rotate(-4deg);
+  border: 1px solid #fff6d6;
+  border-radius: 12px;
+  padding: 5px 9px;
+  background: linear-gradient(140deg, #fff4d7, #f8dfa4);
+  color: #b85e14;
+  box-shadow: 1px 5px 11px #485b2938;
+}
+.alertSignal::after {
+  position: absolute;
+  top: calc(100% - 1px);
+  left: 43%;
+  width: 14px;
+  height: 13px;
+  background: #f9e3ae;
+  clip-path: polygon(0 0, 100% 0, 48% 100%);
+  content: "";
+}
+.alertSignal svg { width: 29%; height: auto; flex: none; }
+.alertSignal > span { display: grid; gap: 5px; width: 48%; }
+.alertSignal i { height: 4px; border-radius: 999px; background: #e99435; }
+.alertSignal i + i { width: 66%; }
+.noSignal {
+  position: absolute;
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border: 1px solid #f4e5ba;
+  border-radius: 50%;
+  background: #fdf5da;
+  color: #a85816;
+}
+.noSignal { top: 18%; right: 6%; background: #eef1df; color: #466448; }
+
+.note {
+  position: absolute;
+  z-index: 2;
+  top: 58%;
+  left: 74%;
+  display: grid;
+  gap: 5px;
+  width: max-content;
+  max-width: min(145px, 39cqw);
+  border: 1px solid #fffdf0;
+  border-radius: 11px;
+  padding: 9px 10px;
+  background: #f4f7e9;
+  color: #25503a;
+  box-shadow: 0 7px 17px #23432a24;
+  font-size: clamp(9px, 0.9vw, 12px);
+  line-height: 1.25;
+}
+.note strong { display: inline-flex; align-items: center; gap: 5px; color: #183b2b; font-weight: 720; }
+.note svg { flex: none; }
+.savedNote {
+  top: 57%;
+  left: 30%;
+  display: flex;
+  align-items: center;
+  max-width: min(168px, 58cqw);
+  transform: rotate(-7deg);
+  font-size: clamp(9px, 1vw, 13px);
+}
+.check { display: grid; width: 23px; height: 23px; flex: none; place-items: center; border-radius: 50%; background: #5fa133; color: white; }
+.watchNote { transform: rotate(5deg); }
+.legend, .downloadReady { display: flex; align-items: center; gap: 5px; }
+.legend i { width: 7px; height: 7px; border-radius: 50%; background: #71a853; }
+.legend:last-child i { background: #db8f36; }
+.noticeNote { inset: 64% 1% auto auto; }
+.guideNote { inset: 59% 0 auto auto; }
+.downloadProgress { height: 4px; overflow: hidden; border-radius: 8px; background: #d9e6cc; }
+.downloadProgress i { display: block; height: 100%; transform-origin: left; border-radius: inherit; background: #71a953; }
+.downloadReady { color: #3c7131; }
+.scanArea { position: absolute; inset: 23% 19% 28% 16%; overflow: hidden; border-radius: 10%; }
+.scanArea i { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
+.scanArea i::after { position: absolute; inset: auto 0 0; height: 1.5px; background: #e9fabb; box-shadow: 0 0 7px #d9fa7e; content: ""; }
+.scanArea b { position: absolute; top: 39%; left: 57%; width: 9px; height: 9px; border: 1px solid #ffda82; border-radius: 50%; opacity: 0; }
+.scanArea b:last-child { top: 66%; left: 34%; }
+.districtSignals i {
+  position: absolute;
+  top: 36%;
+  left: 37%;
+  width: 7px;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: #f1f8cb;
+  box-shadow: 0 0 0 3px #b7e85d6b;
+  opacity: 0;
+}
+.districtSignals i:nth-child(2) { top: 34%; left: 75%; }
+.districtSignals i:nth-child(3) { top: 52%; left: 64%; }
+.guidePage {
+  position: absolute;
+  inset: 12% 4% 18% 50%;
+  transform-origin: left center;
+  border-radius: 4px 9px 10px 4px;
+  background: linear-gradient(95deg, #fffdf434, #fffef1db);
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :global([data-art-visible]) .art:not([data-showcase-art]) .pulse i,
+  :global([data-art-visible]) :global([data-panel-state="active"]) .pulse i {
+    animation: pulse 3s ease-out infinite;
+  }
+  :global([data-art-visible]) .pulse i + i { animation-delay: 1.45s !important; }
+  :global([data-art-visible]) .art:not([data-showcase-art]) .artFloat,
+  :global([data-art-visible]) :global([data-panel-state="active"]) .artFloat {
+    animation: drift 5.2s ease-in-out infinite;
+  }
+  :global([data-art-visible]) .signal i { animation: signal 3.2s ease-in-out infinite; }
+  :global([data-art-visible]) .signal i + i { animation-delay: 160ms; }
+  :global([data-art-visible]) .mapMarker { animation: marker-float 3.4s ease-in-out infinite; }
+  :global([data-art-visible]) .noSignal { animation: signal 3.2s 250ms ease-in-out infinite; }
+  :global([data-art-visible]) .alertSignal { animation: warning-in 540ms 210ms ease-out both, warning-float 4s 750ms ease-in-out infinite; }
+  :global([data-art-visible]) .savedNote { animation: saved-in 540ms 280ms ease-out both, saved-float 4.8s 820ms ease-in-out infinite; }
+  :global([data-art-visible]) .savedNote .check { animation: note-in 280ms 560ms ease-out both; }
+  :global([data-art-visible]) :global([data-panel-state="active"]) .note { animation: note-in 400ms 280ms ease-out both, note-float 5.3s 680ms ease-in-out infinite; }
+  :global([data-art-visible]) :global([data-panel-state="active"]) .scanArea i { animation: scan 2.1s linear infinite alternate; }
+  :global([data-art-visible]) :global([data-panel-state="active"]) .scanArea b { animation: signal 3s 580ms ease-in-out infinite; }
+  :global([data-art-visible]) :global([data-panel-state="active"]) .scanArea b:last-child { animation-delay: 840ms; }
+  :global([data-art-visible]) :global([data-panel-state="active"]) .downloadProgress i { animation: download 1.2s 440ms ease-out both; }
+  :global([data-art-visible]) :global([data-panel-state="active"]) .downloadReady { animation: note-in 270ms 1.45s ease-out both; }
+  :global([data-art-visible]) :global([data-panel-state="active"]) .noticeNote svg { animation: ring 4s 1s ease-in-out infinite; }
+  :global([data-art-visible]) :global([data-panel-state="active"]) .guideNote svg { animation: drift 4s ease-in-out infinite; }
+  :global([data-art-visible]) :global([data-panel-state="active"]) .districtSignals i { animation: marker-glow 1s 170ms ease-out both; }
+  :global([data-art-visible]) :global([data-panel-state="active"]) .districtSignals i:nth-child(2) { animation-delay: 380ms; }
+  :global([data-art-visible]) :global([data-panel-state="active"]) .districtSignals i:nth-child(3) { animation-delay: 610ms; }
+  :global([data-art-visible]) :global([data-panel-state="active"]) .guidePage { animation: page-turn 700ms 160ms ease-out both; }
+}
+
+@keyframes drift { 50% { transform: translateY(-5px); } }
+@keyframes pulse { 0% { opacity: 0.92; transform: scale(0.52); } 70%, 100% { opacity: 0; transform: scale(1.65); } }
+@keyframes signal { 0%, 100% { opacity: 0.32; } 35%, 64% { opacity: 1; } }
+@keyframes marker-float { 50% { transform: translate(-50%, -6px); } }
+@keyframes warning-in { from { opacity: 0; transform: translate(-50%, 8px) rotate(-4deg) scale(0.92); } }
+@keyframes warning-float { 50% { transform: translate(-50%, -5px) rotate(-4deg); } }
+@keyframes saved-in { from { opacity: 0; transform: translateY(9px) rotate(-7deg) scale(0.88); } }
+@keyframes saved-float { 50% { transform: translateY(-4px) rotate(-7deg); } }
+@keyframes note-in { from { opacity: 0; translate: 0 9px; scale: 0.93; } to { opacity: 1; translate: 0 0; scale: 1; } }
+@keyframes note-float { 50% { translate: 0 -5px; } }
+@keyframes scan {
+  from { opacity: 1; transform: translateY(calc(-100% + 2px)); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes download { from { transform: scaleX(0.06); } }
+@keyframes ring { 10%, 22% { transform: rotate(11deg); } 16% { transform: rotate(-11deg); } 30%, 100% { transform: none; } }
+@keyframes marker-glow { 0%, 100% { opacity: 0; } 36% { opacity: 0.85; } }
+@keyframes page-turn {
+  0% { transform: perspective(420px) rotateY(-125deg); opacity: 0; }
+  36% { opacity: 0.66; }
+  100% { transform: perspective(420px) rotateY(0); opacity: 0; }
+}
+
+@media (max-width: 699px) {
+  .art[data-showcase-art] .artDepth, .art[data-showcase-art] .overlayDepth { transform: translate(-59%, -50%); }
+  .art[data-resource-art="notice"] .overlayDepth, .art[data-resource-art="guide"] .overlayDepth { transform: translate(-50%, -50%); }
+  .note { padding: 7px 8px; }
+  .note svg { width: 14px; height: 14px; }
+  .art[data-resource-art="map"] .artDepth { width: min(94%, calc(100cqh * var(--aspect))); }
+}

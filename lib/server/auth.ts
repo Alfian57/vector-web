@@ -77,7 +77,7 @@ function makeAuth() {
       adminPlugin({
         defaultRole: "farmer",
         adminRoles: ["admin"],
-        bannedUserMessage: "Akun ini dinonaktifkan. Hubungi pengelola VEKTOR.",
+        bannedUserMessage: "Akun ini dinonaktifkan. Hubungi pengelola VECTOR.",
         ac: adminAccess,
         roles: { admin: regularRole, farmer: regularRole, officer: regularRole },
       }),

@@ -14,6 +14,23 @@ export function json(value: unknown, status = 200) {
   return Response.json(value, { status, headers: { "Cache-Control": "private, no-store" } });
 }
 
+export async function readBoundedBody(body: ReadableStream<Uint8Array>, limit: number, message: string) {
+  const reader = body.getReader();
+  const parts: Uint8Array<ArrayBuffer>[] = [];
+  let bytes = 0;
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    bytes += value.byteLength;
+    if (bytes > limit) {
+      await reader.cancel();
+      throw new RequestError(413, message);
+    }
+    parts.push(new Uint8Array(value));
+  }
+  return new Blob(parts);
+}
+
 export function unavailable(error?: unknown) {
   console.error("VEKTOR request failed", dependencyFailure(error) ?? "service_unavailable");
   return json({ message: "Layanan sedang tidak tersedia. Coba lagi nanti." }, 503);

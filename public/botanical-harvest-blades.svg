@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1754 195" preserveAspectRatio="none">
+  <defs>
+    <filter id="soft" x="-20%" y="-30%" width="140%" height="160%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="5.1" /></filter>
+    <linearGradient id="blade" x2=".33" y2="1">
+      <stop stop-color="#becb89" stop-opacity=".42" />
+      <stop offset=".56" stop-color="#9aaa65" stop-opacity=".8" />
+      <stop offset="1" stop-color="#6d8343" stop-opacity=".73" />
+    </linearGradient>
+  </defs>
+  <g fill="url(#blade)" filter="url(#soft)">
+    <path d="M-19 181 C54 114 102 60 213 51 C131 86 99 130-12 190Z M-18 138 C30 71 78 31 146 24 C72 60 55 122-10 163Z" />
+    <path d="M1768 185 C1695 102 1646 58 1516 41 C1629 88 1662 147 1769 193Z M1768 156 C1723 78 1655 16 1572 7 C1667 49 1684 121 1768 181Z" />
+  </g>
+</svg>

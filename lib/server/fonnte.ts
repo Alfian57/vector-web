@@ -35,7 +35,7 @@ export async function sendWhatsAppCode(
   form.set("countryCode", "0");
   form.set(
     "message",
-    `Kode VEKTOR untuk ${action}: ${code}. Berlaku ${whatsappOtpExpiry / 60} menit. Jangan bagikan kode ini.`,
+    `Kode VECTOR untuk ${action}: ${code}. Berlaku ${whatsappOtpExpiry / 60} menit. Jangan bagikan kode ini.`,
   );
   try {
     const response = await fetch(config.url, {

@@ -12,6 +12,7 @@ export function ReportCreateDialog({
   onOpenChange,
   formInstance,
   ownerId,
+  online,
   tiles,
   offlineMap,
   isCurrentForm,
@@ -21,6 +22,7 @@ export function ReportCreateDialog({
   onOpenChange: (open: boolean) => void;
   formInstance: number;
   ownerId: string;
+  online: boolean;
   tiles?: MapPackage;
   offlineMap?: OfflineMap;
   isCurrentForm: (instance: number) => boolean;
@@ -41,6 +43,7 @@ export function ReportCreateDialog({
       <ReportForm
         key={formInstance}
         ownerId={ownerId}
+        online={online}
         tiles={tiles}
         offlineMap={offlineMap}
         variant="dialog"

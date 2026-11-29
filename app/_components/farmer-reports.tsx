@@ -104,6 +104,7 @@ export function FarmerReports({
             onOpenChange={setCreateDialogOpen}
             formInstance={createFormInstance}
             ownerId={ownerId}
+            online={online}
             tiles={tiles}
             offlineMap={offlineMap}
             isCurrentForm={(instance) => instance === createFormInstanceRef.current}

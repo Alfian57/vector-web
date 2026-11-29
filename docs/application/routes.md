@@ -28,7 +28,7 @@ Gunakan helper rute proyek dan jaga perilaku URL pada boundary pemiliknya.
 
 - Pertahankan struktur App Router dan file privat sesuai pola route yang ada.
 
-## Route VEKTOR
+## Route VECTOR
 
 - `/` adalah landing page publik. `/edukasi` dan `/edukasi/[slug]` menyajikan artikel yang sudah terbit. `/masuk` tersedia tanpa sesi; akun dengan sesi valid diarahkan ke dashboard sesuai rolenya, kecuali mode `link` untuk menghubungkan WhatsApp.
 - Radar Petani hanya dapat dibuka oleh role `farmer`. Halaman daftar tersedia di `/radar/reports` dan `/radar/plots`; notifikasi tersedia melalui dropdown ikon di navbar. Formulir laporan baru dan petak baru dibuka sebagai dialog pada halaman daftar masing-masing. Perbaikan laporan antrean tersedia di `/radar/reports/[id]/edit` dan hanya membaca antrean milik akun aktif di perangkat. Endpoint petak, peringatan, langganan notifikasi, serta laporan milik Petani hanya menerima role `farmer`.
