@@ -63,16 +63,22 @@ export function FarmerReports({
       window.history.replaceState(window.history.state, "", `${window.location.pathname}${window.location.search}`);
     }
   });
-  const hasActiveFilters = Boolean(reportFilters.status || reportFilters.finding);
+  const hasActiveFilters = Boolean(reportFilters.status || reportFilters.crop || reportFilters.finding);
 
   useEffect(() => {
+    let mounted = true;
     function onHashChange() {
       openDialogFromHash();
     }
 
-    openDialogFromHash();
+    queueMicrotask(() => {
+      if (mounted) openDialogFromHash();
+    });
     window.addEventListener("hashchange", onHashChange);
-    return () => window.removeEventListener("hashchange", onHashChange);
+    return () => {
+      mounted = false;
+      window.removeEventListener("hashchange", onHashChange);
+    };
   }, []);
 
   return (
@@ -143,7 +149,7 @@ export function FarmerReports({
         <div className="dashboard-report-list">
           {reports ? (
             reportsLoading && !reports.length ? (
-              <DashboardSkeleton label="Memuat laporan…" kind="table" columns={6} />
+              <DashboardSkeleton label="Memuat laporan…" kind="table" columns={7} />
             ) : reports.length === 0 && hasActiveFilters ? (
               <DashboardState
                 kind="filtered"
@@ -153,7 +159,7 @@ export function FarmerReports({
                     type="button"
                     className={tw("secondary")}
                     disabled={!online}
-                    onClick={() => applyReportFilters({ status: "", finding: "" })}
+                    onClick={() => applyReportFilters({ status: "", crop: "", finding: "" })}
                   >
                     Hapus filter
                   </button>
@@ -163,7 +169,7 @@ export function FarmerReports({
               <ReportList reports={reports} busy={reportsLoading} />
             )
           ) : (
-            online && !listIssue && <DashboardSkeleton label="Memuat laporan…" kind="table" columns={6} />
+            online && !listIssue && <DashboardSkeleton label="Memuat laporan…" kind="table" columns={7} />
           )}
         </div>
         <Pagination

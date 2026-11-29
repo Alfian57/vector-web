@@ -22,6 +22,7 @@ export async function syncReports() {
     const form = new FormData();
     form.set("report", JSON.stringify(item.report));
     form.set("photo", item.photo, "daun.jpg");
+    if (item.aiProof) form.set("aiProof", item.aiProof);
     try {
       const response = await fetch("/api/reports", {
         method: "POST",

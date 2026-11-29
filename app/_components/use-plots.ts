@@ -33,8 +33,14 @@ export function usePlots(list = true) {
   useEffect(() => {
     if (!list) return;
     const controller = new AbortController();
-    void loadPlots(controller.signal);
-    return () => controller.abort();
+    let mounted = true;
+    queueMicrotask(() => {
+      if (mounted) void loadPlots(controller.signal);
+    });
+    return () => {
+      mounted = false;
+      controller.abort();
+    };
   }, [list, loadPlots]);
 
   function retryPlots() {

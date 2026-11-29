@@ -18,6 +18,11 @@ const containerName = `vektor-test-postgis-${process.pid}`;
 const nextDistDir = ".next-integration";
 const testDbUrl = `postgresql://vektor_test:vektor_test@127.0.0.1:${testPgPort}/vektor_test`;
 const baseURL = `http://127.0.0.1:${appPort}`;
+const integrationStage = process.env.VEKTOR_TEST_INTEGRATION_STAGE ?? "all";
+const integrationStages = new Set(["all", "api", "offline", "ai-browser"]);
+if (!integrationStages.has(integrationStage)) {
+  throw new Error(`Invalid VEKTOR_TEST_INTEGRATION_STAGE=${integrationStage}; use all, api, offline, or ai-browser.`);
+}
 
 async function runChecked(command: string[], env: Record<string, string | undefined>) {
   const child = Bun.spawn(command, {
@@ -102,6 +107,7 @@ try {
     FONNTE_TEST_URL: fonnte.sendUrl,
     FONNTE_CONTROL_URL: fonnte.controlUrl,
     INTEGRATION_BASE_URL: baseURL,
+    E2E_BASE_URL: baseURL,
     VEKTOR_TEST_NEXT_DIST_DIR: nextDistDir,
     VEKTOR_TEST_PG_PORT: String(testPgPort),
     VAPID_PUBLIC_KEY: vapid.publicKey,
@@ -125,13 +131,22 @@ try {
   });
   await waitForServer(baseURL);
 
-  console.log("Running non-UI API, DB, worker, and migration integration tests...");
-  await runChecked([bun, "test", "tests/integration", "--timeout", "45000"], runtimeEnv);
+  if (integrationStage === "all" || integrationStage === "api") {
+    console.log("Running non-UI API, DB, worker, and migration integration tests...");
+    await runChecked([bun, "test", "tests/integration", "--timeout", "45000"], runtimeEnv);
+  }
 
-  console.log("Running headless Chromium IndexedDB & Service Worker harness (no product UI pages)...");
-  await runChecked([bun, "x", "playwright", "test", "--config=tests/offline/playwright.config.ts"], runtimeEnv);
+  if (integrationStage === "all" || integrationStage === "offline") {
+    console.log("Running headless Chromium IndexedDB & Service Worker harness (no product UI pages)...");
+    await runChecked([bun, "x", "playwright", "test", "--config=tests/offline/playwright.config.ts"], runtimeEnv);
+  }
 
-  console.log("All VEKTOR non-UI integration tests passed.");
+  if (integrationStage === "all" || integrationStage === "ai-browser") {
+    console.log("Running isolated plant AI report-form browser tests...");
+    await runChecked([bun, "x", "playwright", "test", "tests/e2e/plant-ai.spec.ts"], runtimeEnv);
+  }
+
+  console.log(`VEKTOR integration stage '${integrationStage}' passed.`);
 } finally {
   if (appProcess) {
     appProcess.kill("SIGTERM");

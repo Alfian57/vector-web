@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from "react";
-import { reportInput } from "@/lib/domain";
+import { aiPredictionResponseSchema, isFindingForCrop, reportInput, type AiPrediction } from "@/lib/domain";
+import { apiData } from "@/lib/client";
 import { offlineDb, type QueuedReport } from "@/lib/pwa/storage";
 import { scheduleReports } from "@/lib/pwa/sync";
 import { compressReportPhoto } from "./report-photo";
@@ -11,11 +12,13 @@ const blankCoordinates: Coordinates = { longitude: "", latitude: "" };
 
 export function useReportForm({
   ownerId,
+  online,
   edit,
   onSaved,
   photoTriggerButton,
 }: {
   ownerId: string;
+  online: boolean;
   edit?: QueuedReport;
   onSaved: () => void;
   photoTriggerButton: RefObject<HTMLButtonElement | null>;
@@ -28,6 +31,11 @@ export function useReportForm({
   const [issue, setIssue] = useState<{ field: "photo" | "date" | "location" | "form"; message: string }>();
   const [busy, setBusy] = useState(false);
   const [processing, setProcessing] = useState(false);
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiPrediction, setAiPrediction] = useState<AiPrediction | undefined>(edit?.aiPrediction);
+  const [aiProof, setAiProof] = useState<string | undefined>(edit?.aiProof);
+  const [aiIssue, setAiIssue] = useState("");
+  const analysisRequest = useRef<AbortController>(null);
 
   useEffect(() => {
     if (!photo || !preview.current) return;
@@ -36,16 +44,62 @@ export function useReportForm({
     return () => URL.revokeObjectURL(url);
   }, [photo]);
 
+  useEffect(
+    () => () => {
+      analysisRequest.current?.abort();
+      analysisRequest.current = null;
+    },
+    [],
+  );
+
   async function choosePhoto(file?: File) {
     if (!file) return;
+    analysisRequest.current?.abort();
+    analysisRequest.current = null;
+    setAiBusy(false);
+    setAiPrediction(undefined);
+    setAiProof(undefined);
+    setAiIssue("");
     setIssue(undefined);
     setProcessing(true);
+    let compressed: Blob;
     try {
-      setPhoto(await compressReportPhoto(file));
+      compressed = await compressReportPhoto(file);
+      setPhoto(compressed);
     } catch (failure) {
       setIssue({ field: "photo", message: failure instanceof Error ? failure.message : "Foto tidak dapat diproses." });
-    } finally {
       setProcessing(false);
+      return;
+    }
+    setProcessing(false);
+    if (!online || !navigator.onLine) {
+      setAiIssue("Analisis AI tersedia saat perangkat tersambung ke internet.");
+      return;
+    }
+    const controller = new AbortController();
+    analysisRequest.current = controller;
+    setAiBusy(true);
+    try {
+      const form = new FormData();
+      form.set("file", compressed, "laporan.jpg");
+      const result = await apiData("ai/predict", aiPredictionResponseSchema, {
+        method: "POST",
+        body: form,
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(30_000)]),
+      });
+      if (controller.signal.aborted || analysisRequest.current !== controller) return;
+      const { proof, ...prediction } = result;
+      setAiPrediction(prediction);
+      setAiProof(proof);
+    } catch (failure) {
+      if (!controller.signal.aborted) {
+        setAiIssue(failure instanceof Error ? failure.message : "Analisis AI belum tersedia.");
+      }
+    } finally {
+      if (analysisRequest.current === controller) {
+        analysisRequest.current = null;
+        setAiBusy(false);
+      }
     }
   }
 
@@ -70,6 +124,7 @@ export function useReportForm({
       observedAt: observedAt.toISOString(),
       longitude: Number(coordinates.longitude),
       latitude: Number(coordinates.latitude),
+      crop: fields.get("crop"),
       finding: fields.get("finding"),
       notes: fields.get("notes"),
     });
@@ -83,10 +138,14 @@ export function useReportForm({
       if (invalidLocation) event.currentTarget.querySelector<HTMLInputElement>('input[name="latitude"]')?.focus();
       return;
     }
+    if (!isFindingForCrop(result.data.crop, result.data.finding)) {
+      setIssue({ field: "form", message: "Pilih temuan yang sesuai dengan komoditas." });
+      return;
+    }
     setBusy(true);
     try {
       const database = offlineDb();
-      const queued = { id: result.data.id, ownerId, report: result.data, photo };
+      const queued = { id: result.data.id, ownerId, report: result.data, photo, aiPrediction, aiProof };
       const saved = await database.transaction("rw", database.queue, database.accounts, async () => {
         const active = await database.accounts.get("account");
         if (active?.account.id !== ownerId) return false;
@@ -110,5 +169,18 @@ export function useReportForm({
     }
   }
 
-  return { photo, preview, coordinates, setCoordinates, issue, busy, processing, choosePhoto, submit };
+  return {
+    photo,
+    preview,
+    coordinates,
+    setCoordinates,
+    issue,
+    busy,
+    processing,
+    aiBusy,
+    aiPrediction,
+    aiIssue,
+    choosePhoto,
+    submit,
+  };
 }

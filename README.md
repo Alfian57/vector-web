@@ -1,6 +1,6 @@
 # VECTOR
 
-VECTOR menerima laporan temuan padi di Karawang, termasuk saat perangkat kehilangan koneksi. Petugas penyuluh lapangan (PPL) memverifikasi laporan dan memantau klaster teramati pada radar. Layanan Vector AI dapat memberi saran dugaan dari foto. Petani juga dapat mengisi dugaan dan catatan gejala secara manual.
+VECTOR menerima laporan temuan cabai, jagung, dan padi di Karawang, termasuk saat perangkat kehilangan koneksi. Model ConvNeXt pada server memberi saran klasifikasi foto saat online; petani memilih sendiri dugaan laporan dan PPL memverifikasi temuan sebelum masuk radar.
 
 Animasi loading radar 0–100% hanya ditampilkan ketika halaman direfresh. Kunjungan biasa, perpindahan setelah login, navigasi antarmenu, serta tombol kembali/maju browser tidak memutar ulang animasi ini.
 
@@ -24,20 +24,15 @@ npm.cmd exec --yes --package=node@24.11.1 --package=bun@1.4.5 -- bun run dev:all
 
 Untuk mencoba web lokal tanpa konfigurasi Fonnte, jalankan `bun run db:seed` dari terminal lain setelah migrasi selesai, lalu masuk dengan akun petani demo di bagian **Data demo untuk presentasi**. Jika memakai versi Node dan Bun lewat npm, awali perintah tersebut dengan `npm.cmd exec --yes --package=node@24.11.1 --package=bun@1.4.5 --`.
 
-### Analisis foto dengan Vector AI
+### Saran AI tanaman
 
-1. Dari folder `vector-AI`, siapkan dan jalankan API ONNX di terminal terpisah. Contoh PowerShell menggunakan Python 3.12.
+Model ConvNeXt-Tiny ONNX dan `label_maps.json` berada di checkout sibling `../vector-ai/checkpoints`. Next.js menjalankan inferensi dengan ONNX Runtime CPU, jadi API Python terpisah tidak diperlukan. Jika path berbeda, atur `PLANT_AI_MODEL_PATH` dan `PLANT_AI_LABEL_MAPS_PATH` di `.env.local`. Compose memasang kedua berkas dari sibling `vector-ai` ke `/models` di container.
 
-   ```powershell
-   py -3.12 -m venv .venv
-   .\.venv\Scripts\python.exe -m pip install -r requirements-inference.txt
-   .\.venv\Scripts\python.exe -m uvicorn src.api_server:app --host 127.0.0.1 --port 8000
-   ```
+Endpoint `POST /api/ai/predict` hanya menerima akun Petani dan foto maksimal 1,5 MB. Model mengklasifikasikan cabai, jagung, atau padi, lalu memakai condition head untuk tanaman teratas. Saran tidak mengubah formulir sampai petani memilih **Gunakan saran AI**. Nilai confidence belum dikalibrasi dan model belum memeriksa objek di luar kelas atau menolak foto buram.
 
-2. Untuk Next.js yang berjalan di host, isi `PLANT_AI_URL=http://127.0.0.1:8000` di `vector-web/.env.local`, lalu mulai ulang web. `http://127.0.0.1:8000/health` menampilkan status model.
-3. Masuk sebagai petani, buka **Laporan → Buat laporan**, pilih foto daun, lalu pilih **Analisis foto**. Untuk foto yang diperkirakan sebagai padi, form menampilkan hingga tiga kandidat dari model. Kandidat yang punya padanan pada daftar temuan dapat dipilih sebagai dugaan, dan petugas tetap menetapkan hasil verifikasi. Form manual tersedia saat perangkat offline, model mengenali komoditas lain, atau layanan AI gagal.
+Pilih foto pada **Laporan → Buat laporan** untuk memulai analisis. Saat offline atau layanan tidak tersedia, form manual tetap dapat digunakan. PPL menentukan hasil akhir yang terverifikasi.
 
-Endpoint `POST /api/reports/analysis` memerlukan sesi, origin web, header `x-vektor-account` untuk akun aktif, dan isi foto JPEG, PNG, atau WebP hingga 1.500.000 byte. Next.js meneruskan foto yang sudah dinormalisasi ke FastAPI tanpa identitas akun, koordinat, atau catatan gejala. Hasil tampil pada form. Laporan menyimpan pilihan dugaan petani melalui alur sinkronisasi yang sama.
+Endpoint lama `POST /api/reports/analysis` dan konfigurasi `PLANT_AI_URL` tetap tersedia untuk klien yang masih memakai layanan FastAPI. Form laporan memakai endpoint ONNX lokal di atas.
 
 ### Format kode dan styling
 
@@ -137,20 +132,24 @@ Landing page `/` dan pusat edukasi `/edukasi` terbuka untuk pengunjung. Seluruh 
 
 Radar menghitung temuan terverifikasi selama tujuh hari terakhir per jenis dan kecamatan. Klaster DBSCAN dihitung di PostGIS dalam UTM zona 48S dengan radius 500 meter dan minimum tiga laporan. Kondisi cuaca ditampilkan untuk wilayah Karawang. Peringatan mengikuti kemunculan klaster aktif dan dikirim kepada akun dengan petak di kecamatan tersebut. Data radar agregat dapat tersimpan di perangkat untuk dibuka kembali tanpa jaringan. Foto, koordinat laporan, dan data petak dibatasi ke akun terkait sesuai perannya.
 
-Perbesar peta untuk menampilkan lebih banyak nama kecamatan. Klik kecamatan untuk melihat jumlah laporan terverifikasi dan status klaster sesuai filter temuan yang aktif.
+Perbesar peta untuk menampilkan lebih banyak nama kecamatan. Klik kecamatan untuk melihat jumlah laporan terverifikasi dan status klaster sesuai filter komoditas serta temuan yang aktif.
 
 Isi `MAPTILER_API_KEY` di `.env.local` untuk pengembangan di host atau di `.env` untuk Compose, kemudian mulai ulang aplikasi. Gunakan kunci browser dan batasi ke origin VECTOR di pengaturan MapTiler. Saat terhubung, **Peta** memakai Dataviz Light dan **Satelit** menampilkan citra. VECTOR memakai PMTiles Karawang saat offline, tanpa kunci, atau saat peta online gagal dimuat. Tombol **Siapkan offline** menyimpan paket lokal. Lihat [pengaturan kunci MapTiler](https://docs.maptiler.com/guides/developer/credentials/api-key/).
 
 Radar menampilkan tren empat periode tujuh hari berdasarkan laporan kondisi tidak sehat yang terverifikasi dan tanggal pengamatan WIB. Buat laporan dari halaman Laporan. Setiap laporan memiliki saran tindak lanjut berdasarkan status dan hasil verifikasi PPL. Waktu pembaruan ringkasan radar berubah saat agregat temuan berubah. Panel menandai cuaca sebagai kedaluwarsa ketika pengamatannya berusia 45 menit atau lebih.
+
+Test split model mencatat akurasi tanaman 98,92%, akurasi gabungan tanaman-kondisi 88,41%, dan mean macro-F1 0,8381. Metrik lama per tanaman memilih condition head dari label crop acuan; evaluator `bun run ai:evaluate` mengukur pipeline server dengan crop hasil prediksi. Lihat [metode training](../vector-ai/README_TRAINING.md) dan [panduan uji AI](docs/engineering/plant-ai-testing.md). Hasil test split bukan jaminan performa pada foto lapangan.
 
 Lihat [sumber dan lisensi peta](public/maps/README.md) dan [blueprint konsep VECTOR](docs/blueprint_konsep_radar_hama_tanaman_webgis_pwa_edge_ai.md).
 
 ## Pemeriksaan
 
 - `bun run lint`, `bun run typecheck`, `bun run test` (`bun test tests/unit`), dan `bun run build`.
-- `bun run test:integration` menjalankan pengujian non-UI P0 dan P1 pada container PostGIS disposable tersendiri (port default `55433`, database `vektor_test`), stub loopback Fonnte terisolasi, server Next.js tersendiri (`127.0.0.1:3101`), serta harness Chromium headless tanpa halaman produk untuk antrean IndexedDB dan service worker. Runner ini tidak membaca database pengembangan/demo di port `5433` dan menghapus container disposable setelah selesai. Catatan: uji eksekusi ganda `scripts/seed.ts` membutuhkan lingkungan terisolasi di `:5433/vektor` (`VEKTOR_SEED_TEST_ISOLATED=1` dan `VEKTOR_SEED_TEST_URL=...`) apabila port `5433` tidak sedang dipakai database aktif.
+- `bun run test:ai` memuat model ONNX sibling dan menguji format gambar serta bukti prediksi. `bun run test:integration` mencakup endpoint AI dan persistensi saran bersama tes API lain; runner juga menjalankan browser test form AI dengan response endpoint tiruan.
+- `bun run ai:evaluate` mengukur test split lewat preprocessing server; `bun run ai:evaluate:ood` meringkas score pada gambar tak berlabel; `bun run ai:benchmark` mengukur ONNX in-process dan `bun run ai:benchmark:http` mengukur endpoint lokal/staging. Persyaratan dataset, akun test, dan environment dijelaskan di [panduan uji AI](docs/engineering/plant-ai-testing.md).
+- `bun run test:integration` menjalankan pengujian P0 dan P1 pada container PostGIS disposable tersendiri (port default `55433`, database `vektor_test`), stub loopback Fonnte, server Next.js (`127.0.0.1:3101`), harness antrean IndexedDB, dan browser test form AI. Runner tidak membaca database development/demo di port `5433` dan menghapus container disposable setelah selesai. Uji eksekusi ganda `scripts/seed.ts` memakai target `:5433/vektor` hanya jika `VEKTOR_SEED_TEST_ISOLATED=1` dan `VEKTOR_SEED_TEST_URL` diatur eksplisit.
 - Untuk pengujian browser, jalankan `bunx playwright install chromium` dan `bun run test:fonnte` di terminal terpisah. Ekspor `FONNTE_TEST_URL=http://127.0.0.1:18080/send` untuk aplikasi dan runner. Gunakan database PostGIS tersendiri yang baru dimigrasikan, jalankan aplikasi dari build produksi dengan `BETTER_AUTH_URL` mengarah ke localhost, dan samakan `E2E_BASE_URL` dengan origin tersebut. Jalankan `bun --env-file=.env.local run test:e2e` jika konfigurasi VAPID aplikasi ada di `.env.local`. Stub OTP dan pengujian Web Push tidak menghubungi layanan eksternal.
-- Skrip browser mencatat waktu respons verifikasi yang pertama kali mengaktifkan klaster untuk tiga laporan uji. Ukur kembali pada perangkat dan data pilot untuk menilai target latensi. Metrik model tersedia di `vector-AI/checkpoints/test_evaluation.json`.
+- Skrip browser mencatat waktu respons verifikasi yang pertama kali mengaktifkan klaster untuk tiga laporan uji. Ukur kembali pada perangkat dan data pilot untuk menilai target latensi. Dataset lapangan dan metrik produksi belum tersedia.
 
 Landing page dibuka dengan video sawah layar penuh dari `public/hero-vector.mp4` yang diputar tanpa suara. Judul ?Pantau sawah. Jaga panen.? dan deskripsi tetap di tengah video. Kontrol putar/jeda berada di kiri bawah, petunjuk gulir di kanan bawah, dan tombol Buka Radar di navbar. Judul memudar dan bergerak naik pada jarak gulir yang sama dengan sebelumnya.
 

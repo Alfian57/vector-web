@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import { MapPin } from "lucide-react";
 import { dashboardPageSize } from "@/lib/pagination";
-import type { DistrictSummary, Finding, RadarSnapshot } from "@/lib/domain";
+import { cropLabels, findings, type Crop, type DistrictSummary, type Finding, type RadarSnapshot } from "@/lib/domain";
 import { DataTable } from "./data-table";
 import { DashboardSkeleton, DashboardState } from "./dashboard-state";
 import { Pagination } from "./pagination";
@@ -84,6 +84,7 @@ export function RadarClusters({
   visible,
   available,
   loading,
+  crop,
   finding,
   focusedDistrict,
   onFocusDistrict,
@@ -91,6 +92,7 @@ export function RadarClusters({
   visible: readonly DistrictSummary[];
   available: boolean;
   loading: boolean;
+  crop: Crop | "";
   finding: Finding | "";
   focusedDistrict?: string;
   onFocusDistrict: (id: string) => void;
@@ -98,15 +100,31 @@ export function RadarClusters({
   const search = useSearchParams();
   const rawPage = search.get("clustersPage");
   const page = parsePageIndex(rawPage);
-  const districtClusters = new Map<string, { name: string; count: number }>();
+  const districtClusters = new Map<
+    string,
+    { id: string; name: string; crop: Crop; count: number; findings: Finding[] }
+  >();
   for (const row of visible) {
     if (!row.clustered) continue;
-    const previous = districtClusters.get(row.id)?.count ?? 0;
-    districtClusters.set(row.id, { name: row.name, count: previous + row.count });
+    const key = `${row.id}:${row.crop}`;
+    const existing = districtClusters.get(key);
+    if (existing) {
+      existing.count += row.count;
+      existing.findings.push(row.finding);
+    } else {
+      districtClusters.set(key, {
+        id: row.id,
+        name: row.name,
+        crop: row.crop,
+        count: row.count,
+        findings: [row.finding],
+      });
+    }
   }
-  const clusters = [...districtClusters].sort(
-    ([, a], [, b]) => b.count - a.count || a.name.localeCompare(b.name, "id"),
+  const clusters = [...districtClusters.values()].sort(
+    (a, b) => b.count - a.count || a.name.localeCompare(b.name, "id") || a.crop.localeCompare(b.crop),
   );
+  const districtCount = new Set(clusters.map((cluster) => cluster.id)).size;
   const totalPages = Math.ceil(clusters.length / dashboardPageSize);
   const currentPage = totalPages > 0 ? Math.min(page, totalPages - 1) : 0;
 
@@ -120,33 +138,37 @@ export function RadarClusters({
         <h2 id="radar-clusters-title">Klaster aktif</h2>
         {available && (
           <p>
-            {number.format(districtClusters.size)} kecamatan{finding ? " untuk filter ini" : ""}
+            {number.format(clusters.length)} kombinasi komoditas-kecamatan · {number.format(districtCount)} kecamatan
+            {crop || finding ? " untuk filter ini" : ""}
           </p>
         )}
       </header>
       {!available && loading ? (
-        <DashboardSkeleton label="Memuat klaster aktif…" kind="table" columns={2} rows={2} />
+        <DashboardSkeleton label="Memuat klaster aktif…" kind="table" columns={4} rows={2} />
       ) : clusters.length ? (
         <>
-          <DataTable label="Kecamatan dengan klaster aktif" columns={["Kecamatan", { label: "Laporan", numeric: true }]}>
-            {clusters
-              .slice(currentPage * dashboardPageSize, (currentPage + 1) * dashboardPageSize)
-              .map(([id, district]) => (
-                <tr key={id}>
-                  <th scope="row">
-                    <button
-                      type="button"
-                      className="dashboard-district-focus"
-                      aria-controls="radar-map"
-                      aria-pressed={focusedDistrict === id}
-                      onClick={() => onFocusDistrict(id)}
-                    >
-                      {district.name}
-                    </button>
-                  </th>
-                  <td className="dashboard-table-number">{number.format(district.count)} laporan</td>
-                </tr>
-              ))}
+          <DataTable
+            label="Kecamatan dengan klaster aktif"
+            columns={["Kecamatan", "Komoditas", "Temuan", { label: "Laporan", numeric: true }]}
+          >
+            {clusters.slice(currentPage * dashboardPageSize, (currentPage + 1) * dashboardPageSize).map((cluster) => (
+              <tr key={`${cluster.id}-${cluster.crop}`}>
+                <th scope="row">
+                  <button
+                    type="button"
+                    className="dashboard-district-focus"
+                    aria-controls="radar-map"
+                    aria-pressed={focusedDistrict === cluster.id}
+                    onClick={() => onFocusDistrict(cluster.id)}
+                  >
+                    {cluster.name}
+                  </button>
+                </th>
+                <td>{cropLabels[cluster.crop]}</td>
+                <td>{cluster.findings.map((value) => findings[value]).join(", ")}</td>
+                <td className="dashboard-table-number">{number.format(cluster.count)} laporan</td>
+              </tr>
+            ))}
           </DataTable>
           <Pagination
             label="Halaman klaster aktif"
@@ -159,16 +181,18 @@ export function RadarClusters({
       ) : (
         <DashboardState
           compact
-          kind={available && finding ? "filtered" : "empty"}
+          kind={available && (crop || finding) ? "filtered" : "empty"}
           title={
             !available
               ? "Data klaster belum tersedia"
-              : finding
+              : crop || finding
                 ? "Tidak ada klaster untuk filter ini"
                 : "Belum ada klaster aktif"
           }
           description={
-            available && !finding ? "Klaster terverifikasi dalam 7 hari terakhir akan muncul di sini." : undefined
+            available && !crop && !finding
+              ? "Klaster terverifikasi dalam 7 hari terakhir akan muncul di sini."
+              : undefined
           }
         />
       )}

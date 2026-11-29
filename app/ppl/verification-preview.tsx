@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ChevronRight, ClipboardList } from "lucide-react";
 import { reportPageResponseSchema } from "@/lib/api-contracts";
-import { findings, formatDate } from "@/lib/domain";
+import { cropLabels, findings, formatDate } from "@/lib/domain";
 import { officerReportPath, officerReportsPath } from "@/lib/routes";
 import { tw } from "@/lib/tw";
 import fieldIllustration from "@/public/dashboard-ppl-field.webp";
@@ -78,7 +78,9 @@ export function OfficerVerificationPanel() {
               <Link href={officerReportPath(report.id)}>
                 <span className="dashboard-officer-preview-copy">
                   <strong>{report.districtName}</strong>
-                  <span>{findings[report.finding]}</span>
+                  <span>
+                    {cropLabels[report.crop]} · {findings[report.finding]}
+                  </span>
                 </span>
                 <time dateTime={report.observedAt}>{formatDate(report.observedAt)} WIB</time>
                 <ChevronRight size={15} aria-hidden="true" />

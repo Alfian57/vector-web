@@ -21,32 +21,38 @@ export function OfficerQueue() {
   const search = useSearchParams();
   const filters = reportQueueFilters(search);
   const rawStatus = search.get("status");
+  const rawCrop = search.get("crop");
   const rawFinding = search.get("finding");
   const rawPage = search.get("page");
   const notice = search.get("notice");
   const lastAnnouncedNotice = useRef<string | null>(null);
-  const { status, finding, page } = filters;
+  const { status, crop, finding, page } = filters;
   const query = reportQueueQuery(filters);
   const detailQuery = new URLSearchParams(search.toString());
-  for (const key of ["status", "finding", "page", "notice"]) detailQuery.delete(key);
+  for (const key of ["status", "crop", "finding", "page", "notice"]) detailQuery.delete(key);
   query.forEach((value, key) => detailQuery.set(key, value));
-  const apiQuery = new URLSearchParams({ scope: "ppl", status, finding, page: String(page) });
+  const apiQuery = new URLSearchParams({ scope: "ppl", status, crop, finding, page: String(page) });
   const { data, issue, retry, loading } = useOfficerData(`reports?${apiQuery}`, reportPageResponseSchema);
   const currentPage =
     data?.totalPages === undefined ? page : data.totalPages > 0 ? Math.min(page, data.totalPages - 1) : 0;
 
   useEffect(() => {
     const normalizedStatus = status === "pending" ? null : status;
+    const normalizedCrop = crop || null;
     const normalizedFinding = finding || null;
     const normalizedPage = pageQueryValue(page);
     if (
       rawStatus !== normalizedStatus ||
+      rawCrop !== normalizedCrop ||
       rawFinding !== normalizedFinding ||
       rawPage !== normalizedPage
     ) {
-      patchBrowserQuery({ status: normalizedStatus, finding: normalizedFinding, page: normalizedPage }, "replace");
+      patchBrowserQuery(
+        { status: normalizedStatus, crop: normalizedCrop, finding: normalizedFinding, page: normalizedPage },
+        "replace",
+      );
     }
-  }, [finding, page, rawFinding, rawPage, rawStatus, status]);
+  }, [crop, finding, page, rawCrop, rawFinding, rawPage, rawStatus, status]);
 
   useEffect(() => {
     if (data) normalizeBrowserPage("page", rawPage, currentPage);
@@ -66,6 +72,7 @@ export function OfficerQueue() {
   function change(next: Partial<typeof filters>) {
     const patch: Record<string, string | null> = {};
     if (next.status !== undefined) patch.status = next.status === "pending" ? null : next.status;
+    if (next.crop !== undefined) patch.crop = next.crop || null;
     if (next.finding !== undefined) patch.finding = next.finding || null;
     if (next.page !== undefined) patch.page = pageQueryValue(next.page);
     patchBrowserQuery(patch);
@@ -86,8 +93,8 @@ export function OfficerQueue() {
         description="Pilih laporan untuk memeriksa foto dan lokasi."
         actions={
           <ReportFiltersDialog
-            filters={{ status, finding }}
-            onApply={(next) => change({ status: next.status, finding: next.finding, page: 0 })}
+            filters={{ status, crop, finding }}
+            onApply={(next) => change({ status: next.status, crop: next.crop, finding: next.finding, page: 0 })}
           />
         }
       />
@@ -120,13 +127,16 @@ export function OfficerQueue() {
             )}
           />
         ) : loading ? (
-          <DashboardSkeleton kind="table" columns={7} label="Memuat laporan…" />
+          <DashboardSkeleton kind="table" columns={8} label="Memuat laporan…" />
         ) : !issue && (finding || status !== "pending") ? (
           <DashboardState
             kind="filtered"
             title="Tidak ada laporan untuk filter ini"
             action={
-              <button className={tw("secondary")} onClick={() => change({ status: "pending", finding: "", page: 0 })}>
+              <button
+                className={tw("secondary")}
+                onClick={() => change({ status: "pending", crop: "", finding: "", page: 0 })}
+              >
                 Hapus filter
               </button>
             }

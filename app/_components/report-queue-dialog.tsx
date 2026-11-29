@@ -4,7 +4,7 @@ import { Dialog } from "@base-ui/react/dialog";
 import { ListTodo, RefreshCw, X } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { findings, formatDate } from "@/lib/domain";
+import { cropLabels, findings, formatDate } from "@/lib/domain";
 import { dashboardPageSize } from "@/lib/pagination";
 import { radarReportEditPath } from "@/lib/routes";
 import { tw } from "@/lib/tw";
@@ -69,12 +69,18 @@ export function ReportQueueDialog({
   });
 
   useEffect(() => {
+    let mounted = true;
     function onHashChange() {
       openFromHash();
     }
-    openFromHash();
+    queueMicrotask(() => {
+      if (mounted) openFromHash();
+    });
     window.addEventListener("hashchange", onHashChange);
-    return () => window.removeEventListener("hashchange", onHashChange);
+    return () => {
+      mounted = false;
+      window.removeEventListener("hashchange", onHashChange);
+    };
   }, []);
 
   return (
@@ -135,9 +141,10 @@ export function ReportQueueDialog({
               )}
               {queue.length ? (
                 <>
-                  <DataTable label="Antrean perangkat" columns={["Temuan", "Waktu", "Status", "Aksi"]}>
+                  <DataTable label="Antrean perangkat" columns={["Komoditas", "Temuan", "Waktu", "Status", "Aksi"]}>
                     {queue.slice(page * dashboardPageSize, (page + 1) * dashboardPageSize).map((item) => (
                       <tr key={item.id}>
+                        <td>{cropLabels[item.report.crop]}</td>
                         <td>
                           <strong>{findings[item.report.finding]}</strong>
                         </td>
@@ -181,7 +188,7 @@ export function ReportQueueDialog({
                   description="Laporan yang menunggu sinkronisasi akan tampil di sini."
                 />
               ) : (
-                <DashboardSkeleton label="Memuat antrean…" kind="table" columns={4} />
+                <DashboardSkeleton label="Memuat antrean…" kind="table" columns={5} />
               )}
             </div>
             {discard && (

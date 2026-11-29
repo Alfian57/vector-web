@@ -12,7 +12,7 @@ const report = {
 
 describe("field reports", () => {
   test("a manual report can be recorded with unknown finding", () => {
-    expect(reportInput.parse(report)).toEqual({ ...report, notes: "Daun menguning" });
+    expect(reportInput.parse(report)).toEqual({ ...report, crop: "rice", notes: "Daun menguning" });
   });
 
   test("invalid values are rejected at the API boundary", () => {

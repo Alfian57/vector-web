@@ -158,16 +158,18 @@ describe("domain boundaries and validation", () => {
   });
 
   test("resolves safe radar routes and rejects external return paths", () => {
-    expect(radarScreen("/radar/alerts")).toEqual({ section: "radar" });
+    expect(radarScreen("/radar/alerts")).toBeUndefined();
     expect(radarScreen("/radar/unknown")).toBeUndefined();
     expect(radarScreen(radarReportEditPath(sampleId))).toEqual({ section: "edit", id: sampleId });
     expect(radarSectionPath("radar")).toBe("/radar");
     expect(radarSectionPath("reports")).toBe("/radar/reports");
-    expect(signInFor("/radar/alerts")).toBe("/masuk?next=%2Fradar%2Falerts");
+    expect(signInFor("/radar/reports")).toBe("/masuk?next=%2Fradar%2Freports");
     expect(dashboardReturnPath(officerPath)).toBe(officerPath);
     expect(dashboardReturnPath(radarPath)).toBe(radarPath);
     expect(dashboardReturnPath(profilePath)).toBe(profilePath);
     expect(dashboardReturnPath("/radar?view=alerts")).toBe("/radar");
+    expect(dashboardReturnPath("/radar?view=reports&page=1")).toBe("/radar/reports?page=1");
+    expect(dashboardReturnPath("/radar?view=plots")).toBe("/radar/plots");
     expect(dashboardReturnPath("/radar?view=create")).toBe("/radar/reports");
     expect(dashboardReturnPath(`${officerReportPath(sampleId)}?status=verified&page=1`)).toBe(
       `${officerReportPath(sampleId)}?status=verified&page=1`,

@@ -3,13 +3,24 @@
 import { LocateFixed } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { findings, findLabel, formatDate, type Finding } from "@/lib/domain";
+import {
+  cropIds,
+  cropLabels,
+  cropSchema,
+  conditionIdsByCrop,
+  findings,
+  findLabel,
+  formatDate,
+  isModelCondition,
+  normalizeFinding,
+  type Crop,
+  type Finding,
+} from "@/lib/domain";
 import { dashboardPageSize } from "@/lib/pagination";
 import { tw } from "@/lib/tw";
 import { DataTable } from "./data-table";
 import { Pagination } from "./pagination";
 import { DashboardSkeleton, DashboardState } from "./dashboard-state";
-import { FieldLabel } from "./field-label";
 import { Map } from "./map";
 import { RadarLegend } from "./radar-legend";
 import { RadarClusters, RadarOverview } from "./radar-overview";
@@ -37,15 +48,22 @@ export function RadarView({
   };
 }) {
   const search = useSearchParams();
+  const requestedCrop = search.get("crop") ?? "";
+  const parsedCrop = cropSchema.safeParse(requestedCrop);
+  const crop: Crop | "" = parsedCrop.success ? parsedCrop.data : "";
   const requestedFinding = search.get("finding") ?? "";
   const parsedFinding = findLabel.safeParse(requestedFinding);
-  const finding: Finding | "" = parsedFinding.success ? parsedFinding.data : "";
+  const normalizedFinding = parsedFinding.success ? normalizeFinding(parsedFinding.data) : "";
+  const finding: Finding | "" =
+    normalizedFinding && crop && !(conditionIdsByCrop[crop] as readonly string[]).includes(normalizedFinding)
+      ? ""
+      : normalizedFinding;
   const [focusedDistrict, setFocusedDistrict] = useState<string>();
   const rawFindingsPage = search.get("findingsPage");
   const findingsPage = parsePageIndex(rawFindingsPage);
   const mapRegion = useRef<HTMLElement>(null);
   const summaries = data.radar?.summaries ?? noFindings;
-  const visible = finding ? summaries.filter((row) => row.finding === finding) : summaries;
+  const visible = summaries.filter((row) => (!crop || row.crop === crop) && (!finding || row.finding === finding));
   const findingsTotalPages = Math.ceil(visible.length / dashboardPageSize);
   const currentFindingsPage = Math.min(findingsPage, Math.max(0, findingsTotalPages - 1));
   const activeDistrict = visible.some((row) => row.clustered && row.id === focusedDistrict)
@@ -55,10 +73,16 @@ export function RadarView({
     ? `${data.radarIssue ? "Cuplikan tersimpan" : "Diperbarui"} ${formatDate(data.radar.updatedAt)} WIB`
     : undefined;
 
-  function changeFinding(value: Finding | "") {
+  function changeFilter(nextCrop: Crop | "", value: Finding | "") {
     setFocusedDistrict(undefined);
-    patchBrowserQuery({ finding: value || null, clustersPage: null, findingsPage: null });
+    patchBrowserQuery({ crop: nextCrop || null, finding: value || null, clustersPage: null, findingsPage: null });
   }
+
+  useEffect(() => {
+    if (requestedCrop !== crop || (search.has("crop") && !crop)) {
+      patchBrowserQuery({ crop: crop || null }, "replace");
+    }
+  }, [crop, requestedCrop, search]);
 
   useEffect(() => {
     if (requestedFinding !== finding || (search.has("finding") && !finding)) {
@@ -96,27 +120,45 @@ export function RadarView({
               <h2 id="radar-map-title">Peta Karawang</h2>
               {time && <p role="status">{time}</p>}
             </div>
-            <label className="dashboard-radar-filter">
-              <span className="sr-only">
-                <FieldLabel>Filter temuan radar</FieldLabel>
-              </span>
+            <div className="dashboard-radar-filter">
               <select
+                aria-label="Filter komoditas radar"
+                value={crop}
+                onChange={(event) => {
+                  const choice = cropSchema.safeParse(event.currentTarget.value);
+                  changeFilter(choice.success ? choice.data : "", finding);
+                }}
+              >
+                <option value="">Semua komoditas</option>
+                {cropIds.map((value) => (
+                  <option key={value} value={value}>
+                    {cropLabels[value]}
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label="Filter temuan radar"
                 value={finding}
                 onChange={(event) => {
                   const choice = findLabel.safeParse(event.currentTarget.value);
-                  changeFinding(choice.success ? choice.data : "");
+                  changeFilter(crop, choice.success ? choice.data : "");
                 }}
               >
                 <option value="">Semua temuan</option>
                 {Object.entries(findings)
-                  .filter(([key]) => key !== "unknown" && key !== "healthy")
+                  .filter(
+                    ([key]) =>
+                      key !== "healthy" &&
+                      isModelCondition(key as Finding) &&
+                      (!crop || (conditionIdsByCrop[crop] as readonly string[]).includes(key)),
+                  )
                   .map(([key, label]) => (
                     <option value={key} key={key}>
                       {label}
                     </option>
                   ))}
               </select>
-            </label>
+            </div>
             {activeDistrict && (
               <button
                 type="button"
@@ -160,6 +202,7 @@ export function RadarView({
           visible={visible}
           available={Boolean(data.radar)}
           loading={data.loading}
+          crop={crop}
           finding={finding}
           focusedDistrict={activeDistrict}
           onFocusDistrict={focusDistrict}
@@ -176,13 +219,14 @@ export function RadarView({
             <>
               <DataTable
                 label="Temuan per kecamatan"
-                columns={["Kecamatan", "Temuan", "Status", { label: "Jumlah laporan", numeric: true }]}
+                columns={["Kecamatan", "Komoditas", "Temuan", "Status", { label: "Jumlah laporan", numeric: true }]}
               >
                 {visible
                   .slice(currentFindingsPage * dashboardPageSize, (currentFindingsPage + 1) * dashboardPageSize)
                   .map((row) => (
-                    <tr key={`${row.id}-${row.finding}`}>
+                    <tr key={`${row.id}-${row.crop}-${row.finding}`}>
                       <th scope="row">{row.name}</th>
+                      <td>{cropLabels[row.crop]}</td>
                       <td>{findings[row.finding]}</td>
                       <td>
                         <span className={tw(`tag ${row.clustered ? "tag-alert" : "tag-pending"}`)}>
@@ -202,7 +246,7 @@ export function RadarView({
               />
             </>
           ) : data.loading && !data.radar ? (
-            <DashboardSkeleton label="Memuat laporan…" kind="table" columns={4} />
+            <DashboardSkeleton label="Memuat laporan…" kind="table" columns={5} />
           ) : data.radarIssue && !data.radar ? (
             <DashboardState
               kind="error"
@@ -219,7 +263,7 @@ export function RadarView({
               kind="filtered"
               title="Tidak ada temuan untuk filter ini"
               action={
-                <button className={tw("secondary")} onClick={() => changeFinding("")}>
+                <button className={tw("secondary")} onClick={() => changeFilter("", "")}>
                   Hapus filter
                 </button>
               }

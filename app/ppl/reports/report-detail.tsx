@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { findings, formatDate, statuses, type Report, type ReviewEntry } from "@/lib/domain";
+import { cropLabels, findings, formatDate, statuses, type Report, type ReviewEntry } from "@/lib/domain";
 import { officerReportCorrectPath, officerReportPath, officerReportsPath } from "@/lib/routes";
 import { tw } from "@/lib/tw";
 import { OfficerMap } from "../officer-map";
@@ -25,7 +25,7 @@ export function OfficerReportDetail({ report, correcting }: { report: Report; co
   const lastAnnouncedNotice = useRef<string | null>(null);
   const query = new URLSearchParams(search.toString());
   const queueQuery = reportQueueQuery(reportQueueFilters(search));
-  for (const key of ["status", "finding", "page"]) query.delete(key);
+  for (const key of ["status", "crop", "finding", "page"]) query.delete(key);
   queueQuery.forEach((value, key) => query.set(key, value));
   const back = withReportQuery(officerReportsPath, query);
   const detail = withReportQuery(officerReportPath(report.id), query);
@@ -77,9 +77,10 @@ export function OfficerReportDetail({ report, correcting }: { report: Report; co
             revision={report.reviewRevision}
             schema={reviewEntrySchema}
             entryKey={(entry) => entry.reviewRevision}
-            columns={["Temuan", "Waktu", "Petugas", "Status", "Catatan", "Alasan koreksi"]}
+            columns={["Komoditas", "Temuan", "Waktu", "Petugas", "Status", "Catatan", "Alasan koreksi"]}
             renderEntry={(entry) => (
               <>
+                <td>{cropLabels[entry.crop]}</td>
                 <td>
                   <div className="dashboard-enum-cell">
                     <span>{findings[entry.finding]}</span>

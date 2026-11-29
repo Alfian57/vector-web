@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ApiError, apiData } from "@/lib/client";
 import { reportPageResponseSchema } from "@/lib/api-contracts";
 import { accountUnavailablePath, signInFor } from "@/lib/routes";
@@ -9,7 +9,7 @@ import { offlineDb, type QueuedReport } from "@/lib/pwa/storage";
 import { scheduleReports, syncReports } from "@/lib/pwa/sync";
 import { useRadarSession } from "./use-radar-session";
 import { readReportFilters, type ReportFilters } from "./report-filters";
-import { normalizeBrowserPage, pageQueryValue, parsePageIndex, patchBrowserQuery } from "@/lib/query-state";
+import { normalizeBrowserPage, parsePageIndex, patchBrowserQuery } from "@/lib/query-state";
 
 function subscribeToNetwork(update: () => void) {
   window.addEventListener("online", update);
@@ -29,10 +29,11 @@ export function useFarmerWorkspace(destination: string, showReports: boolean) {
   const [queue, setQueue] = useState<QueuedReport[]>([]);
   const [sent, setSent] = useState(0);
   const [reports, setReports] = useState<Report[]>();
-  const reportFilters = readReportFilters(destination);
+  const reportFilters = useMemo(() => readReportFilters(destination), [destination]);
   const search = new URL(destination, "https://vektor.invalid").searchParams;
   const rawPage = search.get("page");
   const rawStatus = search.get("status");
+  const rawCrop = search.get("crop");
   const rawFinding = search.get("finding");
   const page = parsePageIndex(rawPage);
   const [more, setMore] = useState(false);
@@ -101,6 +102,7 @@ export function useFarmerWorkspace(destination: string, showReports: boolean) {
       try {
         const params = new URLSearchParams({ page: String(nextPage) });
         if (filters.status) params.set("status", filters.status);
+        if (filters.crop) params.set("crop", filters.crop);
         if (filters.finding) params.set("finding", filters.finding);
         const value = await apiData(`reports?${params}`, reportPageResponseSchema, {
           headers: { "x-vektor-account": ownerId },
@@ -118,31 +120,30 @@ export function useFarmerWorkspace(destination: string, showReports: boolean) {
         if (!signal.aborted && accountIdRef.current === ownerId) setReportsLoading(false);
       }
     },
-    [account?.role, accountIdRef, destination, loadSession],
+    [account?.role, accountIdRef, loadSession, reportFilters],
   );
 
-  const applyReportFilters = useCallback(
-    (filters: ReportFilters) => {
-      patchBrowserQuery({
-        status: filters.status || null,
-        finding: filters.finding || null,
-        page: null,
-      });
-    },
-    [],
-  );
+  const applyReportFilters = useCallback((filters: ReportFilters) => {
+    patchBrowserQuery({
+      status: filters.status || null,
+      crop: filters.crop || null,
+      finding: filters.finding || null,
+      page: null,
+    });
+  }, []);
 
   useEffect(() => {
     if (showReports && online) void loadReports(page, reportFilters);
-  }, [destination, loadReports, online, page, reportFilters.finding, reportFilters.status, showReports]);
+  }, [destination, loadReports, online, page, reportFilters, showReports]);
 
   useEffect(() => {
     const normalizedStatus = reportFilters.status || null;
+    const normalizedCrop = reportFilters.crop || null;
     const normalizedFinding = reportFilters.finding || null;
-    if (rawStatus !== normalizedStatus || rawFinding !== normalizedFinding) {
-      patchBrowserQuery({ status: normalizedStatus, finding: normalizedFinding }, "replace");
+    if (rawStatus !== normalizedStatus || rawCrop !== normalizedCrop || rawFinding !== normalizedFinding) {
+      patchBrowserQuery({ status: normalizedStatus, crop: normalizedCrop, finding: normalizedFinding }, "replace");
     }
-  }, [destination, rawFinding, rawStatus, reportFilters.finding, reportFilters.status]);
+  }, [destination, rawCrop, rawFinding, rawStatus, reportFilters.crop, reportFilters.finding, reportFilters.status]);
 
   useEffect(() => {
     normalizeBrowserPage("page", rawPage, page);

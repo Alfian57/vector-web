@@ -25,9 +25,8 @@ export async function proxy(request: NextRequest) {
   const isRadar = isRouteWithin(pathname, radarPath);
   const query = new URLSearchParams(searchParams);
   query.delete("_rsc");
-  const destination = dashboardReturnPath(
-    isOfficer || isAdmin || isRadar ? `${pathname}${query.size ? `?${query}` : ""}` : null,
-  );
+  const requestedDestination = isOfficer || isAdmin || isRadar ? `${pathname}${query.size ? `?${query}` : ""}` : null;
+  const destination = dashboardReturnPath(requestedDestination);
 
   function redirect(path: string) {
     return NextResponse.redirect(new URL(path, request.url), {
@@ -64,6 +63,7 @@ export async function proxy(request: NextRequest) {
     if (isAdmin && account.role !== "admin") {
       return redirect(account.role === "farmer" ? adminRequiredPath : dashboardForRole(account.role));
     }
+    if (requestedDestination && destination && destination !== requestedDestination) return redirect(destination);
     return continuePrivate();
   } catch (error) {
     console.error("VEKTOR dashboard access failed", dependencyFailure(error) ?? "service_unavailable");

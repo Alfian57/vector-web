@@ -1,7 +1,19 @@
 "use client";
 
 import { DashboardFormDialog } from "@/app/_components/dashboard-form-dialog";
-import { findings, statuses } from "@/lib/domain";
+import {
+  conditionIdsByCrop,
+  cropIds,
+  cropLabels,
+  findings,
+  findLabel,
+  isFindingForCrop,
+  isModelCondition,
+  normalizeFinding,
+  statuses,
+  type Crop,
+  type Finding,
+} from "@/lib/domain";
 import { tw } from "@/lib/tw";
 import { Filter } from "lucide-react";
 import { useState, type FormEvent } from "react";
@@ -18,8 +30,9 @@ export function ReportFiltersDialog({
 }) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(filters);
-  const activeFilterCount = Number(Boolean(filters.finding)) + Number(Boolean(filters.status));
-  const draftFilterCount = Number(Boolean(draft.finding)) + Number(Boolean(draft.status));
+  const activeFilterCount =
+    Number(Boolean(filters.crop)) + Number(Boolean(filters.finding)) + Number(Boolean(filters.status));
+  const draftFilterCount = Number(Boolean(draft.crop)) + Number(Boolean(draft.finding)) + Number(Boolean(draft.status));
 
   function changeOpen(nextOpen: boolean) {
     if (nextOpen) setDraft(filters);
@@ -30,6 +43,22 @@ export function ReportFiltersDialog({
     event.preventDefault();
     onApply(draft);
     setOpen(false);
+  }
+
+  function changeCrop(value: string) {
+    const crop = cropIds.includes(value as Crop) ? (value as Crop) : "";
+    setDraft((current) => ({
+      ...current,
+      crop,
+      finding:
+        !current.finding ||
+        current.finding === "unknown" ||
+        !crop ||
+        (isModelCondition(current.finding as Finding) &&
+          (conditionIdsByCrop[crop] as readonly string[]).includes(current.finding))
+          ? current.finding
+          : "",
+    }));
   }
 
   return (
@@ -44,29 +73,58 @@ export function ReportFiltersDialog({
         </button>
       }
       title="Filter laporan"
-      description="Tampilkan laporan menurut temuan atau status verifikasi."
+      description="Tampilkan laporan menurut komoditas, temuan, atau status verifikasi."
     >
       <form className="dashboard-admin-filter-form" aria-label="Filter laporan" onSubmit={submit}>
         <div className="dashboard-admin-filter-fields dashboard-report-filter-fields">
           <label>
+            Komoditas <span>(opsional)</span>
+            <select value={draft.crop} onChange={(event) => changeCrop(event.target.value)}>
+              <option value="">Semua komoditas</option>
+              {cropIds.map((crop) => (
+                <option value={crop} key={crop}>
+                  {cropLabels[crop]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
             Temuan <span>(opsional)</span>
             <select
               value={draft.finding}
-              onChange={(event) => setDraft((current) => ({ ...current, finding: event.target.value }))}
+              onChange={(event) => {
+                const parsed = findLabel.safeParse(event.currentTarget.value);
+                const finding = parsed.success ? normalizeFinding(parsed.data) : "";
+                setDraft((current) => ({
+                  ...current,
+                  finding: current.crop && finding && !isFindingForCrop(current.crop, finding) ? "" : finding,
+                }));
+              }}
             >
               <option value="">Semua temuan</option>
-              {Object.entries(findings).map(([value, label]) => (
-                <option value={value} key={value}>
-                  {label}
-                </option>
-              ))}
+              {Object.entries(findings)
+                .filter(
+                  ([value]) =>
+                    value === "unknown" ||
+                    (isModelCondition(value as Finding) &&
+                      (!draft.crop || (conditionIdsByCrop[draft.crop] as readonly string[]).includes(value))),
+                )
+                .map(([value, label]) => (
+                  <option value={value} key={value}>
+                    {label}
+                  </option>
+                ))}
             </select>
           </label>
           <label>
             Status <span>(opsional)</span>
             <select
               value={draft.status}
-              onChange={(event) => setDraft((current) => ({ ...current, status: event.target.value }))}
+              onChange={(event) => {
+                const value = event.currentTarget.value;
+                const status = value === "pending" || value === "verified" || value === "rejected" ? value : "";
+                setDraft((current) => ({ ...current, status }));
+              }}
             >
               <option value="">Semua status</option>
               {Object.entries(statuses).map(([value, label]) => (
@@ -82,7 +140,7 @@ export function ReportFiltersDialog({
             type="button"
             className={tw("secondary")}
             disabled={draftFilterCount === 0}
-            onClick={() => setDraft({ status: "", finding: "" })}
+            onClick={() => setDraft({ status: "", crop: "", finding: "" })}
           >
             Hapus pilihan
           </button>
