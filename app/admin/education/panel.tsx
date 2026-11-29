@@ -3,6 +3,7 @@
 import { Dialog } from "@base-ui/react/dialog";
 import dynamic from "next/dynamic";
 import { ActionIcon } from "@/app/_components/action-icon";
+import { DashboardPageHeading } from "@/app/_components/dashboard-page-heading";
 import { DashboardSkeleton, DashboardState } from "@/app/_components/dashboard-state";
 import { DataTable } from "@/app/_components/data-table";
 import { Pagination } from "@/app/_components/pagination";
@@ -161,18 +162,23 @@ export function EducationPanel({
 
   return (
     <>
-      <div className="dashboard-education-toolbar">
-        <EducationFiltersDialog
-          status={status}
-          onApply={(nextStatus) =>
-            router.push(browserQueryHref({ status: nextStatus || null, page: null }), { scroll: false })
-          }
-        />
-        <button type="button" className={tw("primary")} onClick={openCreate}>
-          <Plus size={16} aria-hidden="true" /> Artikel baru
-        </button>
-      </div>
-      <section className={tw("admin-panel")} aria-label="Daftar artikel">
+      <DashboardPageHeading
+        title="Artikel edukasi"
+        actions={
+          <>
+            <EducationFiltersDialog
+              status={status}
+              onApply={(nextStatus) =>
+                router.push(browserQueryHref({ status: nextStatus || null, page: null }), { scroll: false })
+              }
+            />
+            <button type="button" className={tw("primary")} onClick={openCreate}>
+              <Plus size={16} aria-hidden="true" /> Artikel baru
+            </button>
+          </>
+        }
+      />
+      <section className={tw("admin-panel dashboard-staff-table-panel")} aria-label="Daftar artikel">
         {entries.length ? (
         <DataTable label="Daftar artikel" columns={["Judul", "Kategori", "Status", "Aksi"]}>
             {entries.map((article) => (

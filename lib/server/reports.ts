@@ -75,6 +75,7 @@ export async function listReports(account: Account, params: URLSearchParams, sta
     reports: rows.slice(0, reportsPerPage),
     hasMore: rows.length > reportsPerPage,
     totalPages: total === undefined ? undefined : Math.ceil(Number(total) / reportsPerPage),
+    ...(staff && total !== undefined ? { totalReports: Number(total) } : {}),
   };
 }
 

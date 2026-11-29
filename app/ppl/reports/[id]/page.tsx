@@ -1,7 +1,7 @@
 import { OfficerPageBoundary } from "../../protected-dashboard";
 import { OfficerReportRoute } from "../report-route";
 
-async function OfficerReportPageContent({ params }: PageProps<"/ppl/reports/[id]">) {
+async function OfficerReportPageContent({ params }: Pick<PageProps<"/ppl/reports/[id]">, "params">) {
   const { id } = await params;
   return <OfficerReportRoute id={id} />;
 }

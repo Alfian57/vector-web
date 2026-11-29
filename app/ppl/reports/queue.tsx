@@ -5,6 +5,7 @@ import { useEffect, useRef } from "react";
 import { reportPageResponseSchema } from "@/lib/api-contracts";
 import { officerReportCorrectPath, officerReportPath, officerReportsPath } from "@/lib/routes";
 import { tw } from "@/lib/tw";
+import { DashboardPageHeading } from "../../_components/dashboard-page-heading";
 import { DashboardSkeleton, DashboardState } from "../../_components/dashboard-state";
 import { Pagination } from "../../_components/pagination";
 import { ReportList } from "../../_components/report-list";
@@ -80,19 +81,17 @@ export function OfficerQueue() {
 
   return (
     <>
-      <div className={tw("page-heading")}>
-        <div>
-          <h1>Antrean laporan</h1>
-          <p>Pilih laporan untuk memeriksa foto dan lokasi.</p>
-        </div>
-        <div className={tw("button-row")}>
+      <DashboardPageHeading
+        title="Antrean laporan"
+        description="Pilih laporan untuk memeriksa foto dan lokasi."
+        actions={
           <ReportFiltersDialog
             filters={{ status, finding }}
             onApply={(next) => change({ status: next.status, finding: next.finding, page: 0 })}
           />
-        </div>
-      </div>
-      <section className={tw("panel")} aria-label="Antrean verifikasi">
+        }
+      />
+      <section className={tw("panel dashboard-staff-table-panel")} aria-label="Antrean verifikasi">
         {issue && (
           <DashboardState
             compact

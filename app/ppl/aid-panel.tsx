@@ -3,8 +3,9 @@
 import { useSearchParams } from "next/navigation";
 import { useEffect } from "react";
 import { aidAllocationsSchema } from "@/lib/api-contracts";
-import { officerAidCreateDialogPath, officerAidPath, officerAllocationPath } from "@/lib/routes";
+import { officerAllocationPath } from "@/lib/routes";
 import { tw } from "@/lib/tw";
+import { DashboardPageHeading } from "../_components/dashboard-page-heading";
 import { DashboardFormDialog } from "../_components/dashboard-form-dialog";
 import { DashboardSkeleton, DashboardState } from "../_components/dashboard-state";
 import { DataTable } from "../_components/data-table";
@@ -44,31 +45,30 @@ export function AidPanel() {
 
   return (
     <>
-      <div className={tw("page-heading")}>
-        <div>
-          <h1>Alokasi bantuan</h1>
-          <p>Pantau alokasi dan penyaluran per kecamatan.</p>
-        </div>
-        <DashboardFormDialog
-          open={dialog === "create"}
-          onOpenChange={changeDialog}
-          trigger={
-            <button type="button" className={tw("primary")}>
-              Buat alokasi
-            </button>
-          }
-          title="Buat alokasi"
-          description="Catat barang bantuan dan jumlah yang dialokasikan ke kecamatan."
-        >
-          <AidCreateForm
-            onSaved={() => {
-              retry();
-              changeDialog(false);
-            }}
-          />
-        </DashboardFormDialog>
-      </div>
-      <section className={tw("panel")}>
+      <DashboardPageHeading
+        title="Alokasi bantuan"
+        actions={
+          <DashboardFormDialog
+            open={dialog === "create"}
+            onOpenChange={changeDialog}
+            trigger={
+              <button type="button" className={tw("primary")}>
+                Buat alokasi
+              </button>
+            }
+            title="Buat alokasi"
+            description="Catat barang bantuan dan jumlah yang dialokasikan ke kecamatan."
+          >
+            <AidCreateForm
+              onSaved={() => {
+                retry();
+                changeDialog(false);
+              }}
+            />
+          </DashboardFormDialog>
+        }
+      />
+      <section className={tw("panel dashboard-staff-table-panel")} aria-label="Daftar alokasi bantuan">
         {issue && (
           <DashboardState
             compact
@@ -121,11 +121,7 @@ export function AidPanel() {
                   </td>
                   <td>{allocation.note || "—"}</td>
                   <td>
-                    <ActionIcon
-                      href={officerAllocationPath(allocation.id)}
-                      label="Lihat penyaluran"
-                      icon="eye"
-                    />
+                    <ActionIcon href={officerAllocationPath(allocation.id)} label="Lihat penyaluran" icon="eye" />
                   </td>
                 </tr>
               );

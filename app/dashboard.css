@@ -1,5 +1,6 @@
 @import "./dashboard-content.css";
 @import "./dashboard-radar.css";
+@import "./dashboard-staff.css";
 
 .dashboard-toast-viewport {
   position: fixed;

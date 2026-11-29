@@ -31,9 +31,6 @@ export const adminClasses = {
   "admin-global-search-trigger": tailwind(
     "[position:relative] [margin-right:auto] [display:flex] [min-height:40px] [max-width:470px] [min-width:0] [flex:1] [align-items:center] [gap:9px] [border-radius:8px] [padding:0_10px] [color:#66766a] [background:#fffefb] [border:1px_solid_#d4ddd0] max-[680px]:[margin-right:0] max-[680px]:[min-height:42px] max-[680px]:[width:100%] max-[680px]:[max-width:none] [&_input]:[min-width:0] [&_input]:[flex:1] [&_input]:[cursor:pointer] [&_input]:[font-size:.84rem] [&_input]:[color:var(--ink)] [&_input]:[outline:0] [&_input]:[background:transparent] [&_input]:[border:0] [&_input]:[font:inherit] [&_input::placeholder]:[color:#718075] [&_input::placeholder]:[opacity:1] [&_kbd]:[border-radius:5px] [&_kbd]:[padding:3px_6px] [&_kbd]:[font-family:inherit] [&_kbd]:[font-size:.68rem] [&_kbd]:[line-height:1.2] [&_kbd]:[font-weight:600] [&_kbd]:[white-space:nowrap] [&_kbd]:[color:#647367] [&_kbd]:[background:#f4f6f1] [&_kbd]:[border:1px_solid_#dce3d9] max-[420px]:[&_kbd]:hidden [&:focus-within]:[border-color:#62835a] [&:focus-within]:[box-shadow:0_0_0_3px_#62835a20] [&:focus-within]:[outline:3px_solid_#62835a66] [&:focus-within]:[outline-offset:2px] [&>svg]:[flex:0_0_auto]",
   ),
-  "admin-heading": tailwind(
-    "[display:flex] [flex-wrap:wrap] [align-items:flex-end] [justify-content:space-between] [gap:14px] [&_p]:[margin-top:5px] [&_p]:[max-width:68ch] [&_p]:[font-size:.9rem] [&_p]:[line-height:1.5] [&_p]:[color:var(--muted)]",
-  ),
   "admin-help": tailwind("[font-size:.78rem] [font-weight:450] [color:var(--muted)]"),
   "admin-layout": tailwind(
     "[display:grid] [min-height:100vh] [grid-template-columns:226px_minmax(0,_1fr)] max-[940px]:[grid-template-columns:190px_minmax(0,_1fr)] max-[680px]:[display:block]",
@@ -42,9 +39,6 @@ export const adminClasses = {
   "admin-main": tailwind("[min-width:0]"),
   "admin-panel": tailwind(
     "dashboard-panel [min-width:0] [overflow:hidden] [border-radius:10px] [background:var(--surface)] [border:1px_solid_var(--line)]",
-  ),
-  "admin-panel-body": tailwind(
-    "[padding:17px_18px] [&_p]:[font-size:.86rem] [&_p]:[line-height:1.5] [&_p]:[color:var(--muted)]",
   ),
   "admin-required": tailwind("![font-weight:730] ![color:#b3261e]"),
   "admin-row-actions": tailwind(
@@ -82,9 +76,6 @@ export const adminClasses = {
   ),
   "admin-search-results": tailwind(
     "[max-height:min(590px,_65dvh)] [min-height:110px] [overflow-y:auto] [overscroll-behavior:contain] [padding:8px_10px] max-[680px]:[max-height:68dvh]",
-  ),
-  "admin-section-title": tailwind(
-    "dashboard-panel-heading [display:flex] [align-items:center] [justify-content:space-between] [gap:10px] [padding:16px_18px] [border-bottom:1px_solid_var(--line)] [&_p]:[margin-top:4px] [&_p]:[font-size:.83rem] [&_p]:[color:var(--muted)]",
   ),
   "admin-side-bottom": tailwind(
     "[margin-top:auto] [display:grid] [gap:5px] [padding-top:13px] [border-top:1px_solid_var(--line)] max-[680px]:[display:none] [&_a]:[display:flex] [&_a]:[width:100%] [&_a]:[align-items:center] [&_a]:[gap:11px] [&_a]:[border-radius:8px] [&_a]:[padding:11px_12px] [&_a]:[text-align:left] [&_a]:[font-size:.89rem] [&_a]:[font-weight:600] [&_a]:[color:var(--muted)] [&_a]:[background:transparent] [&_a]:[border:0] [&_a:hover]:[color:var(--forest)] [&_a:hover]:[background:#edf1e7]",

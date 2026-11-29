@@ -13,7 +13,7 @@ export function StaffHistory<T>({
       <header className="dashboard-table-heading">
         <h2>{title}</h2>
       </header>
-      <div className={tw("panel")}>
+      <div className={tw("panel dashboard-staff-table-panel")}>
         <StaffHistoryEntries label={title} {...props} />
       </div>
     </section>

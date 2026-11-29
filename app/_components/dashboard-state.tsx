@@ -399,10 +399,11 @@ function WorkloadArt() {
   return (
     <div className="dashboard-skeleton-workload" aria-hidden="true">
       <i className="dashboard-skeleton-workload-heading" />
-      <div className="dashboard-skeleton-workload-lead"><i /><span><i /><i /></span></div>
-      <div className="dashboard-skeleton-workload-track"><i /><i /><i /></div>
-      <div className="dashboard-skeleton-workload-labels">
-        {Array.from({ length: 3 }, (_, index) => <span key={index}><i /><i /></span>)}
+      <div className="dashboard-workload-body">
+        <span className="dashboard-workload-ring" />
+        <div className="dashboard-skeleton-workload-labels">
+          {Array.from({ length: 3 }, (_, index) => <span key={index}><i /><i /></span>)}
+        </div>
       </div>
     </div>
   );
@@ -505,17 +506,29 @@ function MapPageArt() {
 
 function OverviewPageArt() {
   return (
-    <div className="dashboard-page-skeleton-overview" aria-hidden="true">
-      <div className="dashboard-page-skeleton-overview-top">
-        <DashboardSkeleton kind="workload" announce={false} />
-        <div className="dashboard-page-skeleton-table-card">
-          <i className="dashboard-page-skeleton-card-title" />
-          <DashboardSkeleton kind="table" columns={3} rows={3} announce={false} />
+    <div className="dashboard-staff-skeleton" aria-hidden="true">
+      <div className="dashboard-staff-grid dashboard-staff-grid--admin">
+        <div className="dashboard-staff-feature dashboard-admin-hero">
+          <i className="dashboard-skeleton-workload-heading" />
+          <DashboardSkeleton kind="metric" announce={false} />
+        </div>
+        <div className="dashboard-radar-widget dashboard-admin-trend">
+          <i className="dashboard-skeleton-workload-heading" />
+          <DashboardSkeleton kind="trend" announce={false} />
         </div>
       </div>
-      <div className="dashboard-page-skeleton-table-card">
-        <i className="dashboard-page-skeleton-card-title" />
-        <DashboardSkeleton kind="table" columns={3} rows={4} announce={false} />
+      <div className="dashboard-staff-widgets">
+        <div className="dashboard-radar-widget dashboard-admin-workload"><DashboardSkeleton kind="workload" announce={false} /></div>
+        <div className="dashboard-radar-widget dashboard-admin-push"><DashboardSkeleton kind="panel" rows={2} announce={false} /></div>
+        <div className="dashboard-radar-widget dashboard-admin-management"><DashboardSkeleton kind="list" rows={2} announce={false} /></div>
+      </div>
+      <div className="dashboard-staff-grid dashboard-staff-grid--details">
+        {[4, 5].map((rows) => (
+          <div className="dashboard-page-skeleton-table-card" key={rows}>
+            <i className="dashboard-page-skeleton-card-title" />
+            <DashboardSkeleton kind="list" rows={rows} announce={false} />
+          </div>
+        ))}
       </div>
     </div>
   );
@@ -523,14 +536,26 @@ function OverviewPageArt() {
 
 function OfficerPageArt() {
   return (
-    <div className="dashboard-page-skeleton-officer" aria-hidden="true">
-      <div className="dashboard-page-skeleton-map-card">
-        <header><i /><i /></header>
-        <DashboardSkeleton kind="map" announce={false} />
+    <div className="dashboard-staff-skeleton" aria-hidden="true">
+      <div className="dashboard-staff-grid dashboard-staff-grid--officer">
+        <div className="dashboard-staff-feature">
+          <i className="dashboard-skeleton-workload-heading" />
+          <DashboardSkeleton kind="metric" announce={false} />
+          <DashboardSkeleton kind="list" rows={3} announce={false} />
+        </div>
+        <div className="dashboard-page-skeleton-map-card">
+          <header><i /><i /></header>
+          <DashboardSkeleton kind="map" announce={false} />
+        </div>
       </div>
-      <div className="dashboard-page-skeleton-officer-queue">
-        <div className="dashboard-page-skeleton-officer-heading"><i /><i /><i /></div>
-        <DashboardSkeleton kind="table" columns={2} rows={3} announce={false} />
+      <div className="dashboard-staff-widgets">
+        <div className="dashboard-radar-widget dashboard-weather"><DashboardSkeleton kind="weather" announce={false} /></div>
+        <div className="dashboard-radar-widget dashboard-field-trend"><DashboardSkeleton kind="trend" announce={false} /></div>
+        <div className="dashboard-radar-widget dashboard-field-actions"><DashboardSkeleton kind="list" rows={3} announce={false} /></div>
+      </div>
+      <div className="dashboard-page-skeleton-table-card">
+        <i className="dashboard-page-skeleton-card-title" />
+        <DashboardSkeleton kind="table" columns={3} rows={3} announce={false} />
       </div>
     </div>
   );

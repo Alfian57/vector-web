@@ -5,7 +5,6 @@ import { findAdminAccount } from "@/lib/server/admin-accounts";
 import { adminAccountsPath, isAccountRouteId } from "@/lib/routes";
 import { recordAdminPage } from "../protected-page";
 import { AccountsPanel } from "./panel";
-import { tw } from "@/lib/tw";
 import { parsePageIndex } from "@/lib/query-state";
 
 const accountRoles = new Set(["farmer", "officer", "admin"]);
@@ -43,25 +42,14 @@ async function AdminAccountsContent({
   ]);
   if (manageId && !selectedAccount) notFound();
   return (
-    <>
-      <header className={tw("admin-heading")}>
-        <div>
-          <h1>Akun dan akses</h1>
-          <p>
-            Cari pengguna, atur peran petani atau petugas, dan hentikan akses akun yang perlu ditinjau. Perubahan akses
-            akan mengakhiri sesi aktif pengguna.
-          </p>
-        </div>
-      </header>
-      <AccountsPanel
-        key={selectedAccount?.id ?? "list"}
-        initial={initial.accounts.map((row) => ({ ...row, createdAt: row.createdAt.toISOString() }))}
-        initialHasMore={initial.hasMore}
-        initialTotalPages={initial.totalPages}
-        initialAccessAccount={
-          selectedAccount ? { ...selectedAccount, createdAt: selectedAccount.createdAt.toISOString() } : null
-        }
-      />
-    </>
+    <AccountsPanel
+      key={selectedAccount?.id ?? "list"}
+      initial={initial.accounts.map((row) => ({ ...row, createdAt: row.createdAt.toISOString() }))}
+      initialHasMore={initial.hasMore}
+      initialTotalPages={initial.totalPages}
+      initialAccessAccount={
+        selectedAccount ? { ...selectedAccount, createdAt: selectedAccount.createdAt.toISOString() } : null
+      }
+    />
   );
 }

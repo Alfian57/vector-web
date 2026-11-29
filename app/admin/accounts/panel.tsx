@@ -1,6 +1,7 @@
 "use client";
 
 import { DashboardSkeleton, DashboardState } from "@/app/_components/dashboard-state";
+import { DashboardPageHeading } from "@/app/_components/dashboard-page-heading";
 import { DataTable } from "@/app/_components/data-table";
 import { ActionIcon } from "@/app/_components/action-icon";
 import { Pagination } from "@/app/_components/pagination";
@@ -53,22 +54,18 @@ export function AccountsPanel({
   const role = accountRoles.has(rawRole) ? rawRole : "";
   const state = accountStates.has(rawState) ? rawState : "";
   const page = parsePageIndex(rawPage);
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const [hasMore, setHasMore] = useState(initialHasMore);
   const [totalPages, setTotalPages] = useState(initialTotalPages);
-  const [selectedAccount, setSelectedAccount] = useState<UserRow | null>(initialAccessAccount);
-
-  useEffect(() => {
-    const id = search.get("manage");
-    if (!id) {
-      setSelectedAccount(null);
-      return;
-    }
-    const account = accounts.find((entry) => entry.id === id);
-    if (account) setSelectedAccount(account);
-  }, [accounts, search]);
+  const [openedAccount, setOpenedAccount] = useState<UserRow | null>(initialAccessAccount);
+  const [completedRequest, setCompletedRequest] = useState<{ key: string; error?: string }>();
+  const manageId = search.get("manage");
+  const selectedAccount = manageId
+    ? accounts.find((entry) => entry.id === manageId) ?? (openedAccount?.id === manageId ? openedAccount : null)
+    : null;
+  const requestKey = JSON.stringify([query, role, state, page, reloadKey]);
+  const loading = completedRequest?.key !== requestKey;
+  const error = loading ? "" : completedRequest.error ?? "";
 
   useEffect(() => {
     const normalizedPage = pageQueryValue(page);
@@ -97,33 +94,30 @@ export function AccountsPanel({
     if (role) params.set("role", role);
     if (state) params.set("state", state);
     params.set("page", String(page));
-    setError("");
-    setLoading(true);
     void apiData(`admin/accounts?${params}`, adminAccountsResponseSchema, { signal: controller.signal })
       .then((value) => {
         if (controller.signal.aborted) return;
         setAccounts(value.accounts);
         setHasMore(value.hasMore);
         setTotalPages(value.totalPages);
-        setError("");
-        setLoading(false);
+        setCompletedRequest({ key: requestKey });
       })
       .catch((cause: unknown) => {
         if (controller.signal.aborted) return;
-        setError(cause instanceof ApiError ? cause.message : "Daftar akun belum tersedia.");
-        setLoading(false);
+        setCompletedRequest({
+          key: requestKey,
+          error: cause instanceof ApiError ? cause.message : "Daftar akun belum tersedia.",
+        });
       });
     return () => controller.abort();
-  }, [query, role, state, page, reloadKey]);
+  }, [query, role, state, page, requestKey]);
 
   useEffect(() => {
-    if (totalPages === undefined || page < totalPages) return;
+    if (loading || totalPages === undefined || page < totalPages) return;
     patchBrowserQuery({ page: pageQueryValue(Math.max(0, totalPages - 1)) }, "replace");
-  }, [page, totalPages]);
+  }, [loading, page, totalPages]);
 
   function reload() {
-    setLoading(true);
-    setError("");
     setReloadKey((value) => value + 1);
   }
 
@@ -132,37 +126,41 @@ export function AccountsPanel({
   }
 
   function openAccessDialog(user: UserRow) {
-    setSelectedAccount(user);
+    setOpenedAccount(user);
     patchBrowserQuery({ manage: user.id });
   }
 
   function closeAccessDialog() {
-    setSelectedAccount(null);
+    setOpenedAccount(null);
     patchBrowserQuery({ manage: null }, "replace");
   }
 
   function updateAccount(updated: UserRow) {
     setAccounts((current) => current.map((account) => (account.id === updated.id ? updated : account)));
-    setSelectedAccount(updated);
+    setOpenedAccount(updated);
     reload();
   }
 
   return (
     <>
-      <div className={tw("action-row")}>
-        <AccountFiltersDialog
-          filters={{ query, role, state }}
-          onApply={(filters) => {
-            patchBrowserQuery({
-              q: filters.query || null,
-              role: filters.role || null,
-              state: filters.state || null,
-              page: null,
-            });
-          }}
-        />
-      </div>
-      <section className={tw("admin-panel")} aria-label="Akun dan akses">
+      <DashboardPageHeading
+        title="Akun dan akses"
+        description="Perubahan akses akan mengakhiri sesi aktif pengguna."
+        actions={
+          <AccountFiltersDialog
+            filters={{ query, role, state }}
+            onApply={(filters) => {
+              patchBrowserQuery({
+                q: filters.query || null,
+                role: filters.role || null,
+                state: filters.state || null,
+                page: null,
+              });
+            }}
+          />
+        }
+      />
+      <section className={tw("admin-panel dashboard-staff-table-panel")} aria-label="Akun dan akses">
         {error && (
           <DashboardState
             compact
@@ -187,7 +185,7 @@ export function AccountsPanel({
                 <td>
                   <strong>{user.name}</strong>
                 </td>
-                <td>{user.email || "—"}</td>
+                <td className="dashboard-account-email">{user.email || "—"}</td>
                 <td>{user.phoneNumber || "—"}</td>
                 <td>
                   <AccountRoleBadge role={user.role} />
@@ -229,10 +227,7 @@ export function AccountsPanel({
           hasNext={hasMore}
           totalPages={totalPages}
           busy={loading}
-          onPage={(nextPage) => {
-            setLoading(true);
-            patchBrowserQuery({ page: pageQueryValue(nextPage) });
-          }}
+          onPage={(nextPage) => patchBrowserQuery({ page: pageQueryValue(nextPage) })}
         />
       </section>
       <AccountAccessDialog user={selectedAccount} onClose={closeAccessDialog} onUpdated={updateAccount} />

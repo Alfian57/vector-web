@@ -143,15 +143,20 @@ describe("P0.3 report verification, PostGIS clustering, and radar trends", () =>
     // PPL queue filter checks
     const pendingList = (await (await officer.get("/api/reports?scope=ppl&status=pending")).json()) as {
       reports: Report[];
+      totalReports?: number;
     };
     expect(pendingList.reports.map((r) => r.id).sort()).toEqual([pendingId, verifiedUnknownAttempt].sort());
+    expect(pendingList.totalReports).toBe(2);
+    expect(await (await farmer.get("/api/reports?status=pending")).json()).not.toHaveProperty("totalReports");
 
     const verifiedTungroList = (await (
       await officer.get("/api/reports?scope=ppl&status=verified&finding=tungro")
     ).json()) as {
       reports: Report[];
+      totalReports?: number;
     };
     expect(verifiedTungroList.reports).toHaveLength(1);
+    expect(verifiedTungroList.totalReports).toBe(1);
     expect(verifiedTungroList.reports[0]).toMatchObject({
       id: verifiedTungroJatisari,
       districtId: jatisari,
