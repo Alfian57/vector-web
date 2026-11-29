@@ -85,7 +85,7 @@ test("mobile offline reporting, private photos, live review and area alerts", as
     expect(deniedDashboard.status()).toBe(307);
     expect(new URL(deniedDashboard.headers().location, baseURL).searchParams.get("notice")).toBe("ppl-required");
     await officerPage.goto("/ppl");
-    await expect(officerPage.getByText("Terhubung langsung")).toBeVisible();
+    await expect(officerPage.getByRole("banner").getByText("Daring", { exact: true })).toBeVisible();
     await officerPage
       .getByRole("navigation", { name: "Navigasi PPL" })
       .getByRole("link", { name: "Antrean laporan" })

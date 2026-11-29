@@ -14,11 +14,20 @@ export function AllocationFields({
   allocation?: AidAllocation;
   delivered?: number;
 }) {
+  const locked = delivered > 0;
+  const districtId = allocation?.districtId ?? "";
+
   return (
     <>
       <label>
         <FieldLabel required>Kecamatan penerima</FieldLabel>
-        <select name="districtId" defaultValue={allocation?.districtId ?? ""} required>
+        <select
+          key={`${allocation?.id ?? "new"}-${districts.length > 0 ? "ready" : "loading"}`}
+          name="districtId"
+          defaultValue={districtId}
+          required
+          disabled={locked}
+        >
           <option value="" disabled>
             Pilih kecamatan
           </option>
@@ -28,6 +37,7 @@ export function AllocationFields({
             </option>
           ))}
         </select>
+        {locked && <input type="hidden" name="districtId" value={districtId} />}
       </label>
       <label>
         <FieldLabel required>Nama barang</FieldLabel>
@@ -37,13 +47,21 @@ export function AllocationFields({
           placeholder="Contoh: Perangkap kuning"
           maxLength={100}
           required
+          readOnly={locked}
         />
       </label>
       <div className={tw("form-two")}>
         <AidQuantity min={Math.max(1, delivered)} value={allocation?.quantity} />
         <label>
           <FieldLabel required>Satuan</FieldLabel>
-          <input name="unit" defaultValue={allocation?.unit} placeholder="Contoh: lembar" required maxLength={30} />
+          <input
+            name="unit"
+            defaultValue={allocation?.unit}
+            placeholder="Contoh: lembar"
+            required
+            maxLength={30}
+            readOnly={locked}
+          />
         </label>
       </div>
     </>
