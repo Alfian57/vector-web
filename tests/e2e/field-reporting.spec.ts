@@ -205,7 +205,7 @@ test("mobile offline reporting, private photos, live review and area alerts", as
     await mobilePage.getByLabel("Bujur").fill(String(point.longitude));
     await mobilePage.getByLabel("Catatan gejala").fill("Laporan offline");
     await mobilePage.getByRole("button", { name: "Simpan laporan" }).click();
-    await expect(mobilePage.getByText("Menunggu sinkronisasi")).toBeVisible();
+    await expect(offlineReportDialog).toBeHidden();
     await expect(mobilePage).toHaveURL(/\/radar\/reports(?:\?|$)/);
     const queuedId = await mobilePage.evaluate(
       () =>
@@ -234,18 +234,28 @@ test("mobile offline reporting, private photos, live review and area alerts", as
         }),
     );
     await mobilePage.reload();
-    await mobilePage.getByRole("link", { name: "Perbaiki", exact: true }).click();
+    await mobilePage.getByRole("button", { name: /Buka antrean perangkat/ }).click();
+    const queueTable = mobilePage.getByRole("table", { name: "Antrean perangkat" });
+    await expect(queueTable.getByText("Menunggu sinkronisasi")).toBeVisible();
+    await mobilePage.getByRole("link", { name: "Perbaiki laporan", exact: true }).click();
     await expect(mobilePage).toHaveURL(`/radar/reports/${queuedId}/edit`);
     await mobilePage.reload();
     await expect(mobilePage.getByLabel("Catatan gejala")).toHaveValue("Laporan offline");
     await mobilePage.getByLabel("Catatan gejala").fill("Laporan offline diperbaiki");
     await mobilePage.getByRole("button", { name: "Simpan laporan" }).click();
+    await expect(mobilePage).toHaveURL(/\/radar\/reports\?notice=report-saved$/);
+    await mobilePage.getByRole("button", { name: /Buka antrean perangkat/ }).click();
     await expect(
       mobilePage.getByRole("table", { name: "Antrean perangkat" }).getByText("Menunggu sinkronisasi"),
     ).toBeVisible();
+    await mobilePage.getByRole("button", { name: "Tutup antrean perangkat" }).click();
     await mobilePage.reload();
     await mobilePage.getByRole("link", { name: "Laporan", exact: true }).click();
-    await expect(mobilePage.getByText("Menunggu sinkronisasi")).toBeVisible();
+    await mobilePage.getByRole("button", { name: /Buka antrean perangkat/ }).click();
+    await expect(
+      mobilePage.getByRole("table", { name: "Antrean perangkat" }).getByText("Menunggu sinkronisasi"),
+    ).toBeVisible();
+    await mobilePage.getByRole("button", { name: "Tutup antrean perangkat" }).click();
     await expect(mobilePage.getByText("Riwayat laporan terkirim tersedia saat perangkat terhubung.")).toBeVisible();
     await expect(mobilePage.getByText("Memuat laporan…")).toBeHidden();
 
@@ -278,10 +288,14 @@ test("mobile offline reporting, private photos, live review and area alerts", as
     }
 
     await loginInBrowser(phones[1]);
+    await mobilePage.getByRole("button", { name: /Buka antrean perangkat/ }).click();
     await expect(mobilePage.getByText("Antrean kosong.")).toBeVisible();
-    await expect(mobilePage.getByText("Menunggu sinkronisasi")).toBeHidden();
+    await expect(mobilePage.getByRole("table", { name: "Antrean perangkat" })).toHaveCount(0);
+    await mobilePage.getByRole("button", { name: "Tutup antrean perangkat" }).click();
     await loginInBrowser(phones[0]);
+    await mobilePage.getByRole("button", { name: /Buka antrean perangkat/ }).click();
     await expect(mobilePage.getByText("Antrean kosong.")).toBeVisible({ timeout: 25_000 });
+    await mobilePage.getByRole("button", { name: "Tutup antrean perangkat" }).click();
     await expect(officerPage.getByRole("link", { name: `Tinjau Belum diketahui di ${point.name}` })).toBeVisible({
       timeout: 12_000,
     });
