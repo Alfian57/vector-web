@@ -198,8 +198,9 @@ test("mobile offline reporting, private photos, live review and area alerts", as
       });
     });
     await mobilePage.getByRole("button", { name: "Gunakan GPS" }).click();
-    await expect(mobilePage.getByText("Lokasi belum ditemukan. Pilih pin atau isi koordinat.")).toBeVisible();
-    await mobilePage.getByRole("button", { name: "Pilih pin di peta" }).click();
+    await expect(
+      mobilePage.getByText("Lokasi belum ditemukan. Pilih titik di peta atau isi koordinat."),
+    ).toBeVisible();
     await mobilePage.locator(".map-picker canvas").click({ position: { x: 150, y: 130 } });
     await expect(mobilePage.getByLabel("Lintang")).not.toHaveValue("");
     await mobilePage.getByLabel("Lintang").fill(String(point.latitude));

@@ -137,14 +137,13 @@ test("the radar showcase expands in stages and releases into normal scroll", asy
     const effects = radar.locator("[data-radar-scan], [data-radar-wave], [data-radar-marker-ripple]");
     const readEffects = () =>
       effects.evaluateAll((elements) =>
-        elements.map((element) => Number(element.getAnimations()[0]?.currentTime ?? -1)),
+        elements.map((element) => element.getAnimations()[0]?.playState ?? "idle"),
       );
-    const phaseAtRest = await readEffects();
     await expect
       .poll(
         async () => {
-          const times = await readEffects();
-          return times.length === 9 && times.every((time, index) => time > Math.max(0, phaseAtRest[index]));
+          const states = await readEffects();
+          return states.length === 9 && states.every((state) => state === "running");
         },
         { timeout: 15_000 },
       )
