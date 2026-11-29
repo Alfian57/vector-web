@@ -323,6 +323,11 @@ test("mobile offline reporting, private photos, live review and area alerts", as
     await expect(mobilePage.getByText("Antrean kosong.")).toBeVisible();
     await expect(mobilePage.getByRole("table", { name: "Antrean perangkat" })).toHaveCount(0);
     await mobilePage.getByRole("button", { name: "Tutup antrean perangkat" }).click();
+    await mobilePage.getByRole("button", { name: "Akun Petani lain, Petani" }).click();
+    await mobilePage.getByRole("region", { name: "Menu akun" }).getByRole("button", { name: "Keluar" }).click();
+    const signOutConfirmation = mobilePage.getByRole("alertdialog", { name: "Keluar dari VECTOR?" });
+    await signOutConfirmation.getByRole("button", { name: "Ya, keluar" }).click();
+    await expect(mobilePage).toHaveURL(/\/masuk$/);
     await loginInBrowser(phones[0]);
     await mobilePage.getByRole("button", { name: /Buka antrean perangkat/ }).click();
     await expect(mobilePage.getByText("Antrean kosong.")).toBeVisible({ timeout: 25_000 });
