@@ -69,8 +69,13 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
 test("the loading screen stays dismissed during client navigation", async ({ page }) => {
   await page.goto("/edukasi");
   await expect(page.locator("[data-page-loader]")).toHaveCount(0);
-  await page.getByRole("link", { name: "Baca panduan", exact: true }).first().click();
-  await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toContainText("Susun laporan");
+  const article = page.getByRole("article").first();
+  const title = await article.getByRole("heading", { level: 2 }).innerText();
+  const articleLink = article.getByRole("link", { name: "Baca panduan", exact: true });
+  const href = await articleLink.getAttribute("href");
+  await articleLink.click();
+  await expect(page).toHaveURL(new URL(href!, page.url()).href);
+  await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toHaveText(title, { timeout: 20_000 });
   await expect(page.locator("[data-page-loader]")).toHaveCount(0);
   await page.getByRole("link", { name: "Semua panduan", exact: true }).click();
   await expect(page.getByRole("searchbox", { name: "Cari panduan", exact: true })).toBeVisible();

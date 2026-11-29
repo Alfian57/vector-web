@@ -1,7 +1,8 @@
 import Image from "next/image";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { connection } from "next/server";
-import { ArrowLeft, ArrowRight, BookOpen, Search, UserRound, X } from "lucide-react";
+import { ArrowRight, BookOpen, Search, UserRound, X } from "lucide-react";
 import { headers } from "next/headers";
 import { listPublishedArticles } from "@/lib/server/education";
 import { educationArticlePath, educationPath } from "@/lib/routes";
@@ -9,26 +10,65 @@ import { getAccount } from "@/lib/server/auth";
 import { recordPageView } from "@/lib/server/activity-log";
 import { educationCategoryVisual, EducationBackdrop, EducationFooter, EducationHeader } from "./education-frame";
 import styles from "./education.module.css";
+import { paginationPageNumbers } from "@/lib/pagination";
+import { Pagination } from "@/app/_components/pagination";
+import { pageQueryValue, parsePageIndex } from "@/lib/query-state";
 
 export async function EducationContent({ searchParams }: Pick<PageProps<"/edukasi">, "searchParams">) {
   await connection();
   const account = await getAccount(await headers()).catch(() => null);
-  await recordPageView(account, educationPath);
   const query = await searchParams;
   const params = new URLSearchParams();
-  const search = typeof query.q === "string" ? query.q : "";
-  const category = typeof query.category === "string" ? query.category : "";
-  const currentPage =
-    typeof query.page === "string" && Number.isSafeInteger(Number(query.page)) ? Number(query.page) : 0;
+  const rawSearch = typeof query.q === "string" ? query.q : "";
+  const rawCategory = typeof query.category === "string" ? query.category : "";
+  const search = rawSearch.trim().slice(0, 100);
+  const category = rawCategory.trim().slice(0, 50);
+  const rawPage = typeof query.page === "string" ? query.page : null;
+  const requestedPage = parsePageIndex(rawPage);
   if (search) params.set("q", search);
   if (category) params.set("category", category);
-  if (currentPage > 0) params.set("page", String(currentPage));
-  const { entries, hasMore } = await listPublishedArticles(params);
-  const nextParams = new URLSearchParams(params);
-  nextParams.set("page", String(currentPage + 1));
-  const previousParams = new URLSearchParams(params);
-  if (currentPage <= 1) previousParams.delete("page");
-  else previousParams.set("page", String(currentPage - 1));
+  if (requestedPage > 0) params.set("page", String(requestedPage));
+  const firstPage = await listPublishedArticles(params);
+  const currentPageCount = firstPage.totalPages ?? 0;
+  const currentPage = currentPageCount > 0 ? Math.min(requestedPage, currentPageCount - 1) : 0;
+  const canonicalPage = pageQueryValue(currentPage);
+  const routeParams = new URLSearchParams();
+  const originalParams = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) {
+    if (typeof value === "string") originalParams.set(key, value);
+    else if (value !== undefined) {
+      for (const entry of value) originalParams.append(key, entry);
+    }
+
+    if (key === "q") {
+      if (search) routeParams.set("q", search);
+    } else if (key === "category") {
+      if (category) routeParams.set("category", category);
+    } else if (key === "page") {
+      if (canonicalPage) routeParams.set("page", canonicalPage);
+    } else if (typeof value === "string") {
+      routeParams.set(key, value);
+    } else if (value !== undefined) {
+      for (const entry of value) routeParams.append(key, entry);
+    }
+  }
+  if (!Object.prototype.hasOwnProperty.call(query, "q") && search) routeParams.set("q", search);
+  if (!Object.prototype.hasOwnProperty.call(query, "category") && category) routeParams.set("category", category);
+  if (!Object.prototype.hasOwnProperty.call(query, "page") && canonicalPage) routeParams.set("page", canonicalPage);
+  if (routeParams.toString() !== originalParams.toString()) {
+    const canonicalQuery = routeParams.toString();
+    redirect(canonicalQuery ? `${educationPath}?${canonicalQuery}` : educationPath);
+  }
+  await recordPageView(account, educationPath);
+  const { entries, hasMore, totalPages } = firstPage;
+  const pageHrefs = paginationPageNumbers(currentPage, totalPages, hasMore).map((pageIndex) => {
+    const pageParams = new URLSearchParams(routeParams);
+    const pageValue = pageQueryValue(pageIndex);
+    if (pageValue) pageParams.set("page", pageValue);
+    else pageParams.delete("page");
+    const queryString = pageParams.toString();
+    return { page: pageIndex, href: queryString ? `${educationPath}?${queryString}` : educationPath };
+  });
 
   return (
     <div className={styles.page}>
@@ -83,7 +123,7 @@ export async function EducationContent({ searchParams }: Pick<PageProps<"/edukas
                         </footer>
                       </div>
                       <div className={styles.cardArt} aria-hidden="true">
-                        <Image src={image} alt="" fill unoptimized sizes="(min-width: 1200px) 265px, (min-width: 800px) 24vw, 45vw" />
+                        <Image src={article.thumbnailSrc ?? image} alt="" fill unoptimized sizes="(min-width: 1200px) 265px, (min-width: 800px) 24vw, 45vw" />
                       </div>
                     </article>
                   );
@@ -98,12 +138,14 @@ export async function EducationContent({ searchParams }: Pick<PageProps<"/edukas
               <Link href={educationPath}>Lihat semua panduan <ArrowRight size={17} aria-hidden="true" /></Link>
             </section>
           )}
-          {(currentPage > 0 || hasMore) && (
-            <nav className={styles.pagination} aria-label="Halaman panduan">
-              {currentPage > 0 && <Link href={`${educationPath}?${previousParams}`}><ArrowLeft size={16} aria-hidden="true" /> Artikel sebelumnya</Link>}
-              {hasMore && <Link href={`${educationPath}?${nextParams}`}>Artikel berikutnya <ArrowRight size={16} aria-hidden="true" /></Link>}
-            </nav>
-          )}
+          <Pagination
+            label="Halaman panduan"
+            page={currentPage}
+            hasNext={hasMore}
+            totalPages={totalPages}
+            pageHrefs={pageHrefs}
+            className="dashboard-pagination--standalone"
+          />
         </main>
         <EducationFooter />
       </div>

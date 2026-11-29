@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { cacheLife } from "next/cache";
 import { ArrowRight, BookOpen, ChevronDown, ExternalLink, MapPin, Network } from "lucide-react";
-import { educationPath, radarPath, radarSectionPath } from "@/lib/routes";
+import { educationPath, radarPath, radarPlotsPath, radarReportsPath } from "@/lib/routes";
 import { Brand } from "./brand";
 import { LandingActivities } from "./landing-activities";
 import { LandingArticles } from "./landing-articles";
@@ -19,12 +19,12 @@ const features = [
   {
     art: "report", title: "Laporan tanpa sinyal",
     description: "Simpan temuan di perangkat saat offline, lalu kirim ketika koneksi kembali.",
-    href: radarSectionPath("create"),
+    href: `${radarReportsPath}#buat-laporan`,
   },
   {
     art: "alert", title: "Peringatan petak",
     description: "Dapatkan kabar ketika muncul klaster temuan di kecamatan yang Anda pantau.",
-    href: radarSectionPath("alerts"),
+    href: radarPlotsPath,
   },
 ] satisfies Array<{ art: FeatureArtName; title: string; description: string; href: string }>;
 

@@ -3,6 +3,7 @@ import { Geist } from "next/font/google";
 import "./globals.css";
 import { RegisterServiceWorker } from "./_components/register-service-worker";
 import { PageLoadingScreen } from "./_components/page-loading-screen";
+import { ToastProvider } from "./_components/toast";
 import { tw } from "@/lib/tw";
 
 const geist = Geist({ variable: "--font-geist-sans", subsets: ["latin"], display: "swap" });
@@ -28,7 +29,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="id" className={tw(geist.variable)}>
       <body>
         <PageLoadingScreen />
-        {children}
+        <ToastProvider>{children}</ToastProvider>
         <RegisterServiceWorker />
       </body>
     </html>

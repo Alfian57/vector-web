@@ -1,4 +1,4 @@
-import type { AccountRole, AdminOverview, AdminSearchResults, EducationStatus } from "@/lib/domain";
+import type { AccountRole, AdminOverview, AdminSearchResults, EducationStatus, ObservedWeek } from "@/lib/domain";
 import { db } from "./db";
 
 const searchResultLimit = 5;
@@ -45,6 +45,36 @@ export async function adminOverview(): Promise<AdminOverview> {
     push: { pending: push[0]?.pending ?? 0, failed: push[0]?.failed ?? 0 },
     weatherFetchedAt: weather?.fetchedAt.toISOString() ?? null,
   };
+}
+
+export async function adminReportTrend(asOf = new Date()): Promise<ObservedWeek[]> {
+  return db().$queryRaw<ObservedWeek[]>`
+    WITH bounds AS (
+      SELECT (${asOf}::timestamptz AT TIME ZONE 'Asia/Jakarta')::date - 27 AS first_day
+    ), counts AS (
+      SELECT ((r.submitted_at AT TIME ZONE 'Asia/Jakarta')::date - b.first_day) / 7 AS bucket,
+        count(*)::int AS count
+      FROM reports r CROSS JOIN bounds b
+      WHERE r.submitted_at >= (b.first_day::timestamp AT TIME ZONE 'Asia/Jakarta')
+        AND r.submitted_at <= ${asOf}::timestamptz
+      GROUP BY 1
+    )
+    SELECT to_char(b.first_day + week.bucket * 7, 'YYYY-MM-DD') AS "startOn",
+      to_char(b.first_day + week.bucket * 7 + 6, 'YYYY-MM-DD') AS "endOn",
+      COALESCE(c.count, 0) AS count
+    FROM bounds b CROSS JOIN generate_series(0, 3) AS week(bucket)
+    LEFT JOIN counts c ON c.bucket = week.bucket
+    ORDER BY week.bucket
+  `;
+}
+
+export async function recentAdminActivity() {
+  return db().activityLog.findMany({
+    where: { category: { not: "page" } },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    take: 5,
+    select: { id: true, category: true, action: true, outcome: true, summary: true, createdAt: true },
+  });
 }
 
 export async function searchAdminData(rawQuery: string): Promise<AdminSearchResults> {

@@ -95,6 +95,7 @@ describe("P1.7 database migrations, legacy upgrade, and demo seed guard", () => 
         "005_whatsapp_accounts",
         "006_education_admin_logs",
         "007_user_avatars",
+        "008_education_thumbnails",
       ]);
 
       const postgisCols = await fresh.$queryRaw<{ table_name: string; column_name: string; udt_name: string }[]>`
@@ -198,8 +199,8 @@ describe("P1.7 database migrations, legacy upgrade, and demo seed guard", () => 
         "005_whatsapp_accounts",
         "006_education_admin_logs",
         "007_user_avatars",
+        "008_education_thumbnails",
       ]);
-
       // Verify legacy data preserved and backfilled cleanly
       expect(await legacy.district.count()).toBe(30);
       const preservedUser = await legacy.user.findUniqueOrThrow({ where: { id: legacyUserId } });

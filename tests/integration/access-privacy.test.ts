@@ -38,13 +38,30 @@ describe("P0.1 access control and cross-account privacy", () => {
     expect(radarAlerts.status).toBe(307);
     const alertsNext = new URL(radarAlerts.headers.get("location") ?? "", baseUrl());
     expect(alertsNext.pathname).toBe("/masuk");
-    expect(alertsNext.searchParams.get("next")).toBe("/radar?view=alerts");
+    expect(alertsNext.searchParams.get("next")).toBe("/radar");
 
     const ppl = await visitor.get("/ppl");
     expect(ppl.status).toBe(307);
     const pplNext = new URL(ppl.headers.get("location") ?? "", baseUrl());
     expect(pplNext.pathname).toBe("/masuk");
     expect(pplNext.searchParams.get("next")).toBe("/ppl");
+
+    for (const path of [
+      "/radar/reports",
+      `/radar/reports/${sampleUuid}/edit`,
+      "/radar/plots",
+      `/ppl/reports/${sampleUuid}?status=verified&page=2`,
+      "/ppl/follow-ups/broadcast",
+      `/ppl/aid-allocations/${sampleUuid}`,
+      `/admin/education/${sampleUuid}/edit`,
+      "/admin/accounts",
+    ]) {
+      const result = await visitor.get(path);
+      expect(result.status).toBe(307);
+      const target = new URL(result.headers.get("location") ?? "", baseUrl());
+      expect(target.pathname).toBe("/masuk");
+      expect(target.searchParams.get("next")).toBe(path);
+    }
 
     const sessionRes = await visitor.get("/api/session");
     expect(sessionRes.status).toBe(200);
@@ -138,7 +155,7 @@ describe("P0.1 access control and cross-account privacy", () => {
 
     const farmerSearchResponse = await farmerA.get("/api/search?q=rahasia%20Petani%20A");
     const farmerSearch = (await farmerSearchResponse.json()) as { entries: { id: string; kind: string }[] };
-    expect(farmerSearch.entries).toContainEqual({ id: reportId, kind: "report" });
+    expect(farmerSearch.entries).toContainEqual(expect.objectContaining({ id: reportId, kind: "report" }));
     const otherFarmerSearchResponse = await farmerB.get("/api/search?q=rahasia%20Petani%20A");
     const otherFarmerSearch = (await otherFarmerSearchResponse.json()) as { entries: { id: string; kind: string }[] };
     expect(otherFarmerSearch.entries.filter((entry) => entry.kind === "report")).toEqual([]);
@@ -146,7 +163,7 @@ describe("P0.1 access control and cross-account privacy", () => {
     const officerReportSearch = (await officerReportSearchResponse.json()) as {
       entries: { id: string; kind: string }[];
     };
-    expect(officerReportSearch.entries).toContainEqual({ id: reportId, kind: "report" });
+    expect(officerReportSearch.entries).toContainEqual(expect.objectContaining({ id: reportId, kind: "report" }));
 
     const officerOperationsResponse = await officer.get("/api/search?q=Catatan%20operasional%20PPL%20rahasia%20khusus");
     const officerOperationsSearch = (await officerOperationsResponse.json()) as {
@@ -171,7 +188,7 @@ describe("P0.1 access control and cross-account privacy", () => {
 
     const plotSearchResponse = await farmerA.get("/api/search?q=Petak%20A");
     const plotSearch = (await plotSearchResponse.json()) as { entries: { id: string; kind: string }[] };
-    expect(plotSearch.entries).toContainEqual({ id: plotId, kind: "plot" });
+    expect(plotSearch.entries).toContainEqual(expect.objectContaining({ id: plotId, kind: "plot" }));
     const otherPlotSearchResponse = await farmerB.get("/api/search?q=Petak%20A");
     const otherPlotSearch = (await otherPlotSearchResponse.json()) as { entries: { id: string; kind: string }[] };
     expect(otherPlotSearch.entries.filter((entry) => entry.kind === "plot")).toEqual([]);
@@ -219,6 +236,18 @@ describe("P0.1 access control and cross-account privacy", () => {
     expect(await (await farmerA.postJson("/api/push/status", { endpoint })).json()).toEqual({ subscribed: true });
 
     // Farmer redirected from /ppl and gets 403 on all PPL APIs
+    const privateReportPage = await farmerA.get(`/ppl/reports/${reportId}`);
+    expect(privateReportPage.status).toBe(307);
+    expect(privateReportPage.headers.get("location")).toContain("/radar?notice=ppl-required");
+
+    const privateAdminPage = await officer.get("/admin/education/create");
+    expect(privateAdminPage.status).toBe(307);
+    expect(privateAdminPage.headers.get("location")).toContain("/radar?notice=admin-required");
+
+    const legacy = await farmerA.get("/radar?view=reports&page=1");
+    expect(legacy.status).toBe(307);
+    expect(legacy.headers.get("location")).toContain("/radar/reports?page=1");
+
     const farmerPplPage = await farmerA.get("/ppl");
     expect(farmerPplPage.status).toBe(307);
     expect(farmerPplPage.headers.get("location")).toContain("/radar?notice=ppl-required");
