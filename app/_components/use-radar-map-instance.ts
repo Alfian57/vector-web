@@ -16,9 +16,15 @@ import {
   type DistrictState,
 } from "./radar-style";
 import { updatePopup, type PopupState } from "./radar-map-popup";
+import { radarPointLayer } from "./radar-points";
 
 const protocol = new Protocol();
 let registered = false;
+
+const regionalMapBounds: maplibre.LngLatBoundsLike = [
+  [106.1, -6.95],
+  [108.62, -5.6],
+];
 
 export function useRadarMapInstance({
   container,
@@ -26,14 +32,16 @@ export function useRadarMapInstance({
   tileUrl,
   offlineMap,
   onPick,
-  fitDistricts,
+  fullscreenFrame,
+  onPointsPicked,
 }: {
   container: RefObject<HTMLDivElement | null>;
   summaries: readonly DistrictSummary[] | undefined;
   tileUrl: string | undefined;
   offlineMap: OfflineMap | undefined;
   onPick: ((point: Position) => void) | undefined;
-  fitDistricts: boolean | undefined;
+  fullscreenFrame?: RefObject<HTMLDivElement | null>;
+  onPointsPicked: (ids: string[]) => void;
 }) {
   const map = useRef<maplibre.Map | null>(null);
   const localStyle = useRef<StyleSpecification | null>(null);
@@ -51,18 +59,22 @@ export function useRadarMapInstance({
   useEffect(() => {
     const element = container.current;
     if (!element) return;
+    const frame = fullscreenFrame?.current;
     if (!registered) {
       maplibre.setWorkerUrl(`/maplibre-worker.mjs?v=${maplibre.getVersion()}`);
       maplibre.addProtocol("pmtiles", protocol.tile);
       registered = true;
     }
-    let sourceUrl = tileUrl ? new URL(tileUrl, location.origin).href : undefined;
+    let archive: PMTiles | undefined;
     if (offlineMap) {
       const fileName = `karawang-${offlineMap.version}.pmtiles`;
-      sourceUrl = fileName;
-      protocol.add(new PMTiles(new FileSource(new File([offlineMap.file], fileName))));
+      archive = protocol.get(fileName) ?? new PMTiles(new FileSource(new File([offlineMap.file], fileName)));
+    } else if (tileUrl) {
+      const url = new URL(tileUrl, location.origin).href;
+      archive = protocol.get(url) ?? new PMTiles(url);
     }
-    const fallbackStyle = localRadarStyle(sourceUrl);
+    if (archive) protocol.add(archive);
+    const fallbackStyle = localRadarStyle(archive?.source.getKey());
     localStyle.current = fallbackStyle;
     usingProvider.current = false;
 
@@ -74,20 +86,16 @@ export function useRadarMapInstance({
         bounds: mapBounds,
         fitBoundsOptions: { padding: 18 },
         locale: {
+          "FullscreenControl.Enter": "Tampilkan peta layar penuh",
+          "FullscreenControl.Exit": "Keluar dari layar penuh",
           "NavigationControl.ZoomIn": "Perbesar peta",
           "NavigationControl.ZoomOut": "Perkecil peta",
           "Popup.CloseButton": "Tutup ringkasan",
         },
-        // A wide overview needs more horizontal room to fit every district.
-        maxBounds: fitDistricts
-          ? [
-              [105.9, -7.05],
-              [108.8, -5.45],
-            ]
-          : [
-              [106.63, -6.93],
-              [108.05, -5.55],
-            ],
+        maxBounds: regionalMapBounds,
+        maxPitch: 0,
+        dragRotate: false,
+        touchPitch: false,
         fadeDuration: 0,
       });
     } catch {
@@ -96,17 +104,55 @@ export function useRadarMapInstance({
     }
 
     map.current = instance;
+    instance.touchZoomRotate.disableRotation();
+    instance.keyboard.disableRotation();
+    if (frame) {
+      instance.addControl(
+        new maplibre.FullscreenControl({ container: frame, pseudo: !document.fullscreenEnabled }),
+        "top-right",
+      );
+    }
     instance.addControl(new maplibre.NavigationControl({ showCompass: false }), "top-right");
     instance.on("load", () => setReady(true));
     instance.on("error", (event) => {
       if ("sourceId" in event && (event.sourceId === localSource || event.sourceId === districtsSource))
         setTileIssue(true);
     });
+    void archive
+      ?.getHeader()
+      .then(({ minLon, minLat, maxLon, maxLat }) => {
+        if (map.current !== instance || !(minLon < maxLon && minLat < maxLat)) return;
+        instance.setMaxBounds([
+          [minLon, minLat],
+          [maxLon, maxLat],
+        ]);
+      })
+      .catch(() => {
+        // The map source reports archive load failures.
+      });
     instance.on("click", (event) => {
       const { lng, lat } = event.lngLat;
       if (picker.current) {
         picker.current({ longitude: +lng.toFixed(6), latitude: +lat.toFixed(6) });
         return;
+      }
+      if (instance.getLayer(radarPointLayer)) {
+        const { x, y } = event.point;
+        const hits = instance.queryRenderedFeatures(
+          [
+            [x - 4, y - 4],
+            [x + 4, y + 4],
+          ],
+          { layers: [radarPointLayer] },
+        );
+        const ids = [
+          ...new Set(hits.map((hit) => hit.properties.id).filter((id): id is string => typeof id === "string")),
+        ];
+        onPointsPicked(ids);
+        if (ids.length) {
+          popup.current?.popup.remove();
+          return;
+        }
       }
       if (!instance.getLayer(districtFill)) return;
       const feature = instance.queryRenderedFeatures(event.point, { layers: [districtFill] })[0];
@@ -130,13 +176,17 @@ export function useRadarMapInstance({
     });
 
     return () => {
+      if (frame) {
+        frame.classList.remove("maplibregl-pseudo-fullscreen");
+        if (document.fullscreenElement === frame) void document.exitFullscreen().catch(() => {});
+      }
       popup.current?.popup.remove();
       popup.current = null;
       map.current = null;
       localStyle.current = null;
       instance.remove();
     };
-  }, [container, offlineMap, tileUrl, fitDistricts]);
+  }, [container, fullscreenFrame, offlineMap, onPointsPicked, tileUrl]);
 
   return { map, localStyle, usingProvider, popup, currentDistricts, ready, tileIssue, mapIssue };
 }

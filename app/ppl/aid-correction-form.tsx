@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import type { AidAllocation, District } from "@/lib/domain";
 import { AidForm } from "./aid-form";
 import { AllocationFields } from "./allocation-fields";
@@ -8,7 +9,7 @@ import type { AidEdit } from "./aid-correction-types";
 
 export function AidCorrectionForm({
   path,
-  edit,
+  edit: currentEdit,
   allocation,
   districts,
   disabled,
@@ -23,12 +24,16 @@ export function AidCorrectionForm({
   onCancel: () => void;
   onSaved: () => void;
 }) {
+  // Keep the submitted revision tied to the data used to initialize the form.
+  const [edit] = useState(currentEdit);
   const canceling = edit.target === "void-delivery";
   const correction =
     edit.target === "allocation"
       ? { target: edit.target, revision: edit.allocation.revision }
       : { target: edit.target, revision: edit.delivery.revision, deliveryId: edit.delivery.id };
   const note = edit.target === "allocation" ? edit.allocation.note : edit.delivery.note;
+  const currentRevision =
+    currentEdit.target === "allocation" ? currentEdit.allocation.revision : currentEdit.delivery.revision;
 
   return (
     <AidForm
@@ -53,6 +58,9 @@ export function AidCorrectionForm({
             : "Koreksi alokasi tersimpan."
       }
     >
+      {currentRevision !== correction.revision && (
+        <p role="status">Data telah berubah. Buka kembali formulir untuk melihat data terbaru.</p>
+      )}
       {edit.target === "allocation" ? (
         <>
           <p>Kecamatan, barang, dan satuan dapat dikoreksi sebelum penyaluran pertama.</p>
@@ -60,6 +68,7 @@ export function AidCorrectionForm({
             districts={districts}
             allocation={edit.allocation}
             delivered={allocation.deliveredQuantity}
+            locked={allocation.hasDeliveryHistory}
           />
         </>
       ) : canceling ? (

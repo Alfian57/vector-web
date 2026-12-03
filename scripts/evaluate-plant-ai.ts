@@ -1,7 +1,9 @@
+import { createHash } from "node:crypto";
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, extname, join, relative, resolve } from "node:path";
 import { conditionIdsByCrop, cropIds, maxPhotoBytes, type Crop } from "../lib/domain";
 import { inferPlantImage } from "../lib/server/plant-ai";
+import { PlantImageRejected } from "../lib/server/plant-ai-guard";
 
 type Sample = { crop: Crop; condition: string; path: string };
 type PredictionRow = {
@@ -301,18 +303,28 @@ async function main() {
     `Evaluating ${samples.length} images (${perClassLimit ? `limit ${perClassLimit} per class` : "full test split"}) with the server ONNX preprocessing and crop-routing path.`,
   );
   const rows: PredictionRow[] = [];
-  let modelVersion = "";
+  const modelPath = resolve(process.env.PLANT_AI_MODEL_PATH ?? "models/plant-disease/plant_convnext_multihead.onnx");
+  const modelVersion = createHash("sha256")
+    .update(await readFile(modelPath))
+    .digest("hex");
+  let rejected = 0;
   for (const [index, sample] of samples.entries()) {
     const image = await readFile(sample.path);
     if (image.byteLength > maxPhotoBytes) {
       throw new Error(`Foto melebihi batas produksi 1,5 MB: ${relative(datasetRoot, sample.path)}`);
     }
     const startedAt = performance.now();
-    const prediction = await inferPlantImage(image);
+    const prediction = await inferPlantImage(image).catch((error: unknown) => {
+      if (error instanceof PlantImageRejected) {
+        rejected++;
+        return null;
+      }
+      throw error;
+    });
+    if (!prediction) continue;
     const elapsedMs = performance.now() - startedAt;
     if (modelVersion && prediction.modelVersion !== modelVersion)
       throw new Error("Hash model berubah selama evaluasi.");
-    modelVersion = prediction.modelVersion;
     rows.push({
       crop: sample.crop,
       condition: sample.condition,
@@ -334,7 +346,10 @@ async function main() {
     mode: perClassLimit ? "smoke-limited" : "full-test-split",
     perClassLimit: perClassLimit || null,
     generatedAt: new Date().toISOString(),
-    metrics: metrics(rows),
+    rejected,
+    accepted: rows.length,
+    note: "Metrics cover accepted images only; rejected images are reported separately.",
+    metrics: rows.length ? metrics(rows) : null,
   };
   const output = `${JSON.stringify(result, null, 2)}\n`;
   if (outputPath) {

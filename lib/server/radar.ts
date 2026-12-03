@@ -1,4 +1,13 @@
-import { cropLabels, findings, type DistrictSummary, type RadarSnapshot, type Weather } from "@/lib/domain";
+import {
+  cropLabels,
+  findings,
+  radarDemoZoneSchema,
+  type DistrictSummary,
+  type RadarPoint,
+  type RadarSnapshot,
+  type Weather,
+} from "@/lib/domain";
+import { nearbySearchMeters, windMonitoringFindings } from "@/lib/radar-wind";
 import { Prisma } from "../../generated/prisma/client";
 import { db, type DatabaseTransaction } from "./db";
 
@@ -16,20 +25,29 @@ export async function createAlert(
     finding?: string;
     authorId?: string;
     id?: string;
+    surveyId?: string;
+    clarificationId?: string;
+    recipientId?: string;
   },
 ) {
   const [saved] = await client.$queryRaw<{ id: string }[]>`
-    INSERT INTO alerts (district_id, crop, finding, author_id, title, body, request_id)
+    INSERT INTO alerts (district_id, crop, finding, author_id, title, body, request_id, survey_id, clarification_id)
     VALUES (${alert.districtId}, ${alert.crop ?? null}::crop, ${alert.finding ?? null}::finding, ${alert.authorId ?? null},
-      ${alert.title}, ${alert.body}, ${alert.id ?? null}::uuid)
+      ${alert.title}, ${alert.body}, ${alert.id ?? null}::uuid, ${alert.surveyId ?? null}::uuid,
+      ${alert.clarificationId ?? null}::uuid)
     ON CONFLICT (author_id, request_id) DO NOTHING
     RETURNING id
   `;
   if (!saved) return false;
-  await client.$executeRaw`
-    INSERT INTO alert_recipients (alert_id, owner_id)
-    SELECT DISTINCT ${saved.id}::uuid, owner_id FROM plots WHERE district_id = ${alert.districtId}
-  `;
+  if (alert.recipientId) {
+    await client.alertRecipient.create({ data: { alertId: saved.id, ownerId: alert.recipientId } });
+  } else {
+    await client.$executeRaw`
+      INSERT INTO alert_recipients (alert_id, owner_id)
+      SELECT DISTINCT ${saved.id}::uuid, p.owner_id FROM plots p JOIN "user" u ON u.id = p.owner_id
+      WHERE p.district_id = ${alert.districtId} AND u.role = 'farmer' AND NOT u.banned
+    `;
+  }
   await client.$executeRaw`
     INSERT INTO push_jobs (alert_id, endpoint, owner_id)
     SELECT a.alert_id, s.endpoint, s.owner_id
@@ -40,6 +58,59 @@ export async function createAlert(
 }
 
 const summaryColumns = Prisma.sql`d.id, d.name, c.crop::text AS crop, c.finding::text AS finding, c.count, c.clustered`;
+
+const activeRadarReport = Prisma.sql`
+  status = 'verified' AND finding NOT IN ('unknown', 'healthy')
+  AND observed_at BETWEEN now() - INTERVAL '7 days' AND now()
+`;
+
+const monitoringRadius = { mild: 150, moderate: 300, severe: 500 } as const;
+const windPairs = Prisma.join(
+  windMonitoringFindings.map(({ crop, finding }) => Prisma.sql`(${crop}::crop, ${finding}::finding)`),
+);
+
+type RadarPointRow = Omit<RadarPoint, "radiusMeters" | "windObservations" | "demoZone"> & {
+  windObservations: NonNullable<RadarPoint["windObservations"]> | null;
+  storedDemoZone: unknown;
+};
+
+export async function radarPoints({ demoOnly = false } = {}): Promise<RadarPoint[]> {
+  const rows = await db().$queryRaw<RadarPointRow[]>`
+    WITH recent AS (
+      SELECT id, district_id, crop, finding, severity, geom, observed_at, demo_zone
+      FROM reports
+      WHERE ${activeRadarReport} ${demoOnly ? Prisma.sql`AND is_demo` : Prisma.empty}
+    ), wind_locations AS (
+      SELECT DISTINCT crop, finding, geom, geom::geography AS location
+      FROM recent
+      WHERE (crop, finding) IN (${windPairs})
+    )
+    SELECT r.id, r.district_id AS "districtId", d.name AS "districtName",
+      r.crop::text, r.finding::text, r.severity::text, r.demo_zone AS "storedDemoZone",
+      ST_X(r.geom) AS longitude, ST_Y(r.geom) AS latitude,
+      CASE WHEN (r.crop, r.finding) IN (${windPairs}) THEN (
+        SELECT jsonb_build_object(
+          'nearbyCount', count(*)::int,
+          'farthestMeters', round(max(ST_Distance(r.geom::geography, w.location)))::int
+        )
+        FROM wind_locations w
+        WHERE w.crop = r.crop AND w.finding = r.finding AND w.geom <> r.geom
+          AND ST_DWithin(r.geom::geography, w.location, ${nearbySearchMeters})
+      ) END AS "windObservations"
+    FROM recent r JOIN districts d ON d.id = r.district_id
+    ORDER BY r.observed_at DESC, r.id
+  `;
+  return rows.map(({ windObservations, storedDemoZone, ...point }) => {
+    const demoZone =
+      windObservations && storedDemoZone ? radarDemoZoneSchema.safeParse(storedDemoZone).data : undefined;
+    return {
+      ...point,
+      radiusMeters: monitoringRadius[point.severity ?? "mild"],
+      ...(windObservations ? { windObservations } : {}),
+      ...(demoZone ? { demoZone } : {}),
+    };
+  });
+}
 
 export async function radarSnapshot(): Promise<RadarSnapshot> {
   const [row] = await db().$queryRaw<RadarSnapshot[]>`
@@ -77,9 +148,7 @@ export async function recomputeRadar(
         ST_ClusterDBSCAN(ST_Transform(geom, 32748), 500, 3)
           OVER (PARTITION BY crop, finding ORDER BY id) AS cluster
       FROM reports
-      WHERE status = 'verified'
-        AND finding NOT IN ('unknown', 'healthy')
-        AND observed_at BETWEEN now() - INTERVAL '7 days' AND now()
+      WHERE ${activeRadarReport}
     )
     SELECT d.id, d.name, r.crop::text AS crop, r.finding::text AS finding,
       count(*)::int AS count, bool_or(cluster IS NOT NULL) AS clustered

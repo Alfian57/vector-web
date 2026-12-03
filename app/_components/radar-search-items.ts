@@ -1,6 +1,5 @@
 import {
   BookOpen,
-  Bell,
   ClipboardList,
   MapPin,
   Megaphone,
@@ -19,7 +18,6 @@ import {
   officerAidPath,
   profilePath,
   radarSectionPath,
-  radarAlertsPath,
 } from "@/lib/routes";
 import type { DashboardSearchItem } from "./use-dashboard-global-search";
 
@@ -27,7 +25,7 @@ export function radarSearchItems(role: Exclude<Account["role"], "admin">) {
   const items: DashboardSearchItem[] = [
     {
       id: "radar",
-      label: "Radar wilayah",
+      label: "Radar",
       description: "Peta temuan hama dan kondisi cuaca",
       keywords: "peta pemantauan kecamatan",
       icon: Radar,
@@ -64,14 +62,6 @@ export function radarSearchItems(role: Exclude<Account["role"], "admin">) {
       keywords: "buat petak pantauan lokasi",
       icon: MapPin,
       href: `${radarSectionPath("plots")}#tambah-petak`,
-    },
-    {
-      id: "alerts",
-      label: "Peringatan",
-      description: "Kabar dan peringatan kecamatan yang Anda pantau",
-      keywords: "notifikasi wilayah pemberitahuan",
-      icon: Bell,
-      href: radarAlertsPath,
     },
     {
       id: "education",

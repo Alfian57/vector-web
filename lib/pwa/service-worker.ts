@@ -2,6 +2,7 @@ import { syncReports, syncTag } from "./sync";
 import { offlineDb } from "./storage";
 import { cacheRadarShellMessage, isNextShellAsset } from "./radar-shell";
 import { homePath, radarPath, radarScreen } from "../routes";
+import { alertInboxChangedMessage } from "./push";
 
 declare const SW_BUILD: string;
 declare const SW_ASSETS: string[];
@@ -34,7 +35,26 @@ const worker = globalThis as typeof globalThis & {
   skipWaiting(): Promise<void>;
   addEventListener(type: string, listener: (event: never) => void): void;
 };
-const cacheName = `vektor-shell-${SW_BUILD}`;
+const cachePrefix = "vektor-shell-";
+const cacheName = `${cachePrefix}${SW_BUILD}`;
+
+async function previousShellCaches() {
+  return (await caches.keys()).filter((name) => name.startsWith(cachePrefix) && name !== cacheName).reverse();
+}
+
+async function matchShell(path: string) {
+  const current = await (await caches.open(cacheName)).match(path);
+  if (current) return current;
+  for (const name of await previousShellCaches()) {
+    const response = await (await caches.open(name)).match(path);
+    if (response) return response;
+  }
+  return undefined;
+}
+
+async function notifyClients(message: string) {
+  for (const client of await worker.clients.matchAll()) client.postMessage(message);
+}
 
 async function cacheRadarPage(response: Response) {
   if (!response.ok || response.redirected || !response.headers.get("Content-Type")?.includes("text/html")) return false;
@@ -55,11 +75,16 @@ worker.addEventListener("install", (event: WorkerEvent) => {
 worker.addEventListener("activate", (event: WorkerEvent) => {
   event.waitUntil(
     (async () => {
-      await Promise.all(
-        (await caches.keys())
-          .filter((name) => name.startsWith("vektor-shell-") && name !== cacheName)
-          .map((name) => caches.delete(name)),
-      );
+      const previous = await previousShellCaches();
+      let retained: string | undefined;
+      for (const name of previous) {
+        if (await (await caches.open(name)).match(radarPath)) {
+          retained = name;
+          break;
+        }
+      }
+      // Keep the last prepared Radar document and its chunks across activation.
+      await Promise.all(previous.filter((name) => name !== retained).map((name) => caches.delete(name)));
       await worker.clients.claim();
     })(),
   );
@@ -119,7 +144,7 @@ worker.addEventListener("fetch", (event: WorkerFetchEvent) => {
             .catch(() => undefined);
           if (!owner) return Response.redirect(new URL(homePath, url.origin), 307);
         }
-        return (await (await caches.open(cacheName)).match(isRadar ? radarPath : url.pathname)) ?? Response.error();
+        return (await matchShell(isRadar ? radarPath : url.pathname)) ?? Response.error();
       }),
     );
   } else if (SW_BUILD === "dev" && isNextShellAsset(url.pathname)) {
@@ -135,20 +160,20 @@ worker.addEventListener("fetch", (event: WorkerFetchEvent) => {
         .catch(() => {}),
     );
     event.respondWith(
-      network.catch(async () => (await (await caches.open(cacheName)).match(url.pathname)) ?? Response.error()),
+      network.catch(async () => (await matchShell(url.pathname)) ?? Response.error()),
     );
-  } else if (SW_ASSETS.includes(url.pathname) && !isShell) {
-    event.respondWith(
-      caches.open(cacheName).then(async (cache) => (await cache.match(url.pathname)) ?? fetch(request)),
-    );
+  } else if (!isShell && (isNextShellAsset(url.pathname) || SW_ASSETS.includes(url.pathname))) {
+    event.respondWith(matchShell(url.pathname).then((response) => response ?? fetch(request)));
   }
 });
 worker.addEventListener("sync", (event: WorkerEvent & { tag: string }) => {
   if (event.tag === syncTag) {
     event.waitUntil(
-      syncReports().finally(async () => {
-        for (const client of await worker.clients.matchAll()) client.postMessage("vektor-queue-changed");
-      }),
+      syncReports()
+        .then(({ waitingForClaim }) => {
+          if (waitingForClaim) throw new Error("Antrean masih digunakan oleh sinkronisasi lain.");
+        })
+        .finally(() => notifyClients("vektor-queue-changed")),
     );
   }
 });
@@ -161,11 +186,14 @@ worker.addEventListener("push", (event: WorkerPushEvent) => {
   }
   const id = data && typeof data === "object" && "id" in data && typeof data.id === "string" ? data.id : "vektor";
   event.waitUntil(
-    worker.registration.showNotification("Peringatan baru dari VECTOR", {
-      body: "Buka kotak masuk untuk melihat peringatan wilayah Anda.",
-      icon: "/icon-192.png",
-      tag: id,
-    }),
+    Promise.all([
+      worker.registration.showNotification("Peringatan baru dari VECTOR", {
+        body: "Buka kotak masuk untuk melihat peringatan wilayah Anda.",
+        icon: "/icon-192.png",
+        tag: id,
+      }),
+      notifyClients(alertInboxChangedMessage).catch(() => {}),
+    ]),
   );
 });
 worker.addEventListener("notificationclick", (event: WorkerNotificationClick) => {

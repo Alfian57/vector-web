@@ -5,6 +5,8 @@ import { json, RequestError } from "../http";
 import { uuid } from "@/lib/domain";
 import type { ApiRouteContext } from "./shared";
 import { pageNumber } from "./shared";
+import { surveyCloseInput, surveyCluster, surveyInput } from "@/lib/surveys";
+import { closeSurvey, createSurvey, findOfficerSurvey, listSurveys } from "../surveys";
 
 export async function handleOfficerApi({
   request,
@@ -14,6 +16,24 @@ export async function handleOfficerApi({
   account,
 }: ApiRouteContext): Promise<Response | null> {
   const [resource, id, action] = segments;
+  if (resource === "ppl" && id === "surveys") {
+    if (account.role !== "officer") throw new RequestError(403, "Hanya PPL yang dapat mengakses.");
+    if (!action && method === "GET") {
+      const districtId = params.get("districtId");
+      const cluster = districtId ? surveyCluster.parse({ districtId, crop: params.get("crop"), finding: params.get("finding") }) : undefined;
+      return json(await listSurveys(pageNumber(params), cluster));
+    }
+    if (!action && method === "POST") {
+      const survey = await createSurvey(account.id, surveyInput.parse(await request.json()));
+      return json({ id: survey.id }, survey.created ? 201 : 200);
+    }
+    if (action && method === "GET") return json(await findOfficerSurvey(uuid.parse(action), pageNumber(params)));
+    if (action && method === "PATCH") {
+      const { note } = surveyCloseInput.parse(await request.json());
+      await closeSurvey(uuid.parse(action), account.id, note);
+      return json({ ok: true });
+    }
+  }
   if (resource === "ppl" && id === "aid-allocations") {
     if (account.role !== "officer") throw new RequestError(403, "Hanya PPL yang dapat mengakses.");
     if (!action && method === "GET") return json(await listAidAllocations(pageNumber(params)));

@@ -256,12 +256,16 @@ export const position = z.object({
   longitude: z.number().gte(-180).lte(180),
   latitude: z.number().gte(-90).lte(90),
 });
+export const reportIdConflictMessage = "ID laporan sudah digunakan.";
+
 export const reportInput = position.extend({
   id: uuid,
   observedAt: z.iso.datetime(),
   crop: cropSchema.default("rice"),
   finding: findLabel,
   notes: note,
+  surveyId: uuid.optional(),
+  plotId: uuid.optional(),
 });
 export const reviewInput = z.discriminatedUnion("status", [
   z.object({
@@ -270,12 +274,13 @@ export const reviewInput = z.discriminatedUnion("status", [
     finding: findLabel.exclude(["unknown"]),
     severity,
     note,
+    evidenceRevision: z.int().nonnegative().optional(),
   }),
-  z.object({ status: z.literal("rejected"), note: note.min(1) }),
+  z.object({ status: z.literal("rejected"), note: note.min(1), evidenceRevision: z.int().nonnegative().optional() }),
 ]);
 const correction = z.object({ revision: z.int().nonnegative(), reason: note.min(1) });
 export const reviewCorrectionInput = reviewInput.and(correction);
-export const plotInput = position.extend({ name: z.string().trim().min(1).max(80) });
+export const plotInput = position.extend({ id: uuid.optional(), name: z.string().trim().min(1).max(80) });
 const districtId = z.string().regex(/^[a-z0-9-]{1,50}$/);
 export const broadcastInput = z.object({
   id: uuid.optional(),
@@ -406,6 +411,10 @@ export type Report = ReportInput & {
   severity: keyof typeof severities | null;
   reviewNote: string | null;
   reviewRevision: number;
+  evidenceRevision?: number;
+  submittedAt?: string;
+  readyForReviewAt?: string;
+  openClarificationId?: string;
   districtId: string;
   districtName: string;
 };
@@ -416,7 +425,19 @@ export type ReviewEntry = Pick<Report, "status" | "finding" | "severity" | "revi
   recordedAt: string;
 };
 export type Plot = Position & { id: string; name: string; districtName: string };
-export type Alert = { id: string; title: string; body: string; createdAt: string; districtName: string; read: boolean };
+export type AlertAction =
+  | { kind: "cluster"; crop: Crop; finding: Finding }
+  | { kind: "survey"; surveyId: string }
+  | { kind: "clarification"; reportId: string };
+export type Alert = {
+  id: string;
+  title: string;
+  body: string;
+  createdAt: string;
+  districtName: string;
+  read: boolean;
+  action?: AlertAction;
+};
 export type FollowUp = z.infer<typeof followUpInput> & { updatedAt: string; districtName: string };
 export type FollowUpEntry = FollowUp & { id: string; author: string };
 export type Page<T> = { entries: T[]; hasMore: boolean; totalPages?: number };
@@ -424,6 +445,7 @@ export type District = { id: string; name: string };
 export type AidAllocation = z.infer<typeof aidAllocationInput> & {
   districtName: string;
   deliveredQuantity: number;
+  hasDeliveryHistory: boolean;
   revision: number;
 };
 export type AidDelivery = z.infer<typeof aidDeliveryInput> & { recordedAt: string; revision: number; voided: boolean };
@@ -449,7 +471,30 @@ export type DistrictSummary = {
   clustered: boolean;
 };
 export type ObservedWeek = { startOn: string; endOn: string; count: number };
-export type RadarSnapshot = { updatedAt: string; summaries: DistrictSummary[]; trend?: ObservedWeek[] };
+export const radarDemoZoneSchema = z.discriminatedUnion("shape", [
+  z.object({ shape: z.literal("circle") }),
+  z.object({
+    shape: z.enum(["oval", "wide", "narrow", "fan"]),
+    towardDegrees: z.number().gte(0).lt(360),
+  }),
+]);
+export type RadarDemoZone = z.infer<typeof radarDemoZoneSchema>;
+export type RadarPoint = Position & {
+  id: string;
+  districtId: string;
+  districtName: string;
+  crop: Crop;
+  finding: Finding;
+  severity: keyof typeof severities | null;
+  radiusMeters: 150 | 300 | 500;
+  windObservations?: { nearbyCount: number; farthestMeters: number | null };
+  demoZone?: RadarDemoZone;
+};
+export type RadarSnapshot = {
+  updatedAt: string;
+  summaries: DistrictSummary[];
+  trend?: ObservedWeek[];
+};
 export type Weather = {
   observedAt: string;
   fetchedAt: string;

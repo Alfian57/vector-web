@@ -4,7 +4,8 @@
   flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 8px 18px;
+  gap: 10px 20px;
+  padding-bottom: 3px;
 }
 
 .dashboard-staff-heading-copy {
@@ -37,13 +38,13 @@
 
 .dashboard-staff-panel-heading {
   justify-content: space-between;
-  padding: 12px 15px;
+  padding: 13px 16px;
   border-bottom: 1px solid var(--line);
 }
 
 .dashboard-theme .dashboard-staff-table-panel {
   overflow: hidden;
-  border-radius: 14px;
+  border-radius: var(--dashboard-panel-radius);
 }
 
 .dashboard-staff-table-panel .dashboard-table-scroll:focus-visible {
@@ -58,7 +59,7 @@
 .dashboard-staff-widgets {
   display: grid;
   min-width: 0;
-  gap: 12px;
+  gap: var(--dashboard-grid-gap);
 }
 
 .dashboard-staff-grid--officer,
@@ -79,11 +80,13 @@
   display: grid;
   min-width: 0;
   align-content: start;
-  gap: 10px;
-  padding: clamp(14px, 1.5vw, 22px);
-  border-radius: 16px;
-  background: var(--dashboard-sage);
-  color: var(--forest);
+  gap: 13px;
+  padding: clamp(16px, 1.75vw, 26px);
+  border-radius: var(--dashboard-feature-radius);
+  background:
+    radial-gradient(ellipse at 77% 38%, #fff7e9b3 0 24%, #fff7e953 24.4% 32%, transparent 32.4%),
+    linear-gradient(131deg, var(--dashboard-peach), #ffecca 62%, #eaf4d4);
+  color: var(--ink);
 }
 
 .dashboard-staff-feature-title {
@@ -94,13 +97,16 @@
 }
 
 .dashboard-theme .dashboard-staff-feature-title h2 {
-  font-family: var(--dashboard-heading);
   font-size: clamp(1.3rem, 1.65vw, 1.65rem);
   line-height: 1.08;
 }
 
 .dashboard-staff-feature-title svg {
+  box-sizing: content-box;
   flex: none;
+  padding: 7px;
+  border-radius: 12px;
+  background: #fff9efb3;
 }
 
 .dashboard-staff-hero-main {
@@ -175,7 +181,7 @@
   display: grid;
   align-self: start;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: 14px;
   background: var(--surface);
 }
 
@@ -213,7 +219,7 @@
 }
 
 .dashboard-theme .dashboard-officer-map {
-  border-radius: 16px;
+  border-radius: var(--dashboard-feature-radius);
 }
 
 .dashboard-officer-map > .dashboard-map-frame {
@@ -242,9 +248,9 @@
 }
 
 .dashboard-field-actions {
-  border-color: #503b2f;
-  background: #46372d;
-  color: #fff7ed;
+  border-color: #d7e680;
+  background: var(--dashboard-lime);
+  color: var(--ink);
 }
 
 .dashboard-field-actions ul,
@@ -253,7 +259,7 @@
 }
 
 .dashboard-field-actions li + li {
-  border-top: 1px solid #766154;
+  margin-block-start: 5px;
 }
 
 .dashboard-field-actions a,
@@ -270,16 +276,18 @@
 
 .dashboard-field-actions a {
   min-height: var(--dashboard-control-size);
-  padding: 3px 5px;
+  padding: 5px 8px;
+  border-radius: 10px;
+  background: #ffffff73;
   color: inherit;
 }
 
 .dashboard-field-actions a:hover {
-  background: #fff7ed1c;
+  background: var(--surface);
 }
 
 .dashboard-theme .dashboard-field-actions a:focus-visible {
-  outline-color: #fff7ed;
+  outline-color: var(--ink);
   outline-offset: -2px;
 }
 
@@ -302,12 +310,18 @@
 .dashboard-admin-hero {
   min-height: 259px;
   grid-template-rows: auto 1fr auto;
-  background: var(--forest);
+  background:
+    radial-gradient(ellipse at 77% 50%, #36536a 0 25%, #36536a73 25.4% 33%, transparent 33.4%),
+    linear-gradient(135deg, #193043, #243e54);
   color: #fff7ed;
 }
 
 .dashboard-admin-hero .dashboard-staff-illustration {
   max-height: 185px;
+}
+
+.dashboard-admin-hero .dashboard-staff-feature-title svg {
+  background: #36536a;
 }
 
 .dashboard-admin-attention,
@@ -321,15 +335,15 @@
 }
 
 .dashboard-admin-checked {
-  color: #dce9dc;
+  color: #cfdee9;
 }
 
 .dashboard-theme .dashboard-admin-trend {
   gap: 15px;
   padding: clamp(14px, 1.5vw, 22px);
   border-color: var(--line);
-  border-radius: 16px;
-  background: var(--dashboard-sage);
+  border-radius: var(--dashboard-feature-radius);
+  background: #eff8f7;
 }
 
 .dashboard-admin-trend ol {
@@ -346,8 +360,8 @@
 }
 
 .dashboard-admin-workload {
-  --workload-surface: var(--dashboard-butter);
-  border-color: #f1e5cc;
+  --workload-surface: #f5facf;
+  border-color: #e0eab6;
   background: var(--workload-surface);
 }
 
@@ -474,7 +488,7 @@
 }
 
 .dashboard-admin-management {
-  background: var(--surface);
+  background: #eef8f5;
 }
 
 .dashboard-admin-management a {
@@ -549,7 +563,7 @@
 
 .dashboard-staff-skeleton {
   display: grid;
-  gap: 12px;
+  gap: var(--dashboard-grid-gap);
 }
 
 .dashboard-staff-skeleton .dashboard-radar-widget > .dashboard-skeleton {

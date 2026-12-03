@@ -1,7 +1,8 @@
 import { chmod, readFile, writeFile } from "node:fs/promises";
 import { generateVAPIDKeys } from "web-push";
 
-const [filename = ".env.local", contact = "mailto:vektor@example.test"] = process.argv.slice(2);
+const filename = ".env";
+const [contact = "mailto:vektor@example.test"] = process.argv.slice(2);
 if (!/^mailto:[^\s@]+@[^\s@]+$/.test(contact))
   throw new Error("Gunakan alamat kontak dalam format mailto:nama@domain.");
 

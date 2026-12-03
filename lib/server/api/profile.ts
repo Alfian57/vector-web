@@ -5,7 +5,7 @@ import {
   saveAccountAvatar,
   updateAccountProfile,
 } from "../profile";
-import { json } from "../http";
+import { checkExpectedAccount, json } from "../http";
 import type { ApiRouteContext } from "./shared";
 
 export async function handleProfileApi({
@@ -16,10 +16,12 @@ export async function handleProfileApi({
   account,
 }: ApiRouteContext): Promise<Response | null> {
   if (endpoint === "profile") {
+    checkExpectedAccount(request, account.id);
     if (method === "GET") return json(await getAccountProfile(account));
     if (method === "PATCH") return json(await updateAccountProfile(account, await request.json()));
   }
   if (segments.length === 2 && endpoint === "profile/avatar") {
+    checkExpectedAccount(request, account.id);
     if (method === "GET") return accountAvatar(account);
     if (method === "POST") return json(await saveAccountAvatar(account, request), 201);
     if (method === "DELETE") return json(await deleteAccountAvatar(account));

@@ -1,7 +1,7 @@
 import { cropSchema, findLabel, isFindingForCrop, normalizeFinding, type Crop, type Finding } from "@/lib/domain";
 
 export type ReportFilters = {
-  status: "" | "pending" | "verified" | "rejected";
+  status: "" | "pending" | "verified" | "rejected" | "needs_info";
   crop: Crop | "";
   finding: Finding | "";
 };

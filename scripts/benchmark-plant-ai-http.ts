@@ -68,9 +68,7 @@ async function signIn(url: URL) {
 
 async function main() {
   if (!baseUrl) {
-    throw new Error(
-      "Set PLANT_AI_BENCH_URL and provide a short-lived session cookie or test account credentials.",
-    );
+    throw new Error("Set PLANT_AI_BENCH_URL and provide a short-lived session cookie or test account credentials.");
   }
   positiveInteger("PLANT_AI_BENCH_ROUNDS", rounds, 10_000);
   positiveInteger("PLANT_AI_BENCH_CONCURRENCY", concurrency, 64);
@@ -82,11 +80,7 @@ async function main() {
   await signIn(url);
   const photo = imagePath
     ? await readFile(imagePath)
-    : await sharp({
-        create: { width: 512, height: 384, channels: 3, background: { r: 49, g: 118, b: 55 } },
-      })
-        .jpeg({ quality: 85 })
-        .toBuffer();
+    : await sharp("public/education/thumbnails/chili-observation.webp").jpeg({ quality: 85 }).toBuffer();
   if (photo.byteLength > maxPhotoBytes) throw new Error("Input benchmark melebihi batas produksi 1,5 MB.");
 
   const first = await sendImage(url, photo);
@@ -103,26 +97,26 @@ async function main() {
   }
   const after = process.memoryUsage();
   const output = {
-        mode: "http-api",
-        endpoint: url.origin + url.pathname,
-        note: "Includes HTTP, multipart, authentication, preprocessing, and inference; excludes network distance outside this client.",
-        modelVersion: first.modelVersion,
-        rounds,
-        concurrency,
-        warmups: warmupRounds,
-        firstRequestMs: first.elapsedMs,
-        meanMs: durations.reduce((sum, value) => sum + value, 0) / durations.length,
-        p50Ms: percentile(durations, 0.5),
-        p95Ms: percentile(durations, 0.95),
-        p99Ms: percentile(durations, 0.99),
-        memoryBytes: {
-          rssBefore: before.rss,
-          rssAfter: after.rss,
-          rssDelta: after.rss - before.rss,
-          heapUsedBefore: before.heapUsed,
-          heapUsedAfter: after.heapUsed,
-        },
-      };
+    mode: "http-api",
+    endpoint: url.origin + url.pathname,
+    note: "Includes HTTP, multipart, authentication, preprocessing, and inference; excludes network distance outside this client.",
+    modelVersion: first.modelVersion,
+    rounds,
+    concurrency,
+    warmups: warmupRounds,
+    firstRequestMs: first.elapsedMs,
+    meanMs: durations.reduce((sum, value) => sum + value, 0) / durations.length,
+    p50Ms: percentile(durations, 0.5),
+    p95Ms: percentile(durations, 0.95),
+    p99Ms: percentile(durations, 0.99),
+    memoryBytes: {
+      rssBefore: before.rss,
+      rssAfter: after.rss,
+      rssDelta: after.rss - before.rss,
+      heapUsedBefore: before.heapUsed,
+      heapUsedAfter: after.heapUsed,
+    },
+  };
   const json = `${JSON.stringify(output, null, 2)}\n`;
   if (process.env.PLANT_AI_BENCH_OUT) {
     const { mkdir, writeFile } = await import("node:fs/promises");

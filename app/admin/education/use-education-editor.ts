@@ -89,7 +89,7 @@ export function useEducationEditor(
     try {
       submission = imageDraft.prepare(
         selected ? "PATCH" : "POST",
-        { title, category, summary, status: nextStatus, content },
+        { title, category, summary, status: nextStatus, content, expectedUpdatedAt: selected?.updatedAt },
         thumbnailSrc,
       );
     } catch (cause) {
@@ -119,8 +119,8 @@ export function useEducationEditor(
         thumbnailSrc: saved.thumbnailSrc,
         status: saved.status,
         author: selected?.author ?? "",
-        updatedAt: new Date().toISOString(),
-        publishedAt: saved.status === "published" ? (selected?.publishedAt ?? new Date().toISOString()) : null,
+        updatedAt: saved.updatedAt,
+        publishedAt: saved.publishedAt,
       };
       setSelected(updated);
       if (thumbnailSrc) imageDraft.discard(thumbnailSrc);

@@ -1,4 +1,5 @@
 import { afterAll, beforeEach, describe, expect, test } from "bun:test";
+import { educationSaveResponseSchema } from "../../lib/api-contracts";
 import type { EducationArticleSummary, Page } from "../../lib/domain";
 import { adminReportTrend, recentAdminActivity } from "../../lib/server/admin-overview";
 import { db } from "../../lib/server/db";
@@ -137,15 +138,16 @@ describe("P1.8 admin access, education publishing, image privacy, and audit logs
     ).toBe(200);
 
     const content = documentWithText("Lakukan pengamatan pada beberapa rumpun dan catat perubahan yang terlihat.");
-    const created = await admin.postJson("/api/admin/education", {
+    const draftInput = {
       title: "Panduan pengamatan uji",
       category: "Pengamatan",
       summary: "Panduan pengamatan untuk menguji akses dan penyuntingan artikel.",
       content,
       status: "draft",
-    });
+    };
+    const created = await admin.postJson("/api/admin/education", draftInput);
     expect(created.status).toBe(201);
-    const draft = (await created.json()) as { id: string; slug: string };
+    const draft = educationSaveResponseSchema.parse(await created.json());
     expect((await visitor.get(`/api/education/${draft.slug}`)).status).toBe(404);
 
     const form = new FormData();
@@ -164,13 +166,20 @@ describe("P1.8 admin access, education publishing, image privacy, and audit logs
       ],
     };
     const published = await admin.patchJson(`/api/admin/education/${draft.id}`, {
-      title: "Panduan pengamatan uji",
-      category: "Pengamatan",
-      summary: "Panduan pengamatan untuk menguji akses dan penyuntingan artikel.",
+      ...draftInput,
       content: publishedContent,
       status: "published",
+      expectedUpdatedAt: draft.updatedAt,
     });
     expect(published.status).toBe(200);
+    const publishedArticle = educationSaveResponseSchema.parse(await published.json());
+    expect(publishedArticle.updatedAt).not.toBe(draft.updatedAt);
+
+    const staleEdit = await admin.patchJson(`/api/admin/education/${draft.id}`, {
+      ...draftInput,
+      expectedUpdatedAt: draft.updatedAt,
+    });
+    expect(staleEdit.status).toBe(409);
     expect((await visitor.get(`/api/education/${draft.slug}`)).status).toBe(200);
     expect((await visitor.get(media.src)).status).toBe(200);
     expect((await visitor.get(`/edukasi/${draft.slug}`)).status).toBe(200);

@@ -38,7 +38,7 @@ export function DashboardNavigation({
   }, []);
 
   return (
-    <nav className={`dashboard-nav${items.length === 3 ? " dashboard-nav--three" : ""}`} aria-label={label}>
+    <nav className={`dashboard-nav${items.length === 3 ? " dashboard-nav--three" : items.length === 5 ? " dashboard-nav--five" : ""}`} aria-label={label}>
       {groups.map(({ label: groupLabel, items: groupItems }, index) => (
         <Fragment key={`${groupLabel}-${index}`}>
           <span className="dashboard-nav-group-label" role="heading" aria-level={2}>
@@ -49,7 +49,6 @@ export function DashboardNavigation({
               key={href}
               href={href}
               aria-label={text}
-              title={text}
               aria-current={(href === root ? pathname === href : isRouteWithin(pathname, href)) ? "page" : undefined}
             >
               <Icon size={20} strokeWidth={1.75} aria-hidden="true" />

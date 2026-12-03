@@ -1,4 +1,7 @@
 import { cropLabels, findings, type Crop, type DistrictSummary, type Finding } from "@/lib/domain";
+import Link from "next/link";
+import { officerSurveyCreatePath } from "@/lib/routes";
+import { tw } from "@/lib/tw";
 import { DataTable } from "../_components/data-table";
 import { DashboardSkeleton, DashboardState } from "../_components/dashboard-state";
 
@@ -57,7 +60,7 @@ export function OfficerClusters({
       {clusters.length ? (
         <DataTable
           label="Kecamatan dengan klaster aktif"
-          columns={["Kecamatan", "Komoditas", "Temuan", { label: "Laporan", numeric: true }]}
+          columns={["Kecamatan", "Komoditas", "Temuan", { label: "Laporan", numeric: true }, "Survei"]}
         >
           {clusters.slice(0, 5).map((cluster) => (
             <tr key={`${cluster.id}-${cluster.crop}`}>
@@ -75,11 +78,21 @@ export function OfficerClusters({
               <td>{cropLabels[cluster.crop]}</td>
               <td>{cluster.findings.map((finding) => findings[finding]).join(", ")}</td>
               <td className="dashboard-table-number">{number.format(cluster.count)}</td>
+              <td>
+                {cluster.findings.map((finding) => (
+                  <div key={finding}>
+                    <Link className={tw("text-link")} href={officerSurveyCreatePath(cluster.id, cluster.crop, finding)}
+                      aria-label={`Buka survei ${findings[finding]} di ${cluster.name}`}>
+                      {cluster.findings.length === 1 ? "Buka survei" : findings[finding]}
+                    </Link>
+                  </div>
+                ))}
+              </td>
             </tr>
           ))}
         </DataTable>
       ) : loading && !available ? (
-        <DashboardSkeleton kind="table" columns={4} rows={2} label="Memuat klaster aktif…" />
+        <DashboardSkeleton kind="table" columns={5} rows={2} label="Memuat klaster aktif…" />
       ) : issue && !available ? (
         <DashboardState
           compact

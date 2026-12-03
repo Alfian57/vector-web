@@ -5,6 +5,7 @@ export class RequestError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    readonly code?: string,
   ) {
     super(message);
   }
@@ -12,6 +13,13 @@ export class RequestError extends Error {
 
 export function json(value: unknown, status = 200) {
   return Response.json(value, { status, headers: { "Cache-Control": "private, no-store" } });
+}
+
+export function checkExpectedAccount(request: Request, accountId?: string) {
+  const expected = request.headers.get("x-vektor-account");
+  if (!expected) return;
+  if (!accountId) throw new RequestError(401, "Sesi telah berakhir. Masuk kembali untuk melanjutkan.");
+  if (expected !== accountId) throw new RequestError(403, "Akun aktif sudah berubah. Buka kembali halaman.");
 }
 
 export async function readBoundedBody(body: ReadableStream<Uint8Array>, limit: number, message: string) {
@@ -40,7 +48,7 @@ export async function handle(run: () => Promise<Response>) {
   try {
     return await run();
   } catch (error) {
-    if (error instanceof RequestError) return json({ message: error.message }, error.status);
+    if (error instanceof RequestError) return json({ message: error.message, code: error.code }, error.status);
     if (error instanceof ZodError || error instanceof SyntaxError) {
       return json({ message: "Data tidak valid. Periksa kembali isian Anda." }, 422);
     }

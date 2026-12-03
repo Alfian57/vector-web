@@ -9,9 +9,9 @@ import { Map } from "../_components/map";
 import { useRadar } from "../_components/use-radar";
 import { useOfficerRevision } from "./officer-shell";
 
-export function useOfficerRadar() {
+export function useOfficerRadar(loadPoints = false) {
   const revision = useOfficerRevision();
-  const data = useRadar();
+  const data = useRadar(true, loadPoints ? "officer-points" : "officer");
   const { refresh } = data;
 
   useEffect(() => {
@@ -32,13 +32,16 @@ export function OfficerMapPanel({
   focusedDistrict,
   onResetFocus,
 }: {
-  data: Pick<ReturnType<typeof useRadar>, "radar" | "radarIssue" | "refresh" | "tiles" | "offlineMap">;
+  data: Pick<
+    ReturnType<typeof useRadar>,
+    "radar" | "radarIssue" | "refresh" | "tiles" | "offlineMap" | "officerPoints" | "pointsIssue" | "weather"
+  >;
   selected?: Report;
   mapRegion?: Ref<HTMLElement>;
   focusedDistrict?: string;
   onResetFocus?: () => void;
 }) {
-  const { radar, radarIssue, refresh, tiles, offlineMap } = data;
+  const { radar, radarIssue, refresh, tiles, offlineMap, officerPoints, pointsIssue, weather } = data;
   const workspace = selected === undefined;
 
   return (
@@ -54,7 +57,11 @@ export function OfficerMapPanel({
       <header className="dashboard-map-heading">
         <div>
           <h2 id="officer-map-title">{workspace ? "Peta Karawang" : "Peta radar"}</h2>
-          <p>{selected ? `Lokasi laporan di ${selected.districtName}` : "Temuan terverifikasi per kecamatan"}</p>
+          <p>
+            {selected
+              ? `Lokasi laporan di ${selected.districtName}`
+              : "Titik laporan terverifikasi dalam tujuh hari terakhir"}
+          </p>
           {workspace && (radar || radarIssue) && (
             <p role="status">
               {radar ? (
@@ -67,10 +74,11 @@ export function OfficerMapPanel({
               )}
             </p>
           )}
+          {workspace && pointsIssue && <p role="status">Titik laporan belum tersedia.</p>}
         </div>
-        {(focusedDistrict || (workspace && radarIssue)) && (
+        {(focusedDistrict || (workspace && (radarIssue || pointsIssue))) && (
           <div className="dashboard-officer-map-status">
-            {workspace && radarIssue && (
+            {workspace && (radarIssue || pointsIssue) && (
               <button className="dashboard-inline-link" type="button" onClick={() => void refresh()}>
                 Coba lagi
               </button>
@@ -91,14 +99,21 @@ export function OfficerMapPanel({
       </header>
       <Map
         summaries={radar?.summaries}
+        points={workspace ? officerPoints : undefined}
+        weather={workspace ? weather : undefined}
         tileUrl={tiles?.url}
         mapTilerKey={tiles?.mapTilerKey}
         offlineMap={offlineMap}
+        allowFullscreen
         selected={selected}
         focusedDistrict={focusedDistrict}
         fitDistricts={workspace}
       />
-      <RadarLegend />
+      <RadarLegend
+        showPoints={workspace && Boolean(officerPoints)}
+        showWind={workspace && officerPoints?.some((point) => point.windObservations && !point.demoZone)}
+        showDemoZones={workspace && officerPoints?.some((point) => point.demoZone)}
+      />
     </section>
   );
 }

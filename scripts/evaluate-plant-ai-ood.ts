@@ -1,8 +1,10 @@
+import { createHash } from "node:crypto";
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, extname, relative, resolve } from "node:path";
 import { mkdir } from "node:fs/promises";
 import { cropIds, maxPhotoBytes, type Crop } from "../lib/domain";
 import { inferPlantImage } from "../lib/server/plant-ai";
+import { PlantImageRejected } from "../lib/server/plant-ai-guard";
 
 const inputRoot = process.env.PLANT_AI_OOD_DATA_DIR?.trim();
 const highConfidence = Number(process.env.PLANT_AI_OOD_HIGH_CONFIDENCE ?? "0.75");
@@ -35,17 +37,27 @@ async function main() {
   const images = await collectImages(root);
   if (!images.length) throw new Error("No JPEG, PNG, or WebP images found in the OOD directory.");
   const rows: Array<{ crop: Crop; cropConfidence: number; conditionConfidence: number; elapsedMs: number }> = [];
-  let modelVersion = "";
+  const modelPath = resolve(process.env.PLANT_AI_MODEL_PATH ?? "models/plant-disease/plant_convnext_multihead.onnx");
+  const modelVersion = createHash("sha256")
+    .update(await readFile(modelPath))
+    .digest("hex");
+  let rejected = 0;
   for (const [index, path] of images.entries()) {
     const image = await readFile(path);
     if (image.byteLength > maxPhotoBytes)
       throw new Error(`Photo exceeds the 1.5 MB production limit: ${relative(root, path)}`);
     const startedAt = performance.now();
-    const prediction = await inferPlantImage(image);
+    const prediction = await inferPlantImage(image).catch((error: unknown) => {
+      if (error instanceof PlantImageRejected) {
+        rejected++;
+        return null;
+      }
+      throw error;
+    });
+    if (!prediction) continue;
     const elapsedMs = performance.now() - startedAt;
     if (modelVersion && modelVersion !== prediction.modelVersion)
       throw new Error("Model hash changed during OOD evaluation.");
-    modelVersion = prediction.modelVersion;
     rows.push({
       crop: prediction.crop.label,
       cropConfidence: prediction.crop.confidence,
@@ -60,17 +72,19 @@ async function main() {
   const result = {
     modelVersion,
     inputRoot: relative(process.cwd(), root) || ".",
-    samples: rows.length,
+    samples: images.length,
+    rejected,
+    accepted: rows.length,
     confidenceThresholdForReview: highConfidence,
-    note: "This reports score distributions on unlabelled out-of-domain images; it does not measure accuracy or provide OOD rejection.",
+    note: "Scores describe accepted images only; rejections are counted separately. This is not an accuracy measurement.",
     predictedCropCounts: cropCounts,
     cropConfidence: {
-      mean: rows.reduce((sum, row) => sum + row.cropConfidence, 0) / rows.length,
+      mean: rows.reduce((sum, row) => sum + row.cropConfidence, 0) / (rows.length || 1),
       quantiles: quantiles(rows.map((row) => row.cropConfidence)),
       atOrAboveThreshold: countAtOrAbove(rows.map((row) => row.cropConfidence)),
     },
     conditionConfidence: {
-      mean: rows.reduce((sum, row) => sum + row.conditionConfidence, 0) / rows.length,
+      mean: rows.reduce((sum, row) => sum + row.conditionConfidence, 0) / (rows.length || 1),
       quantiles: quantiles(rows.map((row) => row.conditionConfidence)),
       atOrAboveThreshold: countAtOrAbove(rows.map((row) => row.conditionConfidence)),
     },

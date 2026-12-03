@@ -1,3 +1,4 @@
+import { MapPin } from "lucide-react";
 import type { ReactNode } from "react";
 
 type TableColumn = string | { label: string; numeric?: boolean };
@@ -15,7 +16,7 @@ export function DataTable({
 }) {
   return (
     <div
-      className="dashboard-table-scroll"
+      className="dashboard-table-scroll dashboard-data-table-frame"
       role="region"
       aria-label={label}
       tabIndex={0}
@@ -36,5 +37,14 @@ export function DataTable({
         <tbody>{children}</tbody>
       </table>
     </div>
+  );
+}
+
+export function DataTableLocation({ name }: { name: string }) {
+  return (
+    <span className="dashboard-table-location">
+      <MapPin size={14} aria-hidden="true" />
+      <span>{name}</span>
+    </span>
   );
 }

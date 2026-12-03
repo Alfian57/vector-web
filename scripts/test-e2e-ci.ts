@@ -35,13 +35,12 @@ const runtimeEnv = {
   FONNTE_TOKEN: "vektor-e2e",
   FONNTE_TEST_URL: "http://127.0.0.1:18080/send",
   E2E_BASE_URL: baseURL,
-  VEKTOR_E2E_SEED: "1",
-  VEKTOR_E2E_SEED_URL: process.env.DATABASE_URL,
+  VEKTOR_TEST_SEED_URL: database.url,
   VAPID_PUBLIC_KEY: vapid.publicKey,
   VAPID_PRIVATE_KEY: vapid.privateKey,
   VAPID_SUBJECT: process.env.VAPID_SUBJECT?.trim() || "mailto:e2e@vektor.invalid",
   PLANT_AI_BENCH_URL: baseURL,
-  PLANT_AI_BENCH_EMAIL: process.env.PLANT_AI_BENCH_EMAIL ?? "gading@gmail.com",
+  PLANT_AI_BENCH_EMAIL: process.env.PLANT_AI_BENCH_EMAIL ?? "petani@gmail.com",
   PLANT_AI_BENCH_PASSWORD: process.env.PLANT_AI_BENCH_PASSWORD ?? "password",
   PLANT_AI_BENCH_ROUNDS: process.env.PLANT_AI_BENCH_ROUNDS ?? "30",
   PLANT_AI_BENCH_CONCURRENCY: process.env.PLANT_AI_BENCH_CONCURRENCY ?? "1",
@@ -96,12 +95,15 @@ try {
   await runChecked([bun, "scripts/seed.ts"], runtimeEnv);
 
   console.log("Starting production Next.js server...");
-  app = Bun.spawn([node, "node_modules/next/dist/bin/next", "start", "--hostname", "127.0.0.1", "-p", String(appPort)], {
-    stdin: "ignore",
-    stdout: "inherit",
-    stderr: "inherit",
-    env: runtimeEnv,
-  });
+  app = Bun.spawn(
+    [node, "node_modules/next/dist/bin/next", "start", "--hostname", "127.0.0.1", "-p", String(appPort)],
+    {
+      stdin: "ignore",
+      stdout: "inherit",
+      stderr: "inherit",
+      env: runtimeEnv,
+    },
+  );
   await waitForServer(baseURL);
 
   if (benchmarkOnly) {

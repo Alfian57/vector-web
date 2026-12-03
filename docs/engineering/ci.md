@@ -23,7 +23,7 @@ Each integration stage can be run through `VEKTOR_TEST_INTEGRATION_STAGE`:
 - `offline`
 - `ai-browser`
 
-The default `all` stage also remains available. Integration setup uses port `55433`, app port `3101`, and database `vektor_test`; the test helper refuses database port `5433`. GitHub E2E runners instead use one PostgreSQL service container per job on runner port `5432`. `scripts/seed.ts` permits demo data in that path only when the exact database URL is passed in `VEKTOR_E2E_SEED_URL` together with `VEKTOR_E2E_SEED=1`.
+The default `all` stage also remains available. Integration setup uses port `55433`, app port `3101`, and database `vektor_test`. The test helper refuses database port `5433`. GitHub E2E runners use one PostgreSQL service container per job on runner port `5432`. The same seeder accepts a disposable loopback database named `vektor_test` when `VEKTOR_TEST_SEED_URL` matches `DATABASE_URL`.
 
 The E2E suite is sharded into four independent Chromium jobs with one Playwright worker each. This keeps each database single-writer and caps runner contention. Playwright traces and test artifacts are uploaded for seven days, and shard elapsed time is added to the GitHub job summary. WebKit only runs the small public-page smoke file; Chromium-specific SwiftShader launch options do not apply there.
 
@@ -31,7 +31,9 @@ The E2E suite is sharded into four independent Chromium jobs with one Playwright
 
 Workflow `.github/workflows/plant-ai-benchmark.yml` is available through `workflow_dispatch`. It builds the app, seeds an isolated PostGIS database, and measures the repository model with both the in-process ONNX runner and authenticated `/api/ai/predict` requests. Defaults use 30 measured rounds, two warmups, and concurrency one. The form allows HTTP concurrency 1, 2, or 4. Results include the model digest, cold/first latency, warm p50/p95/p99, and memory samples; GitHub keeps JSON artifacts for 30 days.
 
-The benchmark uses a synthetic JPEG and a seeded test farmer. It is a repeatable runner comparison, not a target threshold or a claim about field performance. Run the separate field-device and dataset evaluation before changing any acceptance target. See [plant AI testing](plant-ai-testing.md).
+Workflow `.github/workflows/publish-image.yml` is started explicitly with `workflow_dispatch` by the Ansible deployment operator. It publishes `ghcr.io/alfian57/vector-web` to GHCR with `latest` and commit-SHA tags; this workflow builds an image but does not deploy it.
+
+The benchmark uses a bundled plant image and a seeded test farmer. It is a repeatable runner comparison, not a target threshold or a claim about field performance. Run the separate field-device and dataset evaluation before changing any acceptance target. See [plant AI testing](plant-ai-testing.md).
 
 ## Git repository model artifact
 

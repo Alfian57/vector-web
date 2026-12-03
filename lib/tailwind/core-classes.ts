@@ -36,7 +36,7 @@ export const coreClasses = {
   "district-popup": tailwind(
     "[display:grid] [justify-items:start] [gap:4px] [font-family:system-ui,_sans-serif] [line-height:1.4] [&_.tag]:[margin-top:3px] [&_p]:[margin:0] [&_p]:[font-size:.78rem] [&_strong]:[font-size:.94rem]",
   ),
-  embedded: tailwind("[.auth-card_&]:[padding:0]"),
+  embedded: tailwind("embedded [.auth-card_&]:[padding:0]"),
   empty: tailwind("[padding:17px] [font-size:.88rem] [color:var(--muted)] [border-top:1px_solid_var(--line)]"),
   "error-text": tailwind(
     "dashboard-error-text [color:var(--message-color,var(--safety))] [--message-color:var(--safety)] [.list_li_p&]:[--message-color:var(--safety)]",

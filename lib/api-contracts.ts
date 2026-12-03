@@ -7,7 +7,9 @@ import {
   findLabel,
   followUpInput,
   position,
+  radarDemoZoneSchema,
   reportInput,
+  uuid,
 } from "./domain";
 import type {
   Account,
@@ -30,6 +32,7 @@ import type {
   MapPackage,
   Page,
   Plot,
+  RadarPoint,
   RadarSnapshot,
   Report,
   ReviewEntry,
@@ -151,6 +154,10 @@ export const reportSchema: z.ZodType<Report> = reportInput.extend({
   severity: severity.nullable(),
   reviewNote: z.string().nullable(),
   reviewRevision: z.number().int().nonnegative(),
+  evidenceRevision: z.int().nonnegative().optional(),
+  submittedAt: z.iso.datetime().optional(),
+  readyForReviewAt: z.iso.datetime().optional(),
+  openClarificationId: uuid.optional(),
   districtId: z.string(),
   districtName: z.string(),
 });
@@ -160,17 +167,6 @@ export const reportPageResponseSchema = z.object({
   hasMore: z.boolean(),
   totalPages: z.number().int().nonnegative().optional(),
   totalReports: z.number().int().nonnegative().optional(),
-});
-
-const photoConfidence = z.number().min(0).max(1);
-export const plantCandidateSchema = z.object({
-  label: z.string().regex(/^[a-z][a-z0-9_]{0,99}$/),
-  confidence: photoConfidence,
-  finding: findLabel.exclude(["unknown"]).nullable(),
-});
-export const plantAnalysisSchema = z.object({
-  crop: z.object({ label: z.enum(["rice", "chili", "corn"]), confidence: photoConfidence }),
-  candidates: z.array(plantCandidateSchema).max(3),
 });
 
 export const plotSchema: z.ZodType<Plot> = position.extend({
@@ -186,6 +182,11 @@ export const alertSchema: z.ZodType<Alert> = z.object({
   createdAt: z.iso.datetime(),
   districtName: z.string(),
   read: z.boolean(),
+  action: z.discriminatedUnion("kind", [
+    z.object({ kind: z.literal("cluster"), crop: cropSchema, finding: findLabel }),
+    z.object({ kind: z.literal("survey"), surveyId: uuid }),
+    z.object({ kind: z.literal("clarification"), reportId: uuid }),
+  ]).optional(),
 });
 
 const followUpBaseSchema = followUpInput.extend({
@@ -214,6 +215,7 @@ export const reviewEntrySchema: z.ZodType<ReviewEntry> = z.object({
 export const aidAllocationSchema: z.ZodType<AidAllocation> = aidAllocationInput.extend({
   districtName: z.string(),
   deliveredQuantity: z.number().int().nonnegative(),
+  hasDeliveryHistory: z.boolean(),
   revision: z.number().int().nonnegative(),
 });
 
@@ -259,6 +261,25 @@ export const aidHistorySchema: z.ZodType<AidHistory> = z.object({
   hasMore: z.boolean(),
   totalPages: z.number().int().nonnegative().optional(),
 });
+
+export const radarPointsSchema = z.array(
+  position.extend({
+    id: z.uuid(),
+    districtId: z.string(),
+    districtName: z.string(),
+    crop: cropSchema,
+    finding: findLabel,
+    severity: severity.nullable(),
+    radiusMeters: z.literal([150, 300, 500]),
+    demoZone: radarDemoZoneSchema.optional(),
+    windObservations: z
+      .object({
+        nearbyCount: z.number().int().nonnegative(),
+        farthestMeters: z.number().int().nonnegative().nullable(),
+      })
+      .optional(),
+  }) satisfies z.ZodType<RadarPoint>,
+);
 
 export const radarSnapshotSchema: z.ZodType<RadarSnapshot> = z.object({
   updatedAt: z.iso.datetime(),
@@ -327,6 +348,8 @@ export const educationSaveResponseSchema = z.object({
   id: z.string(),
   slug: z.string(),
   status: educationStatus,
+  updatedAt: z.iso.datetime(),
+  publishedAt: z.iso.datetime().nullable(),
   thumbnailSrc: z.string().nullable(),
   imageSources: z.record(z.string(), z.string()),
 });

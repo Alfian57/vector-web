@@ -4,9 +4,9 @@ export const homePath = "/";
 export const radarPath = "/radar";
 export const radarReportsPath = `${radarPath}/reports`;
 export const radarPlotsPath = `${radarPath}/plots`;
-export const radarAlertsPath = `${radarPath}/alerts`;
 export const officerPath = "/ppl";
 export const officerReportsPath = `${officerPath}/reports`;
+export const officerSurveysPath = `${officerPath}/surveys`;
 export const officerFollowUpsPath = `${officerPath}/follow-ups`;
 export const officerFollowUpDialogPath = (dialog: "broadcast" | "follow-up") =>
   `${officerFollowUpsPath}?dialog=${dialog}`;
@@ -25,9 +25,21 @@ export const adminRequiredPath = `${radarPath}?notice=admin-required`;
 export const accountUnavailablePath = `${signInPath}?notice=account-unavailable`;
 
 export const educationArticlePath = (slug: string) => `${educationPath}/${encodeURIComponent(slug)}`;
-export const radarReportEditPath = (id: string) => `${radarReportsPath}/${encodeURIComponent(id)}/edit`;
+export const radarCreateReportHash = "#buat-laporan";
+export const radarReportQueueHash = "#antrean-perangkat";
+export const radarReportQueuePath = `${radarReportsPath}?dialog=queue`;
 export const radarCreateReportPath = (plotId?: string) =>
-  `${radarReportsPath}${plotId ? `?plot=${encodeURIComponent(plotId)}` : ""}#buat-laporan`;
+  `${radarReportsPath}?dialog=create${plotId ? `&plot=${encodeURIComponent(plotId)}` : ""}`;
+export const radarClusterReportPath = (alertId: string) =>
+  `${radarReportsPath}?dialog=create&alertId=${encodeURIComponent(alertId)}`;
+export const radarSurveyReportPath = (surveyId: string) =>
+  `${radarReportsPath}?dialog=create&surveyId=${encodeURIComponent(surveyId)}`;
+export const radarClarificationPath = (reportId: string) =>
+  `${radarReportsPath}?dialog=clarify&reportId=${encodeURIComponent(reportId)}`;
+export const officerSurveyPath = (id: string) => `${officerSurveysPath}/${encodeURIComponent(id)}`;
+export function officerSurveyCreatePath(districtId: string, crop: string, finding: string) {
+  return `${officerSurveysPath}?${new URLSearchParams({ dialog: "create", districtId, crop, finding })}`;
+}
 export const officerReportPath = (id: string) => `${officerReportsPath}/${encodeURIComponent(id)}`;
 export const officerReportCorrectPath = (id: string) => `${officerReportPath(id)}/correct`;
 export const officerAllocationPath = (id: string) => `${officerAidPath}/${encodeURIComponent(id)}`;
@@ -42,18 +54,17 @@ const radarScreens = {
   radar: radarPath,
   reports: radarReportsPath,
   plots: radarPlotsPath,
-  alerts: radarAlertsPath,
 } as const;
 
 export type RadarSection = keyof typeof radarScreens;
-export type RadarScreen = { section: RadarSection } | { section: "edit"; id: string };
+export type RadarScreen = { section: RadarSection };
 
 export function radarSectionPath(section: RadarSection) {
   return radarScreens[section];
 }
 
 const uuidSegment = "[\\da-fA-F]{8}(?:-[\\da-fA-F]{4}){3}-[\\da-fA-F]{12}";
-const radarEditPattern = new RegExp(`^${radarReportsPath}/(${uuidSegment})/edit$`);
+const legacyRadarEditPattern = new RegExp(`^${radarReportsPath}/(${uuidSegment})/edit$`);
 const accountIdPattern = /^\w[\w-]*$/;
 
 export function isAccountRouteId(id: string) {
@@ -62,9 +73,7 @@ export function isAccountRouteId(id: string) {
 
 export function radarScreen(pathname: string): RadarScreen | undefined {
   const section = (Object.keys(radarScreens) as RadarSection[]).find((key) => radarScreens[key] === pathname);
-  if (section) return { section };
-  const match = radarEditPattern.exec(pathname);
-  return match ? { section: "edit", id: match[1] } : undefined;
+  return section ? { section } : undefined;
 }
 
 export function signInFor(destination: string) {
@@ -78,6 +87,7 @@ export function dashboardForRole(role: AccountRole) {
 const dashboardPaths = new Set([
   officerPath,
   officerReportsPath,
+  officerSurveysPath,
   officerFollowUpsPath,
   officerAidPath,
   adminPath,
@@ -87,14 +97,38 @@ const dashboardPaths = new Set([
   profilePath,
 ]);
 
-const dashboardDetails = [`${officerReportsPath}/${uuidSegment}(?:/correct)?`, `${officerAidPath}/${uuidSegment}`];
+const dashboardDetails = [
+  `${officerReportsPath}/${uuidSegment}(?:/correct)?`,
+  `${officerAidPath}/${uuidSegment}`,
+  `${officerSurveysPath}/${uuidSegment}`,
+];
 const dashboardDetailPattern = new RegExp(`^(?:${dashboardDetails.join("|")})$`);
 
 export function dashboardReturnPath(value: string | null, role?: AccountRole): string | undefined {
-  if (!value?.startsWith("/") || value.startsWith("//") || /[\\\\#\r\n\t]/.test(value)) return undefined;
-  const [rawPathname, rawQuery] = value.split("?");
+  if (!value?.startsWith("/") || value.startsWith("//") || /[\\\r\n\t]/.test(value)) return undefined;
+  const hashIndex = value.indexOf("#");
+  const destination = hashIndex < 0 ? value : value.slice(0, hashIndex);
+  const queryIndex = destination.indexOf("?");
+  const rawPathname = queryIndex < 0 ? destination : destination.slice(0, queryIndex);
   let pathname = rawPathname;
-  let query = rawQuery ?? "";
+  let query = queryIndex < 0 ? "" : destination.slice(queryIndex + 1);
+  if (hashIndex >= 0) {
+    const hash = value.slice(hashIndex);
+    if (pathname !== radarReportsPath || (hash !== radarCreateReportHash && hash !== radarReportQueueHash))
+      return undefined;
+    const params = new URLSearchParams(query);
+    params.set("dialog", hash === radarCreateReportHash ? "create" : "queue");
+    params.delete("reportId");
+    query = params.toString();
+  }
+  const legacyEdit = legacyRadarEditPattern.exec(pathname);
+  if (legacyEdit) {
+    const params = new URLSearchParams(query);
+    pathname = radarReportsPath;
+    params.set("dialog", "edit");
+    params.set("reportId", legacyEdit[1]);
+    query = params.toString();
+  }
   if (pathname === radarPath && query) {
     const params = new URLSearchParams(query);
     const legacyView = params.get("view");

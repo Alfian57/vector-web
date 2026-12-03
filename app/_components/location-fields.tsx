@@ -1,8 +1,9 @@
 "use client";
 
 import { LocateFixed } from "lucide-react";
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { MapPackage, Position } from "@/lib/domain";
+import { isInKarawang } from "@/lib/karawang-boundary";
 import type { OfflineMap } from "@/lib/pwa/storage";
 import { Map } from "./map";
 import { FieldLabel } from "./field-label";
@@ -23,9 +24,10 @@ export function LocationFields({
   offlineMap?: OfflineMap;
   error?: string;
 }) {
-  const [message, setMessage] = useState("");
+  const [feedback, setFeedback] = useState<{ message: string; error?: boolean }>();
   const errorId = useId();
   const [locating, setLocating] = useState(false);
+  const gpsRequest = useRef(0);
   const selected =
     value.longitude &&
     value.latitude &&
@@ -34,27 +36,64 @@ export function LocationFields({
       ? { longitude: Number(value.longitude), latitude: Number(value.latitude) }
       : undefined;
 
-  function update(point: Position) {
-    onChange({ longitude: point.longitude.toFixed(6), latitude: point.latitude.toFixed(6) });
+  useEffect(
+    () => () => {
+      gpsRequest.current += 1;
+    },
+    [],
+  );
+
+  function coordinatesFor(point: Position): Coordinates {
+    return { longitude: point.longitude.toFixed(6), latitude: point.latitude.toFixed(6) };
+  }
+
+  function chooseLocation(coordinates: Coordinates) {
+    gpsRequest.current += 1;
+    setLocating(false);
+    setFeedback(undefined);
+    onChange(coordinates);
+  }
+
+  async function applyGpsPosition(coords: GeolocationCoordinates, request: number) {
+    if (gpsRequest.current !== request) return;
+    const coordinates = coordinatesFor(coords);
+    const inKarawang = await isInKarawang({
+      longitude: Number(coordinates.longitude),
+      latitude: Number(coordinates.latitude),
+    }).catch(() => null);
+    if (gpsRequest.current !== request) return;
+    setLocating(false);
+
+    if (!inKarawang) {
+      setFeedback({
+        error: true,
+        message:
+          inKarawang === null
+            ? "Batas Karawang belum dapat dimuat. Coba lagi, pilih titik di peta, atau isi koordinat."
+            : "Lokasi GPS berada di luar Karawang. Pilih titik di peta atau isi koordinat di Karawang.",
+      });
+      return;
+    }
+
+    onChange(coordinates);
+    setFeedback({ message: `Lokasi ditemukan, ketelitian ±${Math.round(coords.accuracy)} m.` });
   }
 
   function locate() {
     if (locating) return;
     if (!navigator.geolocation) {
-      setMessage("GPS tidak tersedia. Pilih titik di peta atau isi koordinat.");
+      setFeedback({ message: "GPS tidak tersedia. Pilih titik di peta atau isi koordinat.", error: true });
       return;
     }
-    setMessage("Mencari lokasi…");
+    setFeedback({ message: "Mencari lokasi…" });
     setLocating(true);
+    const request = ++gpsRequest.current;
     navigator.geolocation.getCurrentPosition(
-      ({ coords }) => {
-        update(coords);
-        setLocating(false);
-        setMessage(`Lokasi ditemukan, ketelitian ±${Math.round(coords.accuracy)} m.`);
-      },
+      ({ coords }) => void applyGpsPosition(coords, request),
       () => {
+        if (gpsRequest.current !== request) return;
         setLocating(false);
-        setMessage("Lokasi belum ditemukan. Pilih titik di peta atau isi koordinat.");
+        setFeedback({ message: "Lokasi belum ditemukan. Pilih titik di peta atau isi koordinat.", error: true });
       },
       { enableHighAccuracy: true, timeout: 10_000 },
     );
@@ -69,7 +108,7 @@ export function LocationFields({
         </button>
       </div>
       <p className={tw("field-hint")}>
-        Pilih titik langsung di peta. Gunakan GPS untuk memindahkan pin ke lokasi Anda.
+        Pilih titik langsung di peta atau gunakan GPS saat berada di Karawang.
       </p>
       <Map
         className={tw("small-map")}
@@ -77,7 +116,7 @@ export function LocationFields({
         mapTilerKey={tiles?.mapTilerKey}
         offlineMap={offlineMap}
         selected={selected}
-        onPick={update}
+        onPick={(point) => chooseLocation(coordinatesFor(point))}
       />
       <div className={tw("form-two")}>
         <label>
@@ -93,7 +132,7 @@ export function LocationFields({
             max={90}
             required
             value={value.latitude}
-            onChange={(event) => onChange({ ...value, latitude: event.target.value })}
+            onChange={(event) => chooseLocation({ ...value, latitude: event.target.value })}
           />
         </label>
         <label>
@@ -109,7 +148,7 @@ export function LocationFields({
             max={180}
             required
             value={value.longitude}
-            onChange={(event) => onChange({ ...value, longitude: event.target.value })}
+            onChange={(event) => chooseLocation({ ...value, longitude: event.target.value })}
           />
         </label>
       </div>
@@ -118,11 +157,9 @@ export function LocationFields({
           {error}
         </p>
       )}
-      {message && (
-        <p className={tw("small muted")} role="status">
-          {message}
-        </p>
-      )}
+      <p className={feedback ? tw(feedback.error ? "small error-text" : "small muted") : "sr-only"} role="status">
+        {feedback?.message}
+      </p>
     </fieldset>
   );
 }

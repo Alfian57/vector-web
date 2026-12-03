@@ -7,7 +7,17 @@ const legend = [
   ["Tanpa temuan", radarPalette.empty],
 ] as const;
 
-export function RadarLegend() {
+export function RadarLegend({
+  showPoints = false,
+  showWind = false,
+  showDemoZones = false,
+  demo = false,
+}: {
+  showPoints?: boolean;
+  showWind?: boolean;
+  showDemoZones?: boolean;
+  demo?: boolean;
+}) {
   return (
     <div className="dashboard-map-legend" aria-label="Legenda peta">
       {legend.map(([label, color]) => (
@@ -16,6 +26,30 @@ export function RadarLegend() {
           {label}
         </span>
       ))}
+      {showPoints && (
+        <span>
+          <i aria-hidden="true" className="dashboard-legend-report-point" />
+          {demo ? "Titik laporan demo" : "Titik laporan"}
+        </span>
+      )}
+      {showDemoZones && (
+        <span>
+          <i aria-hidden="true" className="dashboard-legend-wind-zone" />
+          Zona contoh
+        </span>
+      )}
+      {showWind && (
+        <>
+          <span>
+            <i aria-hidden="true" className="dashboard-legend-wind-zone" />
+            Zona pantau searah angin
+          </span>
+          <span>
+            <i aria-hidden="true" className="dashboard-legend-report-radius" />
+            Zona pantau tanpa arah
+          </span>
+        </>
+      )}
     </div>
   );
 }

@@ -1,24 +1,44 @@
 import { offlineDb } from "./storage";
+import { surveyDraftRejectedCode } from "../surveys";
 
 export const syncTag = "vektor-report-sync";
 
 export async function syncReports() {
   const database = offlineDb();
   const owner = (await database.accounts.get("account"))?.account.id;
-  if (!owner) return;
-  const queue = await database.queue.where("ownerId").equals(owner).toArray();
+  if (!owner) return { waitingForClaim: false };
+  const ids = await database.queue.where("ownerId").equals(owner).primaryKeys();
   let retry = false;
-  for (const item of queue) {
-    const claim = Date.now() + 45_000;
-    const claimed = await database.transaction("rw", database.queue, database.accounts, async () => {
-      const latest = await database.queue.get(item.id);
+  let waitingForClaim = false;
+  for (const id of ids) {
+    const claimToken = crypto.randomUUID();
+    const claim = await database.transaction("rw", database.queue, database.accounts, async () => {
+      const latest = await database.queue.get(id);
       const active = await database.accounts.get("account");
-      if (active?.account.id !== owner || !latest || latest.error || (latest.claimedUntil ?? 0) > Date.now())
-        return false;
-      await database.queue.update(item.id, { claimedUntil: claim });
-      return true;
+      if (active?.account.id !== owner || latest?.ownerId !== owner || latest.error) return undefined;
+      if ((latest.claimedUntil ?? 0) > Date.now()) return { status: "busy" as const };
+      await database.queue.update(id, { claimToken, claimedUntil: Date.now() + 45_000 });
+      return { status: "claimed" as const, item: latest };
     });
-    if (!claimed) continue;
+    if (!claim) continue;
+    if (claim.status === "busy") {
+      waitingForClaim = true;
+      continue;
+    }
+    const { item } = claim;
+
+    const finishClaim = (result: { reportId: string } | { error?: string; idConflict?: boolean; surveyRejected?: boolean }) =>
+      database.transaction("rw", database.queue, database.sent, async () => {
+        const current = await database.queue.get(id);
+        if (current?.ownerId !== owner || current.claimToken !== claimToken) return;
+        if ("reportId" in result) {
+          await database.sent.put({ id, ownerId: owner, reportId: result.reportId, sentAt: new Date().toISOString() });
+          await database.queue.delete(id);
+        } else {
+          await database.queue.update(id, { ...result, claimedUntil: undefined, claimToken: undefined });
+        }
+      });
+
     const form = new FormData();
     form.set("report", JSON.stringify(item.report));
     form.set("photo", item.photo, "daun.jpg");
@@ -35,13 +55,10 @@ export async function syncReports() {
         if (!result || typeof result !== "object" || !("id" in result) || typeof result.id !== "string") {
           throw new Error("Invalid report acknowledgement");
         }
-        const reportId = result.id;
-        await database.transaction("rw", database.queue, database.sent, async () => {
-          await database.sent.put({ id: item.id, ownerId: owner, reportId, sentAt: new Date().toISOString() });
-          await database.queue.delete(item.id);
-        });
+        await finishClaim({ reportId: result.id });
       } else if (response.status === 401 || response.status === 403) {
-        await database.queue.update(item.id, { claimedUntil: undefined });
+        await finishClaim({});
+        waitingForClaim = false;
         break;
       } else if ([409, 413, 422].includes(response.status)) {
         const value: unknown = await response.json().catch(() => null);
@@ -49,16 +66,20 @@ export async function syncReports() {
           value && typeof value === "object" && "message" in value && typeof value.message === "string"
             ? value.message
             : "Periksa kembali data laporan.";
-        await database.queue.update(item.id, { error, claimedUntil: undefined });
+        const surveyRejected =
+          item.report.surveyId !== undefined && value && typeof value === "object" &&
+          "code" in value && value.code === surveyDraftRejectedCode;
+        await finishClaim({ error, surveyRejected: Boolean(surveyRejected), idConflict: response.status === 409 && !surveyRejected });
       } else {
         throw new Error("Retryable report submission");
       }
     } catch {
-      await database.queue.update(item.id, { claimedUntil: undefined });
+      await finishClaim({});
       retry = true;
     }
   }
   if (retry) throw new Error("Laporan menunggu percobaan berikutnya.");
+  return { waitingForClaim };
 }
 
 type SyncRegistration = ServiceWorkerRegistration & { sync?: { register: (tag: string) => Promise<void> } };

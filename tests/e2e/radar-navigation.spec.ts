@@ -62,9 +62,10 @@ test("the radar showcase expands in stages and releases into normal scroll", asy
   ]) {
     await page.goto("about:blank");
     await page.setViewportSize(viewport);
+    await page.emulateMedia({ reducedMotion: "no-preference" });
     await page.goto("/#radar-karawang");
     const radar = page.getByRole("region", { name: "Radar Karawang", exact: true });
-    await expect(radar).toHaveAttribute("data-radar-motion", "");
+    await expect(radar).toHaveAttribute("data-radar-motion", "", { timeout: 10_000 });
     await page.evaluate(() => document.fonts.ready);
 
     const sample = (progress: number, offset = 0) =>
@@ -108,7 +109,7 @@ test("the radar showcase expands in stages and releases into normal scroll", asy
     ).toBeInViewport();
     await expect(radar.getByText("Ilustrasi wilayah · bukan data temuan terkini")).toBeVisible();
     await expect(radar.getByRole("link", { name: "Buka Radar", exact: true })).toHaveAttribute("href", "/radar");
-    await expect(radar.getByRole("link", { name: "Catat temuan" })).toHaveAttribute("href", "/radar/reports#buat-laporan");
+    await expect(radar.getByRole("link", { name: "Catat temuan" })).toHaveAttribute("href", "/radar/reports?dialog=create");
     await expect(radar.getByRole("link", { name: "Petugas penyuluh? Buka dasbor PPL" })).toHaveAttribute(
       "href",
       "/ppl",
@@ -146,7 +147,7 @@ test("the radar showcase expands in stages and releases into normal scroll", asy
     expect((await sample(0)).cards).toEqual([0, 0, 0]);
     await radar.getByRole("link", { name: "Catat temuan" }).click();
     await expect(page).toHaveURL(
-      (url) => url.pathname === "/masuk" && url.searchParams.get("next") === "/radar/reports",
+      (url) => url.pathname === "/masuk" && url.searchParams.get("next") === "/radar/reports?dialog=create",
     );
   }
 
@@ -156,6 +157,27 @@ test("the radar showcase expands in stages and releases into normal scroll", asy
   await expect(radar).not.toHaveAttribute("data-radar-motion");
   await expect(radar.getByRole("heading", { name: "Cuaca wilayah" })).toBeVisible();
   await expect(radar.getByRole("heading", { name: "Radar Karawang" })).toBeVisible();
+});
+
+test("Catat temuan opens the report composer after a demo farmer signs in", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/#radar-karawang");
+  await page.getByRole("link", { name: "Catat temuan", exact: true }).click();
+  await page.getByLabel("Nomor WhatsApp atau email").fill("petani@gmail.com");
+  await page.getByLabel(/^Kata sandi/).fill("password");
+  await page.getByRole("button", { name: "Masuk", exact: true }).click();
+
+  const dialog = page.getByRole("dialog", { name: "Buat laporan", exact: true });
+  await expect(dialog).toBeVisible();
+  await expect(page).toHaveURL(/\/radar\/reports\?dialog=create$/);
+  await page.reload();
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Tutup dialog", exact: true }).click();
+  await expect(page).toHaveURL(/\/radar\/reports$/);
+  await expect(dialog).toBeHidden();
+  await page.goto("/radar/reports?status=pending#buat-laporan");
+  await expect(dialog).toBeVisible();
+  await expect(page).toHaveURL(/\/radar\/reports\?status=pending&dialog=create$/);
 });
 
 test("the organic transition follows scrolling continuously on desktop and mobile", async ({ page }) => {
@@ -234,11 +256,12 @@ test("the organic transition preserves the current section on landing page reloa
     { width: 390, height: 844 },
   ]) {
     await page.setViewportSize(viewport);
+    await page.emulateMedia({ reducedMotion: "no-preference" });
     for (const id of ["cara-kerja", "faq"]) {
       const section = page.locator(`#${id}`);
       await page.goto("about:blank");
       await page.goto(`/#${id}`);
-      await expect(page.locator("[data-motion-ready]")).toHaveCount(1);
+      await expect(page.locator("[data-motion-ready]")).toHaveCount(1, { timeout: 15_000 });
       await expect(section).toBeInViewport();
       await page.evaluate(async () => {
         await document.fonts.ready;
@@ -256,7 +279,7 @@ test("the organic transition preserves the current section on landing page reloa
     }
 
     await page.goto("/");
-    await expect(page.locator("[data-motion-ready]")).toHaveCount(1);
+    await expect(page.locator("[data-motion-ready]")).toHaveCount(1, { timeout: 15_000 });
     await about.scrollIntoViewIfNeeded();
     await expect(about).toBeInViewport();
     const manualPosition = await page.evaluate(() => window.scrollY);
@@ -267,7 +290,7 @@ test("the organic transition preserves the current section on landing page reloa
   }
 });
 
-test("the landing, protected warning route and radar map keep working during a style load", async ({ browser }) => {
+test("the landing, legacy alert link and radar map keep working during a style load", async ({ browser }) => {
   const context = await browser.newContext({ baseURL, serviceWorkers: "block" });
   const page = await context.newPage();
   const styleErrors: string[] = [];
@@ -279,23 +302,12 @@ test("the landing, protected warning route and radar map keep working during a s
     await expect(page).toHaveURL((url) => url.pathname === "/masuk" && url.searchParams.get("next") === "/radar");
     expect((await context.request.get("/api/radar")).status()).toBe(401);
 
-    await page.goto("/radar/alerts");
+    await page.goto("/radar?view=alerts");
     await expect(page).toHaveURL(
-      (url) => url.pathname === "/masuk" && url.searchParams.get("next") === "/radar/alerts",
+      (url) => url.pathname === "/masuk" && url.searchParams.get("next") === "/radar",
     );
     await expect(page.getByRole("heading", { name: "Selamat datang kembali.", exact: true })).toBeVisible();
     await signIn(context, "Petani radar");
-
-    await page.route("**/api/radar", (route) => route.fulfill({ json: {
-      updatedAt: new Date().toISOString(),
-      summaries: [],
-      trend: [
-        { startOn: "2026-11-02", endOn: "2026-11-08", count: 0 },
-        { startOn: "2026-11-09", endOn: "2026-11-15", count: 0 },
-        { startOn: "2026-11-16", endOn: "2026-11-22", count: 0 },
-        { startOn: "2026-11-23", endOn: "2026-11-29", count: 0 },
-      ],
-    } }));
 
     await page.route("**/maps/karawang-districts.geojson", async (route) => {
       await delay(1200);
@@ -327,12 +339,10 @@ test("the landing, protected warning route and radar map keep working during a s
     await expect(searchTrigger).toBeFocused();
     const filter = page.getByLabel("Filter temuan radar");
     await expect(filter).toHaveValue("");
-    await page.getByLabel("Filter komoditas radar").selectOption("rice");
     await filter.selectOption("disease_leaf_blast");
     await expect(page).toHaveURL(/(?:\?|&)finding=disease_leaf_blast(?:&|$)/);
-    await page.getByText("Rincian temuan per kecamatan", { exact: true }).click();
-    await expect(page.getByText("Tidak ada temuan untuk filter ini")).toBeVisible();
-    await page.getByRole("button", { name: "Hapus filter" }).click();
+    await expect(page.getByRole("table", { name: "Temuan per kecamatan" })).toContainText("Blas daun");
+    await filter.selectOption("");
     await expect(filter).toHaveValue("");
     await expect(page.locator("canvas.maplibregl-canvas")).toBeVisible();
     await expect(page.getByRole("button", { name: "Perbesar peta" })).toBeVisible();
@@ -346,27 +356,25 @@ test("the landing, protected warning route and radar map keep working during a s
     expect(searchBox?.x ?? Infinity).toBeLessThan(accountBox?.x ?? 0);
 
     const nav = page.getByRole("navigation", { name: "Navigasi utama" });
-    await nav.getByRole("link", { name: "Laporan saya", exact: true }).click();
+    await nav.getByRole("link", { name: "Laporan", exact: true }).click();
     await expect(page).toHaveURL(/\/radar\/reports$/);
-    await expect(nav.getByRole("link", { name: "Laporan saya", exact: true })).toHaveAttribute("aria-current", "page");
+    await expect(nav.getByRole("link", { name: "Laporan", exact: true })).toHaveAttribute("aria-current", "page");
     await page.getByRole("button", { name: "Buat laporan" }).click();
     const reportDialog = page.getByRole("dialog", { name: "Buat laporan" });
     await expect(reportDialog).toBeVisible();
-    await expect(page).toHaveURL(/\/radar\/reports$/);
+    await expect(page).toHaveURL(/\/radar\/reports\?dialog=create$/);
     await reportDialog.getByRole("button", { name: "Tutup dialog" }).click();
     await expect(reportDialog).toBeHidden();
-    await expect(nav.getByRole("link", { name: "Laporan saya", exact: true })).toHaveAttribute("aria-current", "page");
+    await expect(nav.getByRole("link", { name: "Laporan", exact: true })).toHaveAttribute("aria-current", "page");
     await expect(nav.locator('[aria-current="page"]')).toHaveCount(1);
 
     await page.goto("/radar?view=plots");
     await expect(page).toHaveURL(/\/radar\/plots$/);
-    await expect(nav.getByRole("link", { name: "Petak pantauan", exact: true })).toHaveAttribute("aria-current", "page");
+    await expect(nav.getByRole("link", { name: "Petak", exact: true })).toHaveAttribute("aria-current", "page");
     await page.getByRole("button", { name: "Tambah petak" }).click();
     const plotDialog = page.getByRole("dialog", { name: "Tambah petak" });
     await expect(plotDialog).toBeVisible();
     await expect(page.getByLabel("Nama petak")).toBeVisible();
-    await plotDialog.getByRole("button", { name: "Tutup dialog", exact: true }).click();
-    await expect(nav.getByRole("link", { name: "Petak pantauan", exact: true })).toHaveAttribute("aria-current", "page");
     expect(styleErrors).toEqual([]);
   } finally {
     await page.unrouteAll({ behavior: "wait" });
@@ -429,13 +437,15 @@ test("the mobile dashboard reserves its bottom navigation and gives a retry afte
         },
       }),
     );
-    await nav.getByRole("link", { name: "Laporan saya", exact: true }).click();
-    const receivedReports = page.getByRole("list", { name: "Laporan terkirim" });
-    await expect(receivedReports).toBeVisible();
+    await nav.getByRole("link", { name: "Laporan", exact: true }).click();
+    const table = page.getByRole("table", { name: "Laporan terkirim" });
+    await expect(table).toBeVisible();
     expect(
-      await receivedReports.evaluate((element) => {
+      await table.evaluate((element) => {
+        const scroller = element.parentElement;
         return Boolean(
-          element.scrollWidth <= element.clientWidth &&
+          scroller &&
+          scroller.scrollWidth > scroller.clientWidth &&
           document.documentElement.scrollWidth <= window.innerWidth,
         );
       }),

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { cacheLife } from "next/cache";
 import { ArrowRight, BookOpen, ChevronDown, ExternalLink, MapPin, Network } from "lucide-react";
-import { educationPath, radarPath, radarPlotsPath, radarReportsPath } from "@/lib/routes";
+import { educationPath, radarCreateReportPath, radarPath, radarPlotsPath } from "@/lib/routes";
 import { Brand } from "./brand";
 import { LandingActivities } from "./landing-activities";
 import { LandingArticles } from "./landing-articles";
@@ -19,7 +19,7 @@ const features = [
   {
     art: "report", title: "Laporan tanpa sinyal",
     description: "Simpan temuan di perangkat saat offline, lalu kirim ketika koneksi kembali.",
-    href: `${radarReportsPath}#buat-laporan`,
+    href: radarCreateReportPath(),
   },
   {
     art: "alert", title: "Peringatan petak",
@@ -169,16 +169,20 @@ export async function LandingFooter() {
         <small>© {new Date().getFullYear()} VECTOR. Semua hak dilindungi.</small>
       </div>
       <div id="vector-privacy" className={styles.footerPopover} popover="auto" role="dialog" aria-labelledby="vector-privacy-heading">
-        <h2 id="vector-privacy-heading">Kebijakan Privasi</h2>
-        <p>Radar menampilkan ringkasan temuan per kecamatan. Foto, koordinat laporan, dan data petak hanya dapat diakses akun yang berhak sesuai perannya.</p>
-        <p>Perangkat yang disiapkan untuk akses offline dapat menyimpan peta, cuplikan radar, dan antrean laporan secara lokal.</p>
-        <button type="button" popoverTarget="vector-privacy" popoverTargetAction="hide">Tutup</button>
+        <div className="dialog-scroll">
+          <h2 id="vector-privacy-heading">Kebijakan Privasi</h2>
+          <p>Radar menampilkan ringkasan temuan per kecamatan. Foto, koordinat laporan, dan data petak hanya dapat diakses akun yang berhak sesuai perannya.</p>
+          <p>Perangkat yang disiapkan untuk akses offline dapat menyimpan peta, cuplikan radar, dan antrean laporan secara lokal.</p>
+          <button type="button" popoverTarget="vector-privacy" popoverTargetAction="hide">Tutup</button>
+        </div>
       </div>
       <div id="vector-terms" className={styles.footerPopover} popover="auto" role="dialog" aria-labelledby="vector-terms-heading">
-        <h2 id="vector-terms-heading">Syarat Penggunaan</h2>
-        <p>Masuk dengan akun terverifikasi untuk menggunakan radar, mengirim laporan, atau mengikuti peringatan petak. Panduan edukasi dapat dibaca tanpa akun.</p>
-        <p>Saran analisis foto membantu mencatat dugaan gejala. Petugas penyuluh lapangan menetapkan hasil verifikasi laporan.</p>
-        <button type="button" popoverTarget="vector-terms" popoverTargetAction="hide">Tutup</button>
+        <div className="dialog-scroll">
+          <h2 id="vector-terms-heading">Syarat Penggunaan</h2>
+          <p>Masuk dengan akun terverifikasi untuk menggunakan radar, mengirim laporan, atau mengikuti peringatan petak. Panduan edukasi dapat dibaca tanpa akun.</p>
+          <p>Saran analisis foto membantu mencatat dugaan gejala. Petugas penyuluh lapangan menetapkan hasil verifikasi laporan.</p>
+          <button type="button" popoverTarget="vector-terms" popoverTargetAction="hide">Tutup</button>
+        </div>
       </div>
     </footer>
   );

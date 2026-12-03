@@ -2,7 +2,6 @@ import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
-import * as ort from "onnxruntime-node";
 import sharp from "sharp";
 import { z } from "zod";
 import {
@@ -14,14 +13,14 @@ import {
   type Crop,
 } from "@/lib/domain";
 import { RequestError } from "./http";
+import { startPlantAiInference } from "./plant-ai-inference";
+import { imageSignals, PlantImageRejected, rejectionReasons } from "./plant-ai-guard";
 
 const imageSizeFallback = 256;
 const evalResizeScale = 1.14;
 const imagenetMean = [0.485, 0.456, 0.406] as const;
 const imagenetStd = [0.229, 0.224, 0.225] as const;
 const maxQueuedInferences = 4;
-let inferenceRunning = false;
-const inferenceQueue: Array<() => void> = [];
 const labelMapsSchema = z.object({
   crops: z.tuple([z.literal("chili"), z.literal("corn"), z.literal("rice")]),
   img_size: z.number().int().min(32).max(1024).optional(),
@@ -29,15 +28,22 @@ const labelMapsSchema = z.object({
 });
 
 type PlantAiRuntime = {
-  session: ort.InferenceSession;
+  runInference: Awaited<ReturnType<typeof startPlantAiInference>>;
   crops: Crop[];
   conditions: Record<Crop, string[]>;
   imageSize: number;
   modelVersion: string;
+  centroids: Float32Array;
 };
 
-type PlantAiGlobals = typeof globalThis & { __vektorPlantAiRuntime?: Promise<PlantAiRuntime> };
+type PlantAiState = {
+  runtime?: Promise<PlantAiRuntime>;
+  running: boolean;
+  queue: Array<() => void>;
+};
+type PlantAiGlobals = typeof globalThis & { __vektorPlantAiWorkerState?: PlantAiState };
 const globals = globalThis as PlantAiGlobals;
+const inference: PlantAiState = (globals.__vektorPlantAiWorkerState ??= { running: false, queue: [] });
 
 function modelPath() {
   return resolve(
@@ -58,12 +64,18 @@ async function checksum(path: string) {
   return hash.digest("hex");
 }
 
-async function loadRuntime(): Promise<PlantAiRuntime> {
+async function loadRuntime(invalidate: () => void): Promise<PlantAiRuntime> {
   const onnxPath = modelPath();
   const labelPath = labelMapsPath(onnxPath);
-  const [labelsJson, modelVersion] = await Promise.all([
+  const [labelsJson, centroidBytes, manifestJson, modelVersion] = await Promise.all([
     readFile(/*turbopackIgnore: true*/ labelPath, "utf8").catch(() => {
       throw new RequestError(503, "Label model AI belum tersedia di server.");
+    }),
+    readFile(/*turbopackIgnore: true*/ join(dirname(onnxPath), "feature_centroids.f32")).catch(() => {
+      throw new RequestError(503, "Centroid model AI belum tersedia di server.");
+    }),
+    readFile(/*turbopackIgnore: true*/ join(dirname(onnxPath), "manifest.json"), "utf8").catch(() => {
+      throw new RequestError(503, "Manifest model AI belum tersedia di server.");
     }),
     checksum(onnxPath).catch(() => {
       throw new RequestError(503, "Model AI belum tersedia di server.");
@@ -86,20 +98,22 @@ async function loadRuntime(): Promise<PlantAiRuntime> {
     }
     conditions[crop] = found;
   }
-  const session = await ort.InferenceSession.create(onnxPath, { executionProviders: ["cpu"] }).catch(() => {
-    throw new RequestError(503, "Model AI belum dapat dimuat di server.");
-  });
-  const requiredOutputs = ["crop_logits", "chili_logits", "corn_logits", "rice_logits"];
-  if (
-    session.inputNames.length !== 1 ||
-    session.inputNames[0] !== "image" ||
-    session.outputNames.length !== requiredOutputs.length ||
-    requiredOutputs.some((name) => !session.outputNames.includes(name))
-  ) {
-    throw new RequestError(503, "Bentuk keluaran model AI tidak didukung.");
+  let centroidHash: string | undefined;
+  try {
+    const manifest: unknown = JSON.parse(manifestJson);
+    centroidHash = z.object({ centroids: z.object({ sha256: z.string().regex(/^[a-f0-9]{64}$/) }) }).parse(manifest)
+      .centroids.sha256;
+  } catch {
+    throw new RequestError(503, "Manifest model AI tidak valid.");
   }
+  if (createHash("sha256").update(centroidBytes).digest("hex") !== centroidHash)
+    throw new RequestError(503, "Centroid model AI tidak valid.");
+  if (centroidBytes.length !== 119 * 768 * 4) throw new RequestError(503, "Centroid model AI tidak valid.");
+  const centroids = Float32Array.from({ length: 119 * 768 }, (_, i) => centroidBytes.readFloatLE(i * 4));
+  if (!centroids.every(Number.isFinite)) throw new RequestError(503, "Centroid model AI tidak valid.");
   return {
-    session,
+    centroids,
+    runInference: await startPlantAiInference(onnxPath, invalidate),
     crops: labels.data.crops,
     conditions,
     imageSize: labels.data.img_size ?? imageSizeFallback,
@@ -108,8 +122,16 @@ async function loadRuntime(): Promise<PlantAiRuntime> {
 }
 
 function runtime() {
-  globals.__vektorPlantAiRuntime ??= loadRuntime();
-  return globals.__vektorPlantAiRuntime;
+  if (inference.runtime) return inference.runtime;
+  function invalidate() {
+    if (inference.runtime === loading) inference.runtime = undefined;
+  }
+  const loading = loadRuntime(invalidate).catch((error: unknown) => {
+    invalidate();
+    throw error;
+  });
+  inference.runtime = loading;
+  return loading;
 }
 
 function roundEven(value: number) {
@@ -179,32 +201,51 @@ function conditionCategory(label: string): AiPrediction["condition"]["category"]
   return "other";
 }
 
-async function withInferenceSlot<T>(run: () => Promise<T>): Promise<T> {
-  if (inferenceRunning && inferenceQueue.length >= maxQueuedInferences) {
+function cancelledInference() {
+  return new RequestError(503, "Analisis AI dibatalkan. Coba lagi.");
+}
+
+async function withInferenceSlot<T>(run: () => Promise<T>, signal?: AbortSignal): Promise<T> {
+  if (signal?.aborted) throw cancelledInference();
+  if (inference.running && inference.queue.length >= maxQueuedInferences) {
     throw new RequestError(503, "Analisis AI sedang sibuk. Coba lagi sebentar lagi.");
   }
-  if (inferenceRunning) await new Promise<void>((resolve) => inferenceQueue.push(resolve));
-  inferenceRunning = true;
+  if (inference.running) {
+    await new Promise<void>((resolve, reject) => {
+      function resume() {
+        signal?.removeEventListener("abort", cancel);
+        resolve();
+      }
+      function cancel() {
+        const index = inference.queue.indexOf(resume);
+        if (index >= 0) inference.queue.splice(index, 1);
+        reject(cancelledInference());
+      }
+      inference.queue.push(resume);
+      signal?.addEventListener("abort", cancel, { once: true });
+    });
+  }
+  inference.running = true;
   try {
+    if (signal?.aborted) throw cancelledInference();
     return await run();
   } finally {
-    const next = inferenceQueue.shift();
+    const next = inference.queue.shift();
     if (next) next();
-    else inferenceRunning = false;
+    else inference.running = false;
   }
 }
 
-async function inferPlantImageNow(image: Buffer): Promise<AiPrediction> {
+async function inferPlantImageNow(image: Buffer, signal?: AbortSignal): Promise<AiPrediction> {
   const loaded = await runtime();
-  const input = await preprocessPlantImage(image, loaded.imageSize);
-  const inputTensor = new ort.Tensor("float32", input, [1, 3, loaded.imageSize, loaded.imageSize]);
-  const result = await loaded.session.run({ [loaded.session.inputNames[0]]: inputTensor });
-  const outputNames = ["crop_logits", "chili_logits", "corn_logits", "rice_logits"] as const;
-  const outputs = outputNames.map((name) => result[name]);
-  if (outputs.some((output) => !output || !(output.data instanceof Float32Array))) {
-    throw new RequestError(503, "Keluaran model AI tidak dapat dibaca.");
-  }
-  const logits = outputs.map((output) => output.data as Float32Array);
+  if (signal?.aborted) throw cancelledInference();
+  const [input, signals] = await Promise.all([
+    preprocessPlantImage(image, loaded.imageSize),
+    imageSignals(image, loaded.imageSize),
+  ]);
+  if (signal?.aborted) throw cancelledInference();
+  const logits = await loaded.runInference(input, loaded.imageSize);
+  if (signal?.aborted) throw cancelledInference();
   if (logits[0].length !== loaded.crops.length) {
     throw new RequestError(503, "Jumlah keluaran tanaman model AI tidak cocok dengan peta label.");
   }
@@ -213,10 +254,22 @@ async function inferPlantImageNow(image: Buffer): Promise<AiPrediction> {
   const crop = loaded.crops[cropIndex];
   const cropIndexByName = { chili: 1, corn: 2, rice: 3 } as const;
   const classProbabilities = softmax(logits[cropIndexByName[crop]]);
+  if (logits[4].length !== 768) throw new RequestError(503, "Fitur model AI tidak valid.");
   const conditionLabels = loaded.conditions[crop];
   if (classProbabilities.length !== conditionLabels.length) {
     throw new RequestError(503, "Jumlah keluaran kelas model AI tidak cocok dengan peta label.");
   }
+  if (
+    rejectionReasons(
+      signals,
+      cropProbabilities,
+      logits[cropIndexByName[crop]],
+      classProbabilities,
+      logits[4],
+      loaded.centroids,
+    ).length
+  )
+    throw new PlantImageRejected();
   const topIndexes = Array.from(classProbabilities.keys())
     .sort((first, second) => classProbabilities[second] - classProbabilities[first])
     .slice(0, 3);
@@ -234,19 +287,20 @@ async function inferPlantImageNow(image: Buffer): Promise<AiPrediction> {
   return prediction;
 }
 
-export function inferPlantImage(image: Buffer): Promise<AiPrediction> {
-  return withInferenceSlot(() => inferPlantImageNow(image));
+export function inferPlantImage(image: Buffer, signal?: AbortSignal): Promise<AiPrediction> {
+  return withInferenceSlot(() => inferPlantImageNow(image, signal), signal);
 }
 
 export async function predictPlantImage(
   image: Buffer,
   accountId: string,
+  signal?: AbortSignal,
 ): Promise<{
   prediction: AiPrediction;
   proof: string;
 }> {
   predictionSecret();
-  const prediction = await inferPlantImage(image);
+  const prediction = await inferPlantImage(image, signal);
   const proof = signPrediction(image, prediction, accountId);
   return { prediction, proof };
 }

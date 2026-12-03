@@ -4,7 +4,7 @@ import { createAuthClient } from "better-auth/react";
 import { phoneNumberClient } from "better-auth/client/plugins";
 import { useState, type FormEvent } from "react";
 import { api, ApiError, jsonRequest } from "@/lib/client";
-import { adminPath, dashboardReturnPath, officerPath, radarPath } from "@/lib/routes";
+import { adminPath, dashboardReturnPath, officerPath, radarCreateReportHash, radarPath } from "@/lib/routes";
 import { normalizeWhatsAppNumber } from "@/lib/whatsapp";
 
 const auth = createAuthClient({ plugins: [phoneNumberClient()] });
@@ -80,7 +80,11 @@ export function useAuthFlow({
     const roleDestination = role === "admin" || role === "officer" || role === "farmer"
       ? dashboardReturnPath(nextPath, role)
       : undefined;
-    window.location.replace(roleDestination ?? start);
+    const legacyDestination =
+      role === "farmer" && roleDestination && window.location.hash === radarCreateReportHash
+        ? dashboardReturnPath(`${roleDestination}${radarCreateReportHash}`, role)
+        : undefined;
+    window.location.replace(legacyDestination ?? roleDestination ?? start);
     return true;
   }
 

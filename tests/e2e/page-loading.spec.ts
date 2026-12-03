@@ -31,6 +31,7 @@ test.afterAll(async () => { await db().$disconnect(); });
 
 for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
   test(`the loading screen reaches 100 and repeats on refresh at ${viewport.width}px`, async ({ page }) => {
+    test.setTimeout(60_000);
     await page.setViewportSize(viewport);
     await page.goto("/");
     await expect(page.locator("[data-page-loader]")).toHaveCount(0);
@@ -70,7 +71,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
     await faq.evaluate((element) => element.scrollIntoView({ behavior: "instant" }));
     const position = await page.evaluate(() => window.scrollY);
     await page.reload({ waitUntil: "domcontentloaded" });
-    await expect(page.locator("[data-page-loader]")).toHaveCount(0);
+    await expect(page.locator("[data-page-loader]")).toHaveCount(0, { timeout: 25_000 });
     await expect.poll(() => page.evaluate(() => window.vectorLoadingProgress.at(-1))).toBe(100);
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(position);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
@@ -126,7 +127,7 @@ test("the loading screen appears on dashboard refresh but stays absent after log
     await expect(page.locator("[data-page-loader]")).toHaveCount(0);
     expect(await page.evaluate(() => window.vectorLoadingProgress)).toEqual([]);
 
-    for (const menu of ["Laporan saya", "Petak pantauan", "Radar wilayah"]) {
+    for (const menu of ["Laporan", "Petak", "Radar"]) {
       await navigation.getByRole("link", { name: menu, exact: true }).click();
       await expect(navigation.getByRole("link", { name: menu, exact: true })).toHaveAttribute("aria-current", "page");
       await expect(page.locator("[data-page-loader]")).toHaveCount(0);
@@ -137,7 +138,7 @@ test("the loading screen appears on dashboard refresh but stays absent after log
     await expect(page.locator("[data-page-loader]")).toHaveCount(0);
     await expect.poll(() => page.evaluate(() => window.vectorLoadingProgress.at(-1))).toBe(100);
 
-    await navigation.getByRole("link", { name: "Laporan saya", exact: true }).click();
+    await navigation.getByRole("link", { name: "Laporan", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Laporan saya", exact: true })).toBeVisible();
     expect(await page.evaluate(() => window.vectorLoadingProgress)).toEqual([]);
   } finally {

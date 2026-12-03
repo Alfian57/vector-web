@@ -1,4 +1,5 @@
 # Preserve the exact bytes pinned by the model manifest on every platform.
-models/plant-disease/*.onnx -text
+models/plant-disease/*.onnx binary
 models/plant-disease/label_maps.json text eol=lf
 models/plant-disease/manifest.json text eol=lf
+models/plant-disease/*.f32 binary

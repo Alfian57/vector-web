@@ -47,9 +47,9 @@ export function OfficerReviewDialog({
                 <X size={18} aria-hidden="true" />
               </Dialog.Close>
             </header>
-            <div className="dashboard-ppl-review-content">
+            <div className="dialog-scroll dashboard-ppl-review-content">
               <ReviewPanel
-                key={`${report.id}-${report.reviewRevision}-${report.status}`}
+                key={`${report.id}-${report.reviewRevision}-${report.evidenceRevision}-${report.openClarificationId}-${report.status}`}
                 report={report}
                 correcting={false}
                 correctionHref={correctionHref}

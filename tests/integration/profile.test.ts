@@ -83,6 +83,26 @@ describe("P1.9 account profile, private avatars, and password changes", () => {
     expect(imageMetadata).toMatchObject({ width: 512, height: 512, format: "webp" });
     expect((await otherSession.get("/api/profile/avatar")).status).toBe(404);
 
+    const staleTabHeaders = { "x-vektor-account": other.id };
+    expect(
+      (await ownerSession.patchJson("/api/profile", { name: "Nama dari tab lama" }, { headers: staleTabHeaders }))
+        .status,
+    ).toBe(403);
+    expect(
+      (await ownerSession.deleteJson("/api/profile/avatar", undefined, { headers: staleTabHeaders })).status,
+    ).toBe(403);
+    expect(
+      (await ownerSession.postJson(
+        "/api/auth/change-password",
+        { currentPassword: owner.password, newPassword: "password-baru-vektor" },
+        { headers: staleTabHeaders },
+      )).status,
+    ).toBe(403);
+    expect(await ownerSession.get("/api/profile").then((response) => response.json())).toMatchObject({
+      name: owner.name,
+      image: result.image,
+    });
+
     const corrupt = new FormData();
     corrupt.set("image", new Blob(["not an image"], { type: "image/jpeg" }), "corrupt.jpg");
     expect((await ownerSession.request("/api/profile/avatar", { method: "POST", body: corrupt })).status).toBe(422);

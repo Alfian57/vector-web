@@ -1,24 +1,24 @@
 "use client";
 
-import { ClipboardList, Save } from "lucide-react";
-import { useId, useRef, useState } from "react";
+import { Camera, Save } from "lucide-react";
+import { useId, useRef } from "react";
 import {
   conditionIdsByCrop,
   cropIds,
   cropLabels,
   findings,
-  isFindingForCrop,
   type Crop,
   type Finding,
   type MapPackage,
 } from "@/lib/domain";
 import type { OfflineMap, QueuedReport } from "@/lib/pwa/storage";
+import type { FarmerSurvey } from "@/lib/surveys";
 import { FieldLabel } from "./field-label";
-import { ReportPhotoFields } from "./report-photo-fields";
+import { ImageDropzone } from "./image-dropzone";
 import { LocationFields } from "./location-fields";
+import { ReportAnalysis } from "./report-analysis";
 import { useReportForm } from "./use-report-form";
 import { tw } from "@/lib/tw";
-import { ReportPlotPicker } from "./report-plot-picker";
 
 function localDate(value?: string) {
   const date = value ? new Date(value) : new Date();
@@ -31,7 +31,7 @@ export function ReportForm({
   tiles,
   offlineMap,
   edit,
-  variant = "page",
+  survey,
   onSaved,
 }: {
   ownerId: string;
@@ -39,31 +39,125 @@ export function ReportForm({
   tiles?: MapPackage;
   offlineMap?: OfflineMap;
   edit?: QueuedReport;
-  variant?: "page" | "dialog" | "edit";
+  survey?: FarmerSurvey;
   onSaved: () => void;
 }) {
-  const [crop, setCrop] = useState<Crop>(edit?.report.crop ?? "rice");
-  const [finding, setFinding] = useState<Finding>(edit?.report.finding ?? "unknown");
+  const photoHint = useId();
   const dateHint = useId();
   const issueId = useId();
   const photoTriggerButton = useRef<HTMLButtonElement>(null);
-  const form = useReportForm({ ownerId, online, edit, onSaved, photoTriggerButton });
-  const { coordinates, setCoordinates, issue, busy, processing, submit } = form;
+  const {
+    photo,
+    classification: { crop, finding },
+    changeCrop,
+    changeFinding,
+    idConflict,
+    preview,
+    coordinates,
+    setCoordinates,
+    issue,
+    busy,
+    processing,
+    aiBusy,
+    aiPrediction,
+    aiIssue,
+    applyAiPrediction,
+    choosePhoto,
+    keepPreviousPhoto,
+    submit,
+    plotId,
+    setPlotId,
+  } = useReportForm({ ownerId, online, edit, survey, onSaved, photoTriggerButton });
 
+  const photoIssue = issue?.field === "photo" ? issue : undefined;
   const dateIssue = issue?.field === "date" ? issue : undefined;
+  const canApplyAi = aiPrediction && (!survey || survey.crop === aiPrediction.crop.label) &&
+    (crop !== aiPrediction.crop.label || finding !== aiPrediction.condition.label);
 
-  const photoFields = (
-    <ReportPhotoFields
-      form={form}
-      photoTriggerButton={photoTriggerButton}
-      onUsePrediction={(prediction) => {
-        setCrop(prediction.crop.label);
-        setFinding(prediction.condition.label);
-      }}
-    />
-  );
-  const detailFields = (
-    <>
+  return (
+    <form className={tw("field-form")} onSubmit={submit}>
+      {idConflict && (
+        <p className={tw("field-hint")}>
+          ID draf ini sudah dipakai oleh laporan di server. Simpan draf ini sebagai laporan baru untuk mengirimnya secara terpisah.
+        </p>
+      )}
+      {edit?.surveyRejected && (
+        <p className={tw("field-hint")}>
+          {edit.error} Anda dapat menyimpan foto dan pengamatan ini sebagai laporan biasa.
+        </p>
+      )}
+      {survey && (
+        <label>
+          <FieldLabel required>Petak pengamatan</FieldLabel>
+          <select required value={plotId} onChange={(event) => setPlotId(event.currentTarget.value)}>
+            <option value="">Pilih petak di {survey.districtName}</option>
+            {survey.plots.map((plot) => <option key={plot.id} value={plot.id}>{plot.name}</option>)}
+          </select>
+        </label>
+      )}
+      <fieldset>
+        <legend>
+          <FieldLabel required>Foto daun</FieldLabel>
+          <span className={tw("sr-only")}> (wajib)</span>
+        </legend>
+        <p className={tw("field-hint")} id={photoHint}>
+          Seret foto daun ke area ini, pilih dari galeri, atau gunakan kamera.
+        </p>
+        <ImageDropzone
+          inputId={`report-photo-${photoHint}`}
+          inputLabel="Pilih foto daun"
+          accept="image/jpeg,image/png,image/webp,image/heic"
+          description="JPEG, PNG, WebP, atau HEIC · maksimal 20 MB"
+          describedBy={photoIssue ? `${photoHint} ${issueId}` : photoHint}
+          invalid={Boolean(photoIssue)}
+          disabled={busy || processing || aiBusy}
+          onFile={(file) => void choosePhoto(file)}
+          triggerButtonRef={photoTriggerButton}
+          className="dashboard-image-dropzone--report"
+        >
+          <label className={tw("secondary file-button dashboard-image-dropzone-camera")}>
+            <Camera size={16} aria-hidden="true" /> Ambil foto
+            <input
+              type="file"
+              aria-describedby={photoIssue ? `${photoHint} ${issueId}` : photoHint}
+              aria-invalid={photoIssue ? true : undefined}
+              accept="image/jpeg,image/png,image/webp,image/heic"
+              capture="environment"
+              disabled={busy || processing || aiBusy}
+              onChange={(event) => {
+                void choosePhoto(event.currentTarget.files?.[0]);
+                event.currentTarget.value = "";
+              }}
+            />
+          </label>
+        </ImageDropzone>
+        {photoIssue && (
+          <>
+            <p id={issueId} className={tw("error-text")} role="alert">
+              {photoIssue.message}
+            </p>
+            {photo && (
+              <button type="button" className={tw("secondary")} onClick={keepPreviousPhoto}>
+                Gunakan foto sebelumnya
+              </button>
+            )}
+          </>
+        )}
+        {processing && <p role="status">Memproses foto…</p>}
+        {photo && (
+          <>
+            {/* eslint-disable-next-line @next/next/no-img-element -- This preview comes from a local object URL. */}
+            <img className={tw("photo-preview")} ref={preview} alt="Pratinjau foto daun" />
+            <ReportAnalysis
+              prediction={aiPrediction}
+              pending={aiBusy}
+              issue={aiIssue}
+              onApply={canApplyAi ? applyAiPrediction : undefined}
+              disabled={busy || processing}
+            />
+          </>
+        )}
+      </fieldset>
       <div className={tw("form-two")}>
         <div>
           <label>
@@ -77,7 +171,7 @@ export function ReportForm({
               defaultValue={localDate(edit?.report.observedAt)}
             />
           </label>
-          <p className={tw("field-hint report-field-hint")} id={dateHint}>
+          <p className={tw("field-hint")} id={dateHint}>
             Pilih tanggal dan jam saat temuan diamati.
           </p>
           {dateIssue && (
@@ -91,11 +185,8 @@ export function ReportForm({
           <select
             name="crop"
             value={crop}
-            onChange={(event) => {
-              const next = event.currentTarget.value as Crop;
-              setCrop(next);
-              if (!isFindingForCrop(next, finding)) setFinding("unknown");
-            }}
+            disabled={Boolean(survey)}
+            onChange={(event) => changeCrop(event.currentTarget.value as Crop)}
           >
             {cropIds.map((value) => (
               <option key={value} value={value}>
@@ -107,11 +198,11 @@ export function ReportForm({
       </div>
       <label>
         <FieldLabel>Dugaan temuan</FieldLabel>
-        <select name="finding" value={finding} onChange={(event) => setFinding(event.currentTarget.value as Finding)}>
+        <select name="finding" value={finding} onChange={(event) => changeFinding(event.currentTarget.value as Finding)}>
           <option value="unknown">Pilih dugaan temuan bila diketahui</option>
           {conditionIdsByCrop[crop].map((value) => (
             <option key={value} value={value}>
-              {findings[value]}
+              {survey && value === "healthy" ? "Tidak terlihat gejala" : findings[value]}
             </option>
           ))}
         </select>
@@ -126,50 +217,23 @@ export function ReportForm({
           placeholder="Contoh: bercak terlihat di tiga rumpun."
         />
       </label>
-      <ReportPlotPicker online={online} coordinates={coordinates} onSelect={setCoordinates} allowPrefill={!edit} />
-    </>
-  );
-
-  return (
-    <form
-      className={tw(
-        variant === "edit" ? "field-form report-edit-form" : variant === "dialog" ? "field-form" : "panel field-form",
+      {!survey && (
+        <LocationFields
+          value={coordinates}
+          onChange={setCoordinates}
+          tiles={tiles}
+          offlineMap={offlineMap}
+          error={issue?.field === "location" ? issue.message : undefined}
+        />
       )}
-      onSubmit={submit}
-    >
-      {variant === "page" && <h1>{edit ? "Perbaiki laporan" : "Catat temuan tanaman"}</h1>}
-      {variant === "edit" ? (
-        <div className="report-edit-top-grid">
-          <section className="report-edit-photo">{photoFields}</section>
-          <section className="report-edit-observation">
-            <h2>
-              <ClipboardList size={19} aria-hidden="true" />
-              Detail pengamatan
-            </h2>
-            {detailFields}
-          </section>
-        </div>
-      ) : (
-        <>
-          {photoFields}
-          {detailFields}
-        </>
-      )}
-
-      <LocationFields
-        value={coordinates}
-        onChange={setCoordinates}
-        tiles={tiles}
-        offlineMap={offlineMap}
-        error={issue?.field === "location" ? issue.message : undefined}
-      />
       {issue?.field === "form" && (
         <p className={tw("error-text")} role="alert">
           {issue.message}
         </p>
       )}
-      <button className={tw("primary")} disabled={busy || processing}>
-        <Save size={17} /> {busy ? "Menyimpan…" : "Simpan laporan"}
+      <button className={tw("primary")} disabled={busy || processing || aiBusy || Boolean(photo && photoIssue)}>
+        <Save size={17} /> {busy ? "Menyimpan…" : edit?.surveyRejected ? "Simpan sebagai laporan biasa"
+          : idConflict ? "Simpan sebagai laporan baru" : "Simpan laporan"}
       </button>
     </form>
   );

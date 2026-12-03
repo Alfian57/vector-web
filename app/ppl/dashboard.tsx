@@ -18,7 +18,7 @@ const fieldActions = [
 ] as const;
 
 export function OfficerRadar() {
-  const data = useOfficerRadar();
+  const data = useOfficerRadar(true);
   const mapRegion = useRef<HTMLElement>(null);
   const [focusedDistrict, setFocusedDistrict] = useState<string>();
   const clusters = rankedDistrictClusters(data.radar?.summaries);

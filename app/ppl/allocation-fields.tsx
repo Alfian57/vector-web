@@ -9,12 +9,13 @@ export function AllocationFields({
   districts,
   allocation,
   delivered = 0,
+  locked = false,
 }: {
   districts: District[];
   allocation?: AidAllocation;
   delivered?: number;
+  locked?: boolean;
 }) {
-  const locked = delivered > 0;
   const districtId = allocation?.districtId ?? "";
 
   return (

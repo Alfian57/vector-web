@@ -2,17 +2,20 @@
 
 import { useEffect, useRef } from "react";
 import { LngLatBounds, type Map as MapInstance } from "maplibre-gl";
-import type { DistrictSummary, Position } from "@/lib/domain";
+import type { DistrictSummary, Position, RadarPoint } from "@/lib/domain";
 import type { OfflineMap } from "@/lib/pwa/storage";
 import { districtFocus, districtsSource, districtStates, pinSource, type DistrictState } from "./radar-style";
 import { updatePopup, type PopupState } from "./radar-map-popup";
 import { whenStyleReady } from "./radar-map-style-sync";
+import { radarPointFeatures, radarPointExtent, radarPointsSource } from "./radar-points";
 
 export function useRadarMapFeatures({
   map,
   currentDistrictsRef,
   popupRef,
   summaries,
+  points,
+  towardDegrees,
   selected,
   focusedDistrict,
   fitDistricts,
@@ -24,6 +27,8 @@ export function useRadarMapFeatures({
   currentDistrictsRef: { current: Map<string, DistrictState> | null };
   popupRef: { current: PopupState | null };
   summaries: readonly DistrictSummary[] | undefined;
+  points: readonly RadarPoint[];
+  towardDegrees: number | undefined;
   selected: Position | undefined;
   focusedDistrict: string | undefined;
   fitDistricts: boolean | undefined;
@@ -31,7 +36,7 @@ export function useRadarMapFeatures({
   tileUrl: string | undefined;
   offlineMap: OfflineMap | undefined;
 }) {
-  const lastFrame = useRef<{ map: MapInstance; district?: string }>(undefined);
+  const lastFrame = useRef<{ map: MapInstance; district?: string; includesPoints?: boolean }>(undefined);
 
   useEffect(() => {
     const districts = summaries ? districtStates(summaries) : null;
@@ -63,12 +68,35 @@ export function useRadarMapFeatures({
 
   useEffect(() => {
     const instance = map.current;
+    if (!instance) return;
+    const data = radarPointFeatures(points, towardDegrees);
+    return whenStyleReady(instance, radarPointsSource, (source) => source.setData(data));
+  }, [map, points, towardDegrees, ready, tileUrl, offlineMap]);
+
+  useEffect(() => {
+    const instance = map.current;
     if (!instance || (!focusedDistrict && !fitDistricts)) return;
     let current = true;
     const stop = whenStyleReady(instance, districtsSource, (source) => {
       instance.setFilter(districtFocus, ["==", ["get", "id"], focusedDistrict ?? ""]);
       const previous = lastFrame.current;
-      if (previous?.map === instance && previous.district === focusedDistrict) return;
+      const districtPoints = focusedDistrict ? points.filter((point) => point.districtId === focusedDistrict) : [];
+      const includesPoints = districtPoints.length > 0;
+      if (
+        previous?.map === instance &&
+        previous.district === focusedDistrict &&
+        Boolean(previous.includesPoints) === includesPoints
+      )
+        return;
+      if (includesPoints) {
+        const bounds = new LngLatBounds();
+        for (const point of districtPoints) {
+          for (const coordinate of radarPointExtent(point)) bounds.extend(coordinate);
+        }
+        instance.fitBounds(bounds, { padding: 40, maxZoom: 15, animate: false });
+        lastFrame.current = { map: instance, district: focusedDistrict, includesPoints };
+        return;
+      }
       if (!focusedDistrict) {
         void source
           .getBounds()
@@ -104,5 +132,5 @@ export function useRadarMapFeatures({
       current = false;
       stop();
     };
-  }, [map, focusedDistrict, fitDistricts, ready, tileUrl, offlineMap]);
+  }, [map, focusedDistrict, fitDistricts, points, ready, tileUrl, offlineMap]);
 }

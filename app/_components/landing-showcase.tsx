@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight, CloudSun, MapPin, ShieldCheck } from "lucide-react";
-import { officerPath, radarPath, radarReportsPath } from "@/lib/routes";
+import { officerPath, radarCreateReportPath, radarPath } from "@/lib/routes";
 import { districtPaths, mapLocations } from "./landing-radar-geometry";
 import { LandingRadarMotion } from "./landing-radar-motion";
 import styles from "./landing-radar.module.css";
@@ -85,7 +85,7 @@ export function LandingShowcase() {
               <Link href={radarPath} prefetch={false} className={styles.primary}>
                 Buka Radar <ArrowUpRight size={16} aria-hidden="true" />
               </Link>
-              <Link href={`${radarReportsPath}#buat-laporan`} prefetch={false} className={styles.secondary}>
+              <Link href={radarCreateReportPath()} prefetch={false} className={styles.secondary}>
                 Catat temuan <ArrowRight size={15} aria-hidden="true" />
               </Link>
             </div>

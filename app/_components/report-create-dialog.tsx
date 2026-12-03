@@ -1,11 +1,13 @@
 "use client";
 
-import { Plus } from "lucide-react";
+import { ScanLine } from "lucide-react";
 import type { MapPackage } from "@/lib/domain";
 import type { OfflineMap } from "@/lib/pwa/storage";
 import { tw } from "@/lib/tw";
 import { DashboardFormDialog } from "./dashboard-form-dialog";
 import { ReportForm } from "./report-form";
+import { SurveyReportForm } from "./survey-report-form";
+import { ClusterReportContext } from "./cluster-report-context";
 
 export function ReportCreateDialog({
   open,
@@ -17,6 +19,8 @@ export function ReportCreateDialog({
   offlineMap,
   isCurrentForm,
   onSaved,
+  surveyId,
+  alertId,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -27,31 +31,35 @@ export function ReportCreateDialog({
   offlineMap?: OfflineMap;
   isCurrentForm: (instance: number) => boolean;
   onSaved: () => void;
+  surveyId?: string | null;
+  alertId?: string | null;
 }) {
+  function saved() {
+    if (isCurrentForm(formInstance)) onOpenChange(false);
+    onSaved();
+  }
   return (
     <DashboardFormDialog
       open={open}
       onOpenChange={onOpenChange}
       trigger={
         <button type="button" className={tw("primary")}>
-          <Plus size={18} aria-hidden="true" /> Buat laporan
+          <ScanLine size={18} aria-hidden="true" /> Buat laporan
         </button>
       }
-      title="Buat laporan"
+      title={surveyId ? "Kirim hasil survei" : "Buat laporan"}
       description="Catat temuan tanaman dan lokasi pengamatan dari lahan."
     >
-      <ReportForm
-        key={formInstance}
-        ownerId={ownerId}
-        online={online}
-        tiles={tiles}
-        offlineMap={offlineMap}
-        variant="dialog"
-        onSaved={() => {
-          if (isCurrentForm(formInstance)) onOpenChange(false);
-          onSaved();
-        }}
-      />
+      {surveyId ? (
+        <SurveyReportForm key={surveyId} id={surveyId} ownerId={ownerId} online={online}
+          tiles={tiles} offlineMap={offlineMap} onSaved={saved} />
+      ) : (
+        <>
+          {alertId && <ClusterReportContext key={alertId} id={alertId} ownerId={ownerId} />}
+          <ReportForm key={formInstance} ownerId={ownerId} online={online} tiles={tiles}
+            offlineMap={offlineMap} onSaved={saved} />
+        </>
+      )}
     </DashboardFormDialog>
   );
 }

@@ -36,8 +36,8 @@ async function runMigrateScript(databaseUrl: string) {
   }
 }
 
-async function runSeedScript(envOverrides: Record<string, string | undefined>) {
-  const child = Bun.spawn([process.execPath, "scripts/seed.ts"], {
+async function runSeedScript(envOverrides: Record<string, string | undefined>, script = "scripts/seed.ts") {
+  const child = Bun.spawn([process.execPath, script], {
     stdin: "ignore",
     stdout: "pipe",
     stderr: "pipe",
@@ -58,6 +58,7 @@ describe("P1.7 database migrations, legacy upgrade, and demo seed guard", () => 
 
   const freshDbName = "vektor_mig_fresh";
   const legacyDbName = "vektor_mig_legacy";
+  const seedDbName = "vektor_test_seed";
 
   const dbUrlFor = (name: string) => {
     const next = new URL(baseUrl.href);
@@ -68,6 +69,7 @@ describe("P1.7 database migrations, legacy upgrade, and demo seed guard", () => 
   afterAll(async () => {
     await adminClient.$executeRawUnsafe(`DROP DATABASE IF EXISTS "${freshDbName}" WITH (FORCE)`).catch(() => {});
     await adminClient.$executeRawUnsafe(`DROP DATABASE IF EXISTS "${legacyDbName}" WITH (FORCE)`).catch(() => {});
+    await adminClient.$executeRawUnsafe(`DROP DATABASE IF EXISTS "${seedDbName}" WITH (FORCE)`).catch(() => {});
     await adminClient.$disconnect();
   });
 
@@ -97,6 +99,8 @@ describe("P1.7 database migrations, legacy upgrade, and demo seed guard", () => 
         "007_user_avatars",
         "008_education_thumbnails",
         "009_plant_ai",
+        "010_radar_demo_reports",
+        "011_radar_demo_zones",
       ]);
 
       const postgisCols = await fresh.$queryRaw<{ table_name: string; column_name: string; udt_name: string }[]>`
@@ -202,6 +206,8 @@ describe("P1.7 database migrations, legacy upgrade, and demo seed guard", () => 
         "007_user_avatars",
         "008_education_thumbnails",
         "009_plant_ai",
+        "010_radar_demo_reports",
+        "011_radar_demo_zones",
       ]);
       // Verify legacy data preserved and backfilled cleanly
       expect(await legacy.district.count()).toBe(30);
@@ -249,66 +255,100 @@ describe("P1.7 database migrations, legacy upgrade, and demo seed guard", () => 
     }
   });
 
-  test("enforces scripts/seed.ts local port-5433 guard and verifies idempotency when isolated 5433 target is explicitly provided", async () => {
-    // 1. Guard rejects disposable non-5433 test database
-    const non5433 = await runSeedScript({ DATABASE_URL: info.url, NODE_ENV: "test" });
-    expect(non5433.exitCode).not.toBe(0);
-    expect(non5433.stderr).toContain("5433");
+  test("uses one seeder for setup and manual runs while preserving edited data", async () => {
+    const rejected = await runSeedScript({ DATABASE_URL: info.url, VEKTOR_TEST_SEED_URL: "" });
+    expect(rejected.exitCode).not.toBe(0);
+    expect(rejected.stderr).toContain("5433");
 
-    // 2. Guard rejects NODE_ENV=production even with :5433/vektor URL without touching any DB
-    const prodGuard = await runSeedScript({
-      DATABASE_URL: "postgresql://vektor:blocked@127.0.0.1:5433/vektor",
-      NODE_ENV: "production",
-    });
-    expect(prodGuard.exitCode).not.toBe(0);
-    expect(prodGuard.stderr).toContain("5433");
+    const remoteUrl = "postgresql://vektor:blocked@example.invalid:5433/vektor";
+    const remote = await runSeedScript({ DATABASE_URL: remoteUrl, VEKTOR_TEST_SEED_URL: remoteUrl });
+    expect(remote.exitCode).not.toBe(0);
+    expect(remote.stderr).toContain("5433");
 
-    // 3. Only run scripts/seed.ts twice if an isolated disposable DB explicitly owns :5433/vektor
-    if (process.env.VEKTOR_SEED_TEST_ISOLATED === "1" && process.env.VEKTOR_SEED_TEST_URL) {
-      const seedUrl = process.env.VEKTOR_SEED_TEST_URL;
-      const parsed = URL.parse(seedUrl);
-      if (!parsed || parsed.port !== "5433" || parsed.pathname !== "/vektor") {
-        throw new Error("VEKTOR_SEED_TEST_URL must target isolated :5433/vektor");
-      }
-      await runMigrateScript(seedUrl);
-      const first = await runSeedScript({
-        DATABASE_URL: seedUrl,
-        NODE_ENV: "test",
-        VEKTOR_SEED_TEST_ISOLATED: "1",
-        VEKTOR_SEED_TEST_URL: seedUrl,
+    await adminClient.$executeRawUnsafe(`CREATE DATABASE "${seedDbName}"`);
+    const seedUrl = dbUrlFor(seedDbName);
+    const env = { DATABASE_URL: seedUrl, VEKTOR_TEST_SEED_URL: seedUrl };
+    const run = async (script: string) => {
+      const result = await runSeedScript(env, script);
+      expect(result.exitCode, result.stderr).toBe(0);
+      return result.stdout;
+    };
+
+    expect(await run("scripts/setup-db.ts")).toContain("59 laporan");
+    expect(await run("scripts/setup-db.ts")).toContain("Seed otomatis dilewati.");
+
+    const seeded = makeClient(seedUrl);
+    try {
+      const accounts = await seeded.user.findMany({
+        select: { email: true, role: true, emailVerified: true },
+        orderBy: { email: "asc" },
       });
-      expect(first.exitCode).toBe(0);
-      const second = await runSeedScript({
-        DATABASE_URL: seedUrl,
-        NODE_ENV: "test",
-        VEKTOR_SEED_TEST_ISOLATED: "1",
-        VEKTOR_SEED_TEST_URL: seedUrl,
+      expect(accounts).toEqual([
+        { email: "admin@gmail.com", role: "admin", emailVerified: true },
+        { email: "petani@gmail.com", role: "farmer", emailVerified: true },
+        { email: "petugas@gmail.com", role: "officer", emailVerified: true },
+      ]);
+      const accountId = "vektor-demo-farmer-petani";
+      expect(await seeded.user.findUnique({ where: { id: accountId } })).toMatchObject({
+        phoneNumber: "+62895363116378", phoneNumberVerified: true,
       });
-      expect(second.exitCode).toBe(0);
+      await seeded.user.update({ where: { id: accountId }, data: { phoneNumberVerified: false } });
+      await seeded.account.update({ where: { id: accountId }, data: { password: "hash-diubah-oleh-tes" } });
+      const corrected = await seeded.report.findFirstOrThrow({
+        where: { ownerId: accountId, finding: "disease_powdery_mildew" },
+        orderBy: { id: "asc" },
+      });
+      await seeded.report.update({
+        where: { id: corrected.id },
+        data: { reviewNote: "Koreksi PPL", reviewRevision: 2 },
+      });
 
-      const seeded = makeClient(seedUrl);
-      try {
-        const accounts = await seeded.user.findMany({
-          select: { email: true, role: true, emailVerified: true },
-          orderBy: { email: "asc" },
-        });
-        expect(accounts).toEqual([
-          { email: "admin@gmail.com", role: "admin", emailVerified: true },
-          { email: "dery@gmail.com", role: "farmer", emailVerified: true },
-          { email: "gading@gmail.com", role: "farmer", emailVerified: true },
-          { email: "petugas@gmail.com", role: "officer", emailVerified: true },
-          { email: "rafli@gmail.com", role: "farmer", emailVerified: true },
-        ]);
-        expect(await seeded.educationArticle.count()).toBe(6);
-        expect(await seeded.educationArticle.count({ where: { thumbnailImageId: { not: null } } })).toBe(6);
-        expect(await seeded.educationImage.count()).toBe(6);
-        expect(await seeded.report.count()).toBe(27);
-        expect(await seeded.plot.count()).toBe(3);
-        expect(await seeded.aidAllocation.count()).toBe(3);
-        expect(await seeded.aidDelivery.count()).toBe(3);
-      } finally {
-        await seeded.$disconnect();
-      }
+      expect(await run("scripts/seed.ts")).toContain("59 laporan");
+      expect(await run("scripts/seed.ts")).toContain("59 laporan");
+
+      const account = await seeded.account.findUniqueOrThrow({ where: { id: accountId } });
+      expect(account.password).toBe("hash-diubah-oleh-tes");
+      expect(await seeded.user.findUnique({ where: { id: accountId } })).toMatchObject({
+        phoneNumber: "+62895363116378", phoneNumberVerified: true,
+      });
+      expect(await seeded.report.findUnique({ where: { id: corrected.id } })).toMatchObject({
+        reviewNote: "Koreksi PPL",
+        reviewRevision: 2,
+      });
+      expect(await seeded.educationArticle.count({ where: { status: "published" } })).toBe(6);
+      expect(await seeded.educationArticle.count({ where: { status: "draft" } })).toBe(1);
+      expect(await seeded.educationArticle.count({ where: { thumbnailImageId: { not: null } } })).toBe(7);
+      expect(await seeded.educationImage.count()).toBe(7);
+      expect(await seeded.report.count()).toBe(59);
+      expect(await seeded.report.count({ where: { isDemo: true } })).toBe(59);
+      expect(await seeded.plot.count({ where: { ownerId: accountId } })).toBe(8);
+      expect(await seeded.plot.count()).toBe(8);
+      expect(await seeded.report.count({ where: { ownerId: accountId } })).toBe(59);
+      expect(await seeded.survey.count()).toBe(1);
+      expect(await seeded.surveyReport.count()).toBe(1);
+      expect(await seeded.reportClarification.count()).toBe(1);
+      expect(await seeded.alertRecipient.count({ where: { ownerId: accountId } })).toBe(8);
+      expect(await seeded.aidAllocation.count()).toBe(4);
+      expect(await seeded.aidDelivery.count()).toBe(5);
+      expect(await seeded.aidDelivery.count({ where: { voidedAt: { not: null } } })).toBe(1);
+      const clusters = await seeded.$queryRaw<
+        { finding: string; points: number; distinctPoints: number; covered: boolean }[]
+      >`
+        SELECT r.finding::text, count(*)::int AS points, count(DISTINCT ST_AsEWKB(r.geom))::int AS "distinctPoints",
+          bool_and(ST_Covers(d.geom, r.geom)) AS covered
+        FROM reports r JOIN districts d ON d.id = r.district_id
+        WHERE r.is_demo AND r.status = 'verified'
+          AND r.observed_at BETWEEN now() - INTERVAL '7 days' AND now()
+          AND ((r.district_id = '32-15-20' AND r.crop = 'corn' AND r.finding = 'disease_common_rust')
+            OR (r.district_id = '32-15-06' AND r.crop = 'chili' AND r.finding = 'disease_powdery_mildew'))
+        GROUP BY r.finding ORDER BY r.finding::text
+      `;
+      expect(clusters).toEqual([
+        { finding: "disease_common_rust", points: 5, distinctPoints: 5, covered: true },
+        { finding: "disease_powdery_mildew", points: 4, distinctPoints: 4, covered: true },
+      ]);
+    } finally {
+      await seeded.$disconnect();
     }
   });
 });

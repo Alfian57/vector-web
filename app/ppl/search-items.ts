@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpen, ClipboardList, Megaphone, Package, Radar, UserRound } from "lucide-react";
+import { BookOpen, ClipboardList, ClipboardCheck, Megaphone, Package, Radar, UserRound } from "lucide-react";
 import {
   educationPath,
   officerAidCreateDialogPath,
@@ -9,6 +9,7 @@ import {
   officerFollowUpsPath,
   officerPath,
   officerReportsPath,
+  officerSurveysPath,
   profilePath,
 } from "@/lib/routes";
 import type { DashboardSearchItem } from "../_components/use-dashboard-global-search";
@@ -33,6 +34,16 @@ export const officerItems = [
     href: officerReportsPath,
     description: "Tinjau laporan yang masuk",
     keywords: "verifikasi petani temuan foto",
+  },
+  {
+    id: "ppl-surveys",
+    label: "Survei lapangan",
+    shortLabel: "Survei",
+    group: "Operasional",
+    icon: ClipboardCheck,
+    href: officerSurveysPath,
+    description: "Undang petani dan pantau pemeriksaan petak",
+    keywords: "survei klaster pemeriksaan petak",
   },
   {
     id: "ppl-actions",

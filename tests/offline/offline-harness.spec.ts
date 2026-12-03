@@ -43,14 +43,14 @@ test("IndexedDB sync queue retains reports on connection failure, isolates accou
   const page = await context.newPage();
 
   try {
-    await page.route("**/__offline-harness", (route) =>
+    await context.route("**/__offline-harness", (route) =>
       route.fulfill({
         status: 200,
         contentType: "text/html; charset=utf-8",
         body: `<!doctype html><html><head><meta charset="utf-8"></head><body><script type="module" src="/__offline-harness.js"></script></body></html>`,
       }),
     );
-    await page.route("**/__offline-harness.js", (route) =>
+    await context.route("**/__offline-harness.js", (route) =>
       route.fulfill({
         status: 200,
         contentType: "application/javascript; charset=utf-8",
@@ -228,6 +228,59 @@ test("IndexedDB sync queue retains reports on connection failure, isolates accou
     expect(await db().report.count({ where: { ownerId: accountA.id, clientId: lostAckId } })).toBe(1);
     expect(await page.evaluate((id) => window.__vektorOffline.offlineDb().queue.get(id), lostAckId)).toBeUndefined();
 
+    const firstId = "00000000-0000-4000-8000-000000000001";
+    const correctedId = "00000000-0000-4000-8000-000000000002";
+    const editor = await context.newPage();
+    await editor.goto("/__offline-harness");
+    await editor.waitForFunction(() => Boolean(window.__vektorOffline));
+    await page.evaluate(
+      async ({ ownerId, firstId, correctedId, point, observedAt, photoBytes }) => {
+        const database = window.__vektorOffline.offlineDb();
+        await database.queue.bulkPut(
+          [firstId, correctedId].map((id) => ({
+            id,
+            ownerId,
+            report: {
+              id,
+              observedAt,
+              longitude: point.longitude,
+              latitude: point.latitude,
+              crop: "rice",
+              finding: "blast",
+              notes: "Catatan sebelum koreksi",
+            },
+            photo: new Blob([new Uint8Array(photoBytes)], { type: "image/jpeg" }),
+            error: id === correctedId ? "Perlu diperbaiki" : undefined,
+          })),
+        );
+      },
+      { ownerId: accountA.id, firstId, correctedId, point, observedAt, photoBytes: [...photo] },
+    );
+    let sending = 0;
+    await page.route("**/api/reports", async (route) => {
+      if (++sending === 1) {
+        await editor.evaluate(async (id) => {
+          const database = window.__vektorOffline.offlineDb();
+          const row = await database.queue.get(id);
+          if (!row?.error) throw new Error("Expected a report awaiting correction");
+          await database.queue.update(id, {
+            report: { ...row.report, notes: "Catatan setelah koreksi" },
+            error: undefined,
+          });
+        }, correctedId);
+      }
+      await route.continue();
+    });
+    await page.evaluate(() => window.__vektorOffline.syncReports());
+    expect(sending).toBe(2);
+    expect(await db().report.findFirst({ where: { clientId: correctedId }, select: { notes: true } })).toEqual({
+      notes: "Catatan setelah koreksi",
+    });
+    await page.unroute("**/api/reports");
+
+    await editor.close();
+    await page.unroute("**/api/reports");
+
     // Concurrent sync callers claim the same row once and only submit once.
     const concurrentId = randomUUID();
     await page.evaluate(
@@ -292,15 +345,15 @@ test("IndexedDB sync queue retains reports on connection failure, isolates accou
     // Malformed successful acknowledgements cannot remove a queued report.
     const invalidAckId = randomUUID();
     await page.evaluate(
-      async ({ account, id, photoBytes }) => {
+      async ({ ownerId, id, photoBytes, location }) => {
         await window.__vektorOffline.offlineDb().queue.put({
           id,
-          ownerId: account.id,
+          ownerId,
           report: {
             id,
             observedAt: new Date(Date.now() - 2000).toISOString(),
-            longitude: 107.35,
-            latitude: -6.312,
+            longitude: location.longitude,
+            latitude: location.latitude,
             crop: "rice",
             finding: "blast",
             notes: "Respons sukses tidak valid",
@@ -308,7 +361,7 @@ test("IndexedDB sync queue retains reports on connection failure, isolates accou
           photo: new Blob([new Uint8Array(photoBytes)], { type: "image/jpeg" }),
         });
       },
-      { account: { id: accountA.id, name: accountA.name, role: accountA.role }, id: invalidAckId, photoBytes: [...photo] },
+      { ownerId: accountA.id, id: invalidAckId, photoBytes: [...photo], location: point },
     );
     await page.route("**/api/reports", (route) =>
       route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ accepted: true }) }),
@@ -330,6 +383,46 @@ test("IndexedDB sync queue retains reports on connection failure, isolates accou
     expect(invalidAcknowledgement.queued).not.toHaveProperty("claimedUntil");
     expect(invalidAcknowledgement.queued).not.toHaveProperty("error");
     expect(invalidAcknowledgement.sent).toBeUndefined();
+
+    await page.unroute("**/api/reports");
+    await page.route("**/api/reports", async (route) => {
+      await page.evaluate(async (id) => {
+        await window.__vektorOffline.offlineDb().queue.update(id, {
+          claimToken: "newer-attempt",
+          claimedUntil: Date.now() + 45_000,
+        });
+      }, invalidAckId);
+      await route.fulfill({ json: { id: "stale-ack" } });
+    });
+    const staleAcknowledgement = await page.evaluate(async (id) => {
+      const { offlineDb, syncReports } = window.__vektorOffline;
+      await syncReports();
+      const database = offlineDb();
+      return { queued: await database.queue.get(id), sent: await database.sent.get(id) };
+    }, invalidAckId);
+    expect(staleAcknowledgement.queued).toMatchObject({ id: invalidAckId, claimToken: "newer-attempt" });
+    expect(staleAcknowledgement.sent).toBeUndefined();
+
+    await page.unroute("**/api/reports");
+    let recoveryPosts = 0;
+    await page.route("**/api/reports", (route) => {
+      recoveryPosts++;
+      return route.continue();
+    });
+    const waiting = await page.evaluate(() => window.__vektorOffline.syncReports());
+    expect(waiting.waitingForClaim).toBe(true);
+    expect(recoveryPosts).toBe(0);
+
+    const recovered = await page.evaluate(async (id) => {
+      const { offlineDb, syncReports } = window.__vektorOffline;
+      const database = offlineDb();
+      await database.queue.update(id, { claimedUntil: Date.now() - 1 });
+      const result = await syncReports();
+      return { ...result, sent: await database.sent.get(id) };
+    }, invalidAckId);
+    expect(recoveryPosts).toBe(1);
+    expect(recovered.waitingForClaim).toBe(false);
+    expect(recovered.sent).toMatchObject({ id: invalidAckId, ownerId: accountA.id });
   } finally {
     await page.unrouteAll({ behavior: "wait" });
     await context.close();

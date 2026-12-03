@@ -8,7 +8,7 @@ import { tw } from "@/lib/tw";
 import { DashboardPageHeading } from "../_components/dashboard-page-heading";
 import { DashboardSkeleton, DashboardState } from "../_components/dashboard-state";
 import { DashboardFormDialog } from "../_components/dashboard-form-dialog";
-import { DataTable } from "../_components/data-table";
+import { DataTable, DataTableLocation } from "../_components/data-table";
 import { Pagination } from "../_components/pagination";
 import { FollowUpForm } from "./follow-up-form";
 import { StaffHistory } from "./staff-history";
@@ -22,7 +22,7 @@ function FollowUpCells({ entry }: { entry: FollowUp }) {
   return (
     <>
       <td>
-        <strong>{entry.districtName}</strong>
+        <DataTableLocation name={entry.districtName} />
       </td>
       <td>{entry.kind === "outreach" ? "Penyuluhan" : "Bantuan"}</td>
       <td>

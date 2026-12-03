@@ -250,30 +250,32 @@ export function EducationPanel({
                   <X size={18} aria-hidden="true" />
                 </Dialog.Close>
               </header>
-              {editorMode === "edit" && loadingArticle && (
-                <DashboardSkeleton kind="editor" label="Memuat artikel…" />
-              )}
-              {editorMode === "edit" && articleIssue && (
-                <DashboardState
-                  kind="error"
-                  title="Artikel belum dapat dibuka"
-                  description={articleIssue}
-                  action={
-                    <button type="button" className={tw("secondary")} onClick={() => void openEdit(openingId)}>
-                      Coba lagi
-                    </button>
-                  }
-                  compact
-                />
-              )}
-              {(editorMode === "create" || selectedArticle) && (
-                <EducationEditor
-                  key={editorMode === "edit" ? selectedArticle?.id : "new-article"}
-                  initialSelected={editorMode === "edit" ? selectedArticle : null}
-                  onComplete={finishEditor}
-                  onDraftSaved={continueEditingDraft}
-                />
-              )}
+              <div className="dialog-scroll">
+                {editorMode === "edit" && loadingArticle && (
+                  <DashboardSkeleton kind="editor" label="Memuat artikel…" />
+                )}
+                {editorMode === "edit" && articleIssue && (
+                  <DashboardState
+                    kind="error"
+                    title="Artikel belum dapat dibuka"
+                    description={articleIssue}
+                    action={
+                      <button type="button" className={tw("secondary")} onClick={() => void openEdit(openingId)}>
+                        Coba lagi
+                      </button>
+                    }
+                    compact
+                  />
+                )}
+                {(editorMode === "create" || selectedArticle) && (
+                  <EducationEditor
+                    key={editorMode === "edit" ? selectedArticle?.id : "new-article"}
+                    initialSelected={editorMode === "edit" ? selectedArticle : null}
+                    onComplete={finishEditor}
+                    onDraftSaved={continueEditingDraft}
+                  />
+                )}
+              </div>
             </Dialog.Popup>
           </Dialog.Viewport>
         </Dialog.Portal>

@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeEach, describe, expect, test } from "bun:test";
-import type { Page, RadarSnapshot, Report, ReviewEntry } from "../../lib/domain";
+import type { Page, RadarPoint, RadarSnapshot, Report, ReviewEntry } from "../../lib/domain";
 import { db } from "../../lib/server/db";
+import { radarPoints } from "../../lib/server/radar";
 import {
   createWhatsAppAccount,
   districtOffsetPoint,
@@ -32,6 +33,90 @@ describe("P0.3 report verification, PostGIS clustering, and radar trends", () =>
 
   afterAll(async () => {
     await db().$disconnect();
+  });
+
+  test("counts nearby distinct verified observations and keeps real reports out of demo distances", async () => {
+    const tempuran = "32-15-20";
+    const photo = await makeJpeg();
+
+    async function submit(east: number, ageDays = 0) {
+      const { longitude, latitude } = await districtOffsetPoint(tempuran, east, 0);
+      const result = await submitReport(farmer, farmerAccount.id, {
+        longitude,
+        latitude,
+        photo,
+        finding: "unknown",
+        observedAt: new Date(Date.now() - 5000 - ageDays * 86_400_000).toISOString(),
+      });
+      expect(result.status).toBe(201);
+      return ((await result.json()) as { id: string }).id;
+    }
+
+    async function verify(id: string, finding = "disease_common_rust") {
+      expect(
+        (
+          await officer.patchJson(`/api/reports/${id}/review`, {
+            status: "verified",
+            crop: "corn",
+            finding,
+            severity: "moderate",
+            note: "",
+          })
+        ).status,
+      ).toBe(200);
+    }
+
+    async function getPoint(id: string) {
+      const result = await officer.get("/api/radar/points");
+      expect(result.status).toBe(200);
+      return ((await result.json()) as RadarPoint[]).find((point) => point.id === id);
+    }
+
+    const base = await submit(0);
+    expect(await getPoint(base)).toBeUndefined();
+    await verify(base);
+    expect((await getPoint(base))?.windObservations).toEqual({ nearbyCount: 0, farthestMeters: null });
+    await db().report.update({ where: { id: base }, data: { isDemo: true } });
+
+    const nearby = await submit(275);
+    const sameLocation = await submit(275);
+    const noneligible = await submit(320);
+    const outsideSearch = await submit(1_100);
+    const old = await submit(420, 8);
+    const rejected = await submit(490);
+    await submit(410);
+    for (const id of [nearby, sameLocation, outsideSearch, old]) await verify(id);
+    await verify(noneligible, "disease_gray_leaf_spot");
+    expect(
+      (
+        await officer.patchJson(`/api/reports/${rejected}/review`, {
+          status: "rejected",
+          note: "Perlu bukti tambahan",
+        })
+      ).status,
+    ).toBe(200);
+
+    const supported = (await getPoint(base))?.windObservations;
+    expect(supported?.nearbyCount).toBe(1);
+    expect(supported?.farthestMeters).toBeCloseTo(275, 0);
+    expect((await getPoint(noneligible))?.windObservations).toBeUndefined();
+    const demo = await radarPoints({ demoOnly: true });
+    expect(demo.map((point) => point.id)).toEqual([base]);
+    expect(demo[0].windObservations).toEqual({ nearbyCount: 0, farthestMeters: null });
+
+    for (const id of [nearby, sameLocation]) {
+      expect(
+        (
+          await officer.patchJson(`/api/reports/${id}/reviews`, {
+            status: "rejected",
+            revision: 1,
+            note: "Data pembanding tidak sah",
+            reason: "Koreksi bukti lapangan",
+          })
+        ).status,
+      ).toBe(200);
+    }
+    expect((await getPoint(base))?.windObservations).toEqual({ nearbyCount: 0, farthestMeters: null });
   });
 
   test("excludes pending, rejected, healthy, unknown, and >7d reports from summaries and supports PPL queue filters", async () => {

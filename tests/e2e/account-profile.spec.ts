@@ -47,6 +47,7 @@ for (const entry of dashboardRoles) {
       baseURL,
       extraHTTPHeaders: { "x-forwarded-for": testClientIp(user.id) },
     });
+    let releaseNameResponse = () => {};
     try {
       const signIn = await context.request.post("/api/auth/sign-in/email", {
         headers: { origin },
@@ -65,11 +66,24 @@ for (const entry of dashboardRoles) {
 
       await expect(page).toHaveURL(/\/profil$/);
       await expect(page.getByRole("heading", { name: "Profil akun" })).toBeVisible();
+      let namePatchStatus: number | undefined;
+      if (entry.role === "farmer") {
+        const nameResponseAllowed = new Promise<void>((resolve) => {
+          releaseNameResponse = () => resolve();
+        });
+        await page.route("**/api/profile", async (route) => {
+          if (route.request().method() !== "PATCH") return route.continue();
+          const response = await route.fetch();
+          namePatchStatus = response.status();
+          await nameResponseAllowed;
+          await route.fulfill({ response });
+        });
+      }
       await page.getByRole("textbox", { name: /Nama/ }).fill(`${entry.name} Baru`);
       await page.getByRole("button", { name: "Simpan nama" }).click();
-      await expect(page.getByRole("dialog", { name: "Nama berhasil diperbarui." })).toBeVisible();
 
       if (entry.role === "farmer") {
+        await expect.poll(() => namePatchStatus).toBe(200);
         const avatar = await sharp({
           create: { width: 80, height: 60, channels: 3, background: { r: 38, g: 92, b: 48 } },
         })
@@ -86,6 +100,11 @@ for (const entry of dashboardRoles) {
         await cropDialog.getByRole("button", { name: "Gunakan foto ini" }).click();
         await expect(page.getByRole("dialog", { name: "Foto profil berhasil diperbarui." })).toBeVisible();
       }
+      releaseNameResponse();
+      await expect(page.getByRole("dialog", { name: "Nama berhasil diperbarui." })).toBeVisible();
+      if (entry.role === "farmer") {
+        await expect(page.getByRole("button", { name: "Hapus foto profil" })).toBeVisible();
+      }
 
       await page.getByRole("link", { name: "Kembali ke dashboard" }).click();
       await expect(page).toHaveURL(new RegExp(`${entry.path.replace("/", "\\/")}($|\\?)`));
@@ -100,6 +119,11 @@ for (const entry of dashboardRoles) {
       expect((await context.request.get("/api/session")).status()).toBe(200);
       expect(await context.request.get("/api/session").then((response) => response.json())).not.toBeNull();
 
+      const profileTab = await context.newPage();
+      await profileTab.goto("/profil");
+      const profileHeading = profileTab.getByRole("heading", { name: "Profil akun" });
+      await expect(profileHeading).toBeVisible();
+      await page.bringToFront();
       await page.getByRole("button", { name: updatedTrigger }).click();
       await page
         .getByRole("region", { name: "Menu akun" })
@@ -115,7 +139,9 @@ for (const entry of dashboardRoles) {
       await finalConfirmation.getByRole("button", { name: "Ya, keluar" }).click();
       await expect(page).toHaveURL(/\/masuk$/);
       expect(await context.request.get("/api/session").then((response) => response.json())).toBeNull();
+      await expect(profileHeading).toBeHidden();
     } finally {
+      releaseNameResponse();
       await context.close();
     }
   });

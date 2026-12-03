@@ -19,7 +19,7 @@ const AvatarCropDialog = dynamic(() => import("./avatar-crop-dialog").then((modu
   loading: () => <DashboardSkeleton label="Menyiapkan editor foto…" kind="crop" />,
 });
 
-export function ProfileForm({ initial }: { initial: AccountProfile }) {
+export function ProfileForm({ ownerId, initial }: { ownerId: string; initial: AccountProfile }) {
   const chooseButton = useRef<HTMLButtonElement>(null);
   const [confirmAvatarRemoval, setConfirmAvatarRemoval] = useState(false);
   const {
@@ -45,7 +45,7 @@ export function ProfileForm({ initial }: { initial: AccountProfile }) {
     saveAvatar,
     removeAvatar,
     changePassword,
-  } = useProfileSettings(initial);
+  } = useProfileSettings(ownerId, initial);
 
   async function confirmRemoveAvatar() {
     if (await removeAvatar()) setConfirmAvatarRemoval(false);

@@ -3,7 +3,7 @@ import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { processAvatarImage, profileAvatarUrl } from "../../lib/server/profile";
 import type { DatabaseTransaction } from "../../lib/server/db";
-import { administrator, farmer, officer, ago, demoAccounts } from "./shared";
+import { administrator, farmer, officer, demoAccounts } from "./shared";
 
 const defaultAvatarSource = "public/demo-avatars/default.webp";
 const seedAvatarSources = new Map([
@@ -52,14 +52,7 @@ export async function seedAccounts(
     await client.user.upsert({
       where: { id: account.id },
       create: { ...account, ...verifiedPhone, emailVerified: true, image: avatar.imageUrl },
-      update: {
-        email: account.email,
-        name: account.name,
-        emailVerified: true,
-        ...verifiedPhone,
-        role: account.role,
-        image: avatar.imageUrl,
-      },
+      update: account.id === farmer.id ? verifiedPhone : {},
     });
     await client.account.upsert({
       where: { id: account.id },
@@ -70,7 +63,7 @@ export async function seedAccounts(
         providerId: "credential",
         password: passwordHash,
       },
-      update: { password: passwordHash, updatedAt: ago(0) },
+      update: {},
     });
     await client.userAvatar.upsert({
       where: { userId: account.id },
@@ -81,13 +74,7 @@ export async function seedAccounts(
         width: 512,
         height: 512,
       },
-      update: {
-        mimeType: "image/webp",
-        image: Uint8Array.from(avatar.image),
-        width: 512,
-        height: 512,
-        updatedAt: ago(0),
-      },
+      update: {},
     });
   }
 }

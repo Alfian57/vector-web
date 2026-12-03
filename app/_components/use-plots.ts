@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api, apiData, errorMessage, jsonRequest } from "@/lib/client";
 import { plotSchema } from "@/lib/api-contracts";
 import type { Plot } from "@/lib/domain";
@@ -17,6 +17,7 @@ export function usePlots(list = true) {
   const [plots, setPlots] = useState<Plot[]>();
   const [busy, setBusy] = useState(false);
   const [issue, setIssue] = useState("");
+  const attempt = useRef<{ payload: string; id: string }>(null);
 
   const loadPlots = useCallback(async (signal?: AbortSignal) => {
     try {
@@ -50,10 +51,14 @@ export function usePlots(list = true) {
 
   async function addPlot(input: PlotInput) {
     if (busy) return false;
+    const payload = JSON.stringify(input);
+    const id = attempt.current?.payload === payload ? attempt.current.id : crypto.randomUUID();
+    attempt.current = { payload, id };
     setBusy(true);
     setIssue("");
     try {
-      await api("plots", jsonRequest("POST", input));
+      await api("plots", jsonRequest("POST", { ...input, id }));
+      attempt.current = null;
       return true;
     } catch (error) {
       setIssue(errorMessage(error));

@@ -13,11 +13,13 @@ import {
   removeSubscription,
 } from "../monitoring";
 import { pushConfig } from "../push-config";
-import { getWeather, radarSnapshot } from "../radar";
+import { getWeather, radarPoints, radarSnapshot } from "../radar";
 import { createReport, listReportReviews, listReports, reportPhoto, reviewReport } from "../reports";
 import { searchDashboardData } from "../dashboard-search";
-import { analyzePlantPhoto } from "../plant-analysis";
 import { pageNumber, type ApiRouteContext } from "./shared";
+import { clarificationInput } from "@/lib/report-clarifications";
+import { clarificationPhoto, listClarifications, requestClarification, respondToClarification } from "../report-clarifications";
+import { findFarmerSurvey } from "../surveys";
 
 const pushEndpoint = subscriptionInput.pick({ endpoint: true });
 
@@ -42,11 +44,21 @@ export async function handleFieldApi({
     if (!(file instanceof File) || !file.size || file.size > maxPhotoBytes) {
       throw new RequestError(422, "Sertakan satu foto berukuran maksimal 1,5 MB.");
     }
-    const result = await predictPlantImage(Buffer.from(await file.arrayBuffer()), account.id);
+    const result = await predictPlantImage(Buffer.from(await file.arrayBuffer()), account.id, request.signal);
     return json({ ...result.prediction, proof: result.proof });
   }
   if (resource === "search" && !id && method === "GET")
     return json(await searchDashboardData(account, params.get("q") ?? ""));
+  if (resource === "radar" && id === "demo-points" && !action && method === "GET") {
+    if (account.role !== "farmer") {
+      throw new RequestError(403, "Titik contoh hanya tersedia untuk akun Petani.");
+    }
+    return json(await radarPoints({ demoOnly: true }));
+  }
+  if (resource === "radar" && id === "points" && !action && method === "GET") {
+    if (account.role !== "officer") throw new RequestError(403, "Titik laporan hanya tersedia untuk PPL.");
+    return json(await radarPoints());
+  }
   if (method === "GET" && !id) {
     if (resource === "radar") {
       if (account.role === "admin") throw new RequestError(403, "Peta radar tersedia untuk Petani dan PPL.");
@@ -63,6 +75,31 @@ export async function handleFieldApi({
     throw new RequestError(403, "Masuk kembali dengan akun pemilik laporan.");
   }
 
+  if (resource === "surveys" && id && !action && method === "GET") {
+    requireFarmer(account);
+    return json(await findFarmerSurvey(uuid.parse(id), account.id));
+  }
+  if (resource === "reports" && id && action === "clarifications") {
+    const reportId = uuid.parse(id);
+    if (method === "POST") {
+      if (account.role !== "officer") throw new RequestError(403, "Hanya PPL yang dapat meminta kelengkapan.");
+      const created = await requestClarification(reportId, account.id, clarificationInput.parse(await request.json()));
+      return json({ ok: true }, created ? 201 : 200);
+    }
+    if (method === "PATCH") {
+      requireFarmer(account);
+      if (!requestedOwner) throw new RequestError(403, "Masuk kembali dengan akun pemilik laporan.");
+      await respondToClarification(reportId, account.id, request);
+      return json({ ok: true });
+    }
+    if (method === "GET") {
+      if (account.role !== "officer") requireFarmer(account);
+      const photo = params.get("photo");
+      if (photo) return clarificationPhoto(account, reportId, uuid.parse(photo));
+      return json(await listClarifications(account, reportId, pageNumber(params)));
+    }
+  }
+
   if (resource === "reports" && !id) {
     if (method === "GET") {
       const staff = params.get("scope") === "ppl";
@@ -76,11 +113,6 @@ export async function handleFieldApi({
       const { id: reportId, created } = await createReport(request, account);
       return json({ id: reportId }, created ? 201 : 200);
     }
-  }
-  if (resource === "reports" && id === "analysis" && !action && method === "POST") {
-    requireFarmer(account);
-    if (!requestedOwner) throw new RequestError(403, "Masuk kembali dengan akun pemilik laporan.");
-    return json(await analyzePlantPhoto(request));
   }
   if (resource === "reports" && id && action === "photo" && method === "GET") {
     return reportPhoto(account, uuid.parse(id));
@@ -104,8 +136,8 @@ export async function handleFieldApi({
     requireFarmer(account);
     if (!id && method === "GET") return json(await listPlots(account.id));
     if (!id && method === "POST") {
-      await addPlot(account.id, await request.json());
-      return json({ ok: true }, 201);
+      const created = await addPlot(account.id, await request.json());
+      return json({ ok: true }, created ? 201 : 200);
     }
     if (id && method === "DELETE") {
       await deletePlot(account.id, uuid.parse(id));
@@ -115,6 +147,11 @@ export async function handleFieldApi({
   if (resource === "alerts" && !action) {
     requireFarmer(account);
     if (!id && method === "GET") return json(await listAlerts(account.id));
+    if (id && method === "GET") {
+      const [alert] = await listAlerts(account.id, uuid.parse(id));
+      if (!alert) throw new RequestError(404, "Peringatan tidak ditemukan.");
+      return json(alert);
+    }
     if (id && method === "PATCH") {
       await readAlert(account.id, uuid.parse(id));
       return json({ ok: true });

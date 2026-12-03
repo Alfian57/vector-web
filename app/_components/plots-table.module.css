@@ -1,0 +1,60 @@
+.panel {
+  --dashboard-table-min: 100%;
+}
+
+.panel :global(.dashboard-data-table) {
+  table-layout: fixed;
+}
+
+.panel :global(.dashboard-data-table) tr > :is(th, td) {
+  min-width: 0;
+  padding: 12px clamp(12px, 1.5vw, 22px);
+  vertical-align: middle;
+}
+
+.panel :global(.dashboard-data-table) thead th:nth-child(2) {
+  width: 32%;
+}
+
+.panel :global(.dashboard-data-table) tr > :last-child {
+  width: 78px;
+  padding-inline: 7px;
+  text-align: center;
+}
+
+.plotName {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+  font-weight: 650;
+}
+
+.plotIcon {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  flex: none;
+  place-items: center;
+  border-radius: 12px;
+  background: var(--dashboard-sage);
+  color: var(--forest);
+}
+
+@media (max-width: 520px) {
+  .panel :global(.dashboard-data-table) tr > :is(th, td) {
+    padding: 10px 8px;
+  }
+
+  .panel :global(.dashboard-data-table) thead th:nth-child(2) {
+    width: max(36%, 8.5rem);
+  }
+
+  .panel :global(.dashboard-data-table) tr > :last-child {
+    width: 60px;
+  }
+
+  .plotIcon {
+    display: none;
+  }
+}

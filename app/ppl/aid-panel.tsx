@@ -8,7 +8,7 @@ import { tw } from "@/lib/tw";
 import { DashboardPageHeading } from "../_components/dashboard-page-heading";
 import { DashboardFormDialog } from "../_components/dashboard-form-dialog";
 import { DashboardSkeleton, DashboardState } from "../_components/dashboard-state";
-import { DataTable } from "../_components/data-table";
+import { DataTable, DataTableLocation } from "../_components/data-table";
 import { ActionIcon } from "../_components/action-icon";
 import { Pagination } from "../_components/pagination";
 import { AidCreateForm } from "./aid-route-form";
@@ -106,7 +106,9 @@ export function AidPanel() {
                   <td>
                     <strong>{allocation.item}</strong>
                   </td>
-                  <td>{allocation.districtName}</td>
+                  <td>
+                    <DataTableLocation name={allocation.districtName} />
+                  </td>
                   <td className="dashboard-table-number">
                     {number.format(allocation.quantity)} {allocation.unit}
                   </td>

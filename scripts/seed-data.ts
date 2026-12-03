@@ -1,4 +1,6 @@
-import type { Finding, ReportStatus, Severity } from "../generated/prisma/client";
+import type { Crop, Finding, ReportStatus, Severity } from "../generated/prisma/client";
+import type { AiPrediction, RadarDemoZone } from "../lib/domain";
+import { demoRadarZoneGroups } from "./seed/radar-zones";
 
 export const districts = {
   cikampek: "32-15-13",
@@ -17,6 +19,14 @@ export const plots = [
   [districts.klari, "Petak Selatan"],
 ] as const;
 
+export const juryPlots = [
+  [districts.tempuran, "Petak Jagung Saluran Utara", [-345, -170]],
+  [districts.rengasdengklok, "Petak Cabai Tanggul Timur"],
+  [districts.telukjambe, "Petak Padi Pematang Selatan"],
+  [districts.tempuran, "Petak Jagung Tanggul Timur", [-210, 145]],
+  [districts.tempuran, "Petak Jagung Pematang Selatan", [20, -25]],
+] as const;
+
 type DemoReport = {
   key: number;
   district: string;
@@ -26,9 +36,14 @@ type DemoReport = {
   severity?: Severity;
   notes: string;
   corrected?: boolean;
+  crop?: Crop;
+  offsetMeters?: readonly [east: number, north: number];
+  previousOffsetMeters?: readonly [east: number, north: number];
+  demoZone?: RadarDemoZone;
+  aiPrediction?: AiPrediction;
 };
 
-export const reports: readonly DemoReport[] = [
+export const legacyReports: readonly DemoReport[] = [
   {
     key: 1,
     district: districts.cikampek,
@@ -270,6 +285,150 @@ export const reports: readonly DemoReport[] = [
   },
 ];
 
+function cluster(
+  firstKey: number,
+  district: string,
+  crop: Crop,
+  finding: Finding,
+  points: readonly (readonly [east: number, north: number, severity: Severity])[],
+): DemoReport[] {
+  return points.map(([east, north, severity], index) => ({
+    key: firstKey + index,
+    district,
+    crop,
+    finding,
+    severity,
+    status: "verified",
+    hoursAgo: 20 + index * 9,
+    offsetMeters: [east, north],
+    notes: `Pengamatan di titik pantau ${index + 1} setelah kunjungan PPL.`,
+  }));
+}
+
+const illustrativePrediction: AiPrediction = {
+  modelVersion: "demo-fixture",
+  crop: { label: "chili", confidence: 0.92 },
+  condition: { label: "disease_anthracnose", category: "disease", confidence: 0.78 },
+  topConditions: [{ label: "disease_anthracnose", category: "disease", confidence: 0.78 }],
+};
+
+export const juryReports: readonly DemoReport[] = [
+  ...cluster(501, districts.rengasdengklok, "chili", "disease_anthracnose", [
+    [-180, 0, "mild"],
+    [0, -120, "moderate"],
+    [130, 90, "severe"],
+    [40, 130, "moderate"],
+  ]),
+  ...cluster(510, districts.telukjambe, "rice", "disease_bacterial_leaf_blight", [
+    [-225, 0, "moderate"],
+    [0, 125, "severe"],
+    [125, -120, "mild"],
+    [240, 0, "moderate"],
+  ]),
+  ...demoRadarZoneGroups.flatMap(({ firstKey, district, crop, finding, points }): DemoReport[] =>
+    points.map(({ offsetMeters, previousOffsetMeters, severity, zone }, index) => ({
+      key: firstKey + index,
+      district,
+      crop,
+      finding,
+      severity,
+      offsetMeters,
+      previousOffsetMeters,
+      demoZone: zone,
+      status: "verified",
+      hoursAgo: 20 + index * 9,
+      notes: `Pengamatan di titik pantau ${index + 1} setelah kunjungan PPL.`,
+    })),
+  ),
+  ...(
+    [
+      [514, districts.klari, "corn", "pest_fall_armyworm", 31],
+      [515, districts.cilamaya, "chili", "pest_thrips", 43],
+      [516, districts.tirtamulya, "rice", "disease_sheath_blight", 53],
+      [517, districts.jatisari, "corn", "disease_gray_leaf_spot", 62],
+      [518, districts.cikampek, "chili", "pest_thrips", 74],
+      [519, districts.rengasdengklok, "rice", "disease_sheath_blight", 98],
+      [527, districts.rengasdengklok, "chili", "disease_anthracnose", 308],
+      [528, districts.tempuran, "corn", "disease_common_rust", 604],
+    ] as const
+  ).map(([key, district, crop, finding, hoursAgo]) => ({
+    key,
+    district,
+    crop,
+    finding,
+    hoursAgo,
+    status: "verified" as const,
+    severity: "mild" as const,
+    notes: "Catatan pengamatan berkala di petak percontohan.",
+  })),
+  {
+    key: 520,
+    district: districts.rengasdengklok,
+    crop: "chili",
+    finding: "disease_anthracnose",
+    hoursAgo: 0.8,
+    status: "pending",
+    notes: "Mohon periksa bercak pada buah. Saran AI terlampir hanya contoh demo.",
+    aiPrediction: illustrativePrediction,
+  },
+  {
+    key: 521,
+    district: districts.tempuran,
+    crop: "corn",
+    finding: "disease_common_rust",
+    hoursAgo: 1.5,
+    status: "pending",
+    notes: "Bercak jingga terlihat pada daun bawah setelah hujan.",
+  },
+  {
+    key: 522,
+    district: districts.telukjambe,
+    crop: "rice",
+    finding: "disease_bacterial_leaf_blight",
+    hoursAgo: 2.25,
+    status: "pending",
+    notes: "Daun di dekat pematang mulai mengering dari ujung.",
+  },
+  {
+    key: 523,
+    district: districts.rengasdengklok,
+    crop: "chili",
+    finding: "unknown",
+    hoursAgo: 8,
+    status: "pending",
+    notes: "Beberapa pucuk menggulung. Penyebab belum diketahui.",
+  },
+  {
+    key: 524,
+    district: districts.tempuran,
+    crop: "corn",
+    finding: "pest_fall_armyworm",
+    hoursAgo: 14,
+    status: "pending",
+    notes: "Ada lubang dan kotoran pada bagian tengah tanaman.",
+  },
+  {
+    key: 525,
+    district: districts.rengasdengklok,
+    crop: "chili",
+    finding: "pest_thrips",
+    hoursAgo: 37,
+    status: "rejected",
+    notes: "Foto terlalu jauh untuk memastikan kondisi pucuk.",
+  },
+  {
+    key: 526,
+    district: districts.tempuran,
+    crop: "corn",
+    finding: "unknown",
+    hoursAgo: 59,
+    status: "rejected",
+    notes: "Perlu foto daun dari jarak dekat.",
+  },
+];
+
+export const reports = [...legacyReports, ...juryReports];
+
 export const followUps = [
   {
     key: 301,
@@ -303,6 +462,30 @@ export const followUps = [
     hoursAgo: 8,
     note: "Demo: siapkan sesi pembacaan radar bersama kelompok tani.",
   },
+  {
+    key: 305,
+    districtId: districts.tempuran,
+    kind: "outreach",
+    status: "planned",
+    hoursAgo: 16,
+    note: "Demo: jadwalkan kunjungan ke titik pengamatan jagung di sekitar saluran.",
+  },
+  {
+    key: 306,
+    districtId: districts.rengasdengklok,
+    kind: "assistance",
+    status: "planned",
+    hoursAgo: 32,
+    note: "Demo: data kebutuhan alat pemantauan cabai bersama kelompok tani.",
+  },
+  {
+    key: 307,
+    districtId: districts.rengasdengklok,
+    kind: "assistance",
+    status: "complete",
+    hoursAgo: 12,
+    note: "Demo: daftar kebutuhan sudah diperiksa bersama kelompok tani.",
+  },
 ] as const;
 
 export const allocations = [
@@ -333,6 +516,15 @@ export const allocations = [
     note: "Alokasi disiapkan untuk penyuluhan berikutnya.",
     hoursAgo: 28,
   },
+  {
+    key: 414,
+    districtId: districts.tempuran,
+    item: "Demo · Paket inspeksi jagung",
+    quantity: 30,
+    unit: "paket",
+    hoursAgo: 35,
+    note: "Penyaluran sesuai daftar kelompok tani yang sudah diperiksa.",
+  },
 ] as const;
 
 export const deliveries = [
@@ -360,5 +552,22 @@ export const deliveries = [
     recipient: "Demo · Kelompok Tani Harapan",
     note: "Penyaluran selesai.",
     hoursAgo: 30,
+  },
+  {
+    key: 415,
+    allocation: 414,
+    quantity: 12,
+    recipient: "Demo · Kelompok Tani Saluran Utara",
+    hoursAgo: 18,
+    note: "Pencatatan awal dibatalkan karena jadwal serah terima berubah.",
+    voided: true,
+  },
+  {
+    key: 416,
+    allocation: 414,
+    quantity: 8,
+    recipient: "Demo · Kelompok Tani Tanggul",
+    hoursAgo: 10,
+    note: "Sebagian paket sudah diserahkan.",
   },
 ] as const;

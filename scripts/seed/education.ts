@@ -39,26 +39,23 @@ export async function seedEducation(client: DatabaseTransaction, thumbnails: Edu
       category: article.category,
       summary: article.summary,
       content: article.content as Prisma.InputJsonValue,
-      status: "published",
+      status: article.status ?? "published",
       authorId: administrator.id,
-      publishedAt: ago(72 + index),
+      publishedAt: article.status === "draft" ? null : ago(72 + index),
       updatedAt: ago(0),
     };
-    const row = await client.educationArticle.upsert({
+    const existingArticle = await client.educationArticle.findUnique({
       where: { id: article.id },
-      create: { id: article.id, slug: article.slug, ...values },
-      update: { slug: article.slug, ...values },
       select: { id: true },
     });
-    const thumbnailId = demoId(1701 + index);
-    const imageValues = { ...image, image: Uint8Array.from(image.image), articleId: row.id };
-    await client.educationImage.upsert({
-      where: { id: thumbnailId },
-      create: { id: thumbnailId, ...imageValues },
-      update: imageValues,
-    });
-    await client.educationArticle.update({ where: { id: row.id }, data: { thumbnailImageId: thumbnailId } });
-    seeded.push(row);
+    if (!existingArticle) {
+      const row = await client.educationArticle.create({ data: { id: article.id, slug: article.slug, ...values } });
+      const thumbnailId = demoId(1701 + index);
+      const imageValues = { ...image, image: Uint8Array.from(image.image), articleId: row.id };
+      await client.educationImage.create({ data: { id: thumbnailId, ...imageValues } });
+      await client.educationArticle.update({ where: { id: row.id }, data: { thumbnailImageId: thumbnailId } });
+    }
+    seeded.push({ id: article.id, draft: article.status === "draft" });
   }
   await client.activityLog.createMany({
     data: seeded.map((article, index) => ({
@@ -70,8 +67,10 @@ export async function seedEducation(client: DatabaseTransaction, thumbnails: Edu
       actorRole: "admin",
       targetType: "education_article",
       targetId: article.id,
-      summary: "Materi edukasi demo dengan thumbnail disiapkan untuk VECTOR.",
-      createdAt: ago(72 - index),
+      summary: article.draft
+        ? "Draf panduan zona pantau dibuat untuk demo."
+        : "Materi edukasi demo dengan thumbnail disiapkan untuk VECTOR.",
+      createdAt: ago(article.draft ? 2 : 72 - index),
     })),
     skipDuplicates: true,
   });

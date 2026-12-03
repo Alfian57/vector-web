@@ -38,7 +38,7 @@ export function AccountMenu({ account, beforeSignOut, afterSignOut, mobileLinks,
     confirmSignOut,
     retryProfile,
     clearSignOutIssue,
-  } = useAccountMenuActions({ open, beforeSignOut, afterSignOut });
+  } = useAccountMenuActions({ open, ownerId: account.id, beforeSignOut, afterSignOut });
   const label = roleLabel(account.role);
 
   return (
@@ -60,7 +60,7 @@ export function AccountMenu({ account, beforeSignOut, afterSignOut, mobileLinks,
           <Popover.Positioner className="dashboard-popover-positioner" align="end" sideOffset={8}>
             <Popover.Popup className="dashboard-theme dashboard-account-popover">
               <Popover.Title className="sr-only">Akun VECTOR</Popover.Title>
-              <section aria-label="Menu akun">
+              <section className="dialog-scroll" aria-label="Menu akun">
                 <div className="dashboard-account-contacts">
                   {profileLoading && <DashboardSkeleton label="Memuat informasi akun…" kind="contacts" rows={2} />}
                   {!profileLoading && profileIssue && (
@@ -132,23 +132,25 @@ export function AccountMenu({ account, beforeSignOut, afterSignOut, mobileLinks,
               initialFocus={cancel}
               finalFocus={trigger}
             >
-              <AlertDialog.Title>Keluar dari VECTOR?</AlertDialog.Title>
-              <AlertDialog.Description>
-                Sesi akun pada perangkat ini akan diakhiri. Masuk kembali untuk membuka dashboard.
-              </AlertDialog.Description>
-              {signOutIssue && <DashboardState compact kind="error" title={signOutIssue} />}
-              <div className="dashboard-dialog-actions">
-                <AlertDialog.Close ref={cancel} disabled={signingOut} className={tw("secondary")}>
-                  Batal
-                </AlertDialog.Close>
-                <button
-                  type="button"
-                  disabled={signingOut}
-                  className={tw("danger")}
-                  onClick={() => void confirmSignOut()}
-                >
-                  {signingOut ? "Mengakhiri sesi…" : "Ya, keluar"}
-                </button>
+              <div className="dialog-scroll dashboard-confirmation-content">
+                <AlertDialog.Title>Keluar dari VECTOR?</AlertDialog.Title>
+                <AlertDialog.Description>
+                  Sesi akun pada perangkat ini akan diakhiri. Masuk kembali untuk membuka dashboard.
+                </AlertDialog.Description>
+                {signOutIssue && <DashboardState compact kind="error" title={signOutIssue} />}
+                <div className="dashboard-dialog-actions">
+                  <AlertDialog.Close ref={cancel} disabled={signingOut} className={tw("secondary")}>
+                    Batal
+                  </AlertDialog.Close>
+                  <button
+                    type="button"
+                    disabled={signingOut}
+                    className={tw("danger")}
+                    onClick={() => void confirmSignOut()}
+                  >
+                    {signingOut ? "Mengakhiri sesi…" : "Ya, keluar"}
+                  </button>
+                </div>
               </div>
             </AlertDialog.Popup>
           </AlertDialog.Viewport>

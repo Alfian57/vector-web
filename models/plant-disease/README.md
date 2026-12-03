@@ -1,9 +1,9 @@
 # Model klasifikasi tanaman
 
-Model ONNX dan label map di direktori ini adalah versi yang dipakai runtime AI VECTOR. Berkas disalin dari commit `a0e2441ff00b396f8a96247bb15b4e63a10ddb7d` pada [Rafli0m/vector-AI](https://github.com/Rafli0m/vector-AI). `manifest.json` mencatat asal serta SHA-256 untuk kedua berkas; job AI CI memverifikasi digest tersebut.
+Model ONNX dan label map berasal dari commit `7db3388465f64919d72ce22b3e4092257cb3bf54` pada [Rafli0m/vector-AI](https://github.com/Rafli0m/vector-AI). `manifest.json` mencatat asal dan SHA-256 setiap aset runtime; job AI CI memeriksa digest tersebut.
 
-Saat mengganti model, salin ONNX dan label map baru ke direktori ini, perbarui commit sumber dan digest pada manifest, lalu jalankan `bun run test:ai` di GitHub Actions. Perubahan label atau urutan kondisi juga harus cocok dengan kontrak `conditionIdsByCrop` di `lib/domain.ts`.
+`feature_centroids.f32` berisi matriks `centroids` dari `checkpoints/feature_centroids.npz`, dikonversi tanpa perubahan nilai dari float16 menjadi float32 little-endian, urutan baris, dengan bentuk 119 × 768. Runtime memuat aset ini dan `manifest.json` dengan digest centroid di direktori yang sama dengan model ONNX, termasuk ketika `PLANT_AI_MODEL_PATH` diatur. Ketiadaan atau kerusakan aset membuat layanan AI tidak tersedia, bukan menonaktifkan filter.
 
-`.gitattributes` mempertahankan ONNX sebagai berkas biner dan mengunci akhir baris label map ke LF agar SHA-256 sesuai manifest pada checkout Windows maupun Linux.
+Saat mengganti model, perbarui ONNX, label map, centroid, commit sumber dan digest pada manifest. Pastikan label dan urutan kondisi cocok dengan `conditionIdsByCrop` di `lib/domain.ts`; uji runtime dan filter sebelum deployment. `.gitattributes` menjaga byte ONNX dan centroid serta akhir baris label map tetap konsisten.
 
 Sumber model tidak menyertakan berkas lisensi yang dapat ditemukan pada checkout saat model ini dipaketkan. Pastikan hak redistribusi model ditetapkan sebelum mendistribusikan image atau repository di luar lingkup proyek.

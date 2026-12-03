@@ -21,6 +21,9 @@ import {
   type Report,
 } from "@/lib/domain";
 import { tw } from "@/lib/tw";
+import { officerSurveyPath } from "@/lib/routes";
+import { ClarificationHistory } from "../_components/report-clarification-history";
+import { ClarificationRequestForm } from "./clarification-request-form";
 
 export function ReviewPanel({
   report,
@@ -43,11 +46,13 @@ export function ReviewPanel({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [photo, setPhoto] = useState<"loading" | "ready" | "failed">("loading");
+  const [requestSent, setRequestSent] = useState(false);
+  const awaitingEvidence = requestSent || Boolean(report.openClarificationId);
   const historyPath = `reports/${report.id}/reviews`;
 
   async function review(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || !decision) return;
+    if (busy || !decision || awaitingEvidence) return;
     setBusy(true);
     setError("");
     const form = new FormData(event.currentTarget);
@@ -60,6 +65,7 @@ export function ReviewPanel({
           finding: form.get("finding"),
           severity: form.get("severity"),
           note: form.get("note"),
+          evidenceRevision: report.evidenceRevision ?? 0,
           ...(correcting ? { revision: report.reviewRevision, reason: form.get("reason") } : {}),
         }),
       );
@@ -79,7 +85,7 @@ export function ReviewPanel({
             {report.districtName} · {formatDate(report.observedAt)} WIB
           </p>
         </div>
-        <span className={tw(`tag tag-${report.status}`)}>{statuses[report.status]}</span>
+        <span className={tw(`tag tag-${report.status}`)}>{awaitingEvidence ? "Menunggu kelengkapan" : statuses[report.status]}</span>
       </div>
       <div className="dashboard-review-image">
         {photo === "loading" && <DashboardSkeleton kind="photo" label="Memuat foto laporan…" />}
@@ -109,6 +115,7 @@ export function ReviewPanel({
         </p>
         {report.notes && <p>{report.notes}</p>}
         {report.reviewNote && <p>Catatan PPL · {report.reviewNote}</p>}
+        {report.surveyId && <Link className={tw("text-link")} href={officerSurveyPath(report.surveyId)}>Buka survei terkait</Link>}
       </div>
       {report.aiPrediction && (
         <section className={tw("panel-note")} aria-label="Saran AI">
@@ -139,7 +146,14 @@ export function ReviewPanel({
           )}
         </>
       )}
-      {(report.status === "pending" || correcting) && (
+      {(awaitingEvidence || Boolean(report.evidenceRevision)) && (
+        <ClarificationHistory reportId={report.id} />
+      )}
+      {report.status === "pending" && !awaitingEvidence && (
+        <ClarificationRequestForm reportId={report.id} evidenceRevision={report.evidenceRevision ?? 0}
+          onSaved={() => setRequestSent(true)} />
+      )}
+      {((report.status === "pending" && !awaitingEvidence) || correcting) && (
         <form className={tw("field-form embedded")} onSubmit={review}>
           <label>
             <FieldLabel required>Keputusan</FieldLabel>

@@ -1,5 +1,7 @@
 import { api, jsonRequest } from "../client";
 
+export const alertInboxChangedMessage = "vektor-alerts-changed";
+
 export async function disconnectDevicePush() {
   const signal = AbortSignal.timeout(2500);
   async function disconnect() {

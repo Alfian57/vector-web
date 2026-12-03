@@ -12,7 +12,7 @@ export function usePublicAccountLink() {
   useEffect(() => {
     let pending: AbortController | undefined;
     const refreshSession = () => {
-      pending?.abort();
+      if (pending && !pending.signal.aborted) return;
       const controller = new AbortController();
       pending = controller;
       void apiData("session", sessionSchema, {
@@ -21,6 +21,8 @@ export function usePublicAccountLink() {
         if (!controller.signal.aborted) setAccount(user);
       }).catch(() => {
         if (!controller.signal.aborted) setAccount(null);
+      }).finally(() => {
+        if (pending === controller) pending = undefined;
       });
     };
     const onVisible = () => {
@@ -33,6 +35,7 @@ export function usePublicAccountLink() {
     document.addEventListener("visibilitychange", onVisible);
     return () => {
       pending?.abort();
+      pending = undefined;
       window.removeEventListener("pageshow", refreshSession);
       window.removeEventListener("focus", refreshSession);
       window.removeEventListener("online", refreshSession);

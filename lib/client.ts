@@ -39,6 +39,12 @@ export function jsonRequest(method: string, value?: unknown): RequestInit {
   };
 }
 
+export function accountRequest(ownerId: string, request?: RequestInit): RequestInit {
+  const headers = new Headers(request?.headers);
+  headers.set("x-vektor-account", ownerId);
+  return { ...request, headers };
+}
+
 export function errorMessage(error: unknown) {
   return error instanceof ApiError ? error.message : "Koneksi atau penyimpanan tidak tersedia. Coba lagi.";
 }

@@ -27,6 +27,7 @@ const integrationFiles: Record<string, string[]> = {
   ],
   "api-reports-radar": [
     "tests/integration/reports-offline.test.ts",
+    "tests/integration/surveys-clarifications.test.ts",
     "tests/integration/radar-verification.test.ts",
   ],
   "api-admin-aid": ["tests/integration/admin-education-logs.test.ts", "tests/integration/aid-transactions.test.ts"],
