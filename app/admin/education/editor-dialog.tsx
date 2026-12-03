@@ -51,7 +51,7 @@ export function EducationEditorDialog({
       }}
     >
       {mode === "archive" && (
-        <div className={tw("admin-editor-dialog-content")}>
+        <div className={tw("dialog-scroll admin-editor-dialog-content")}>
           <h2 id="education-editor-dialog-title">Arsipkan artikel?</h2>
           <p>Artikel ini tidak lagi tampil untuk publik. Anda dapat memulihkannya sebagai draf nanti.</p>
           {error && (
@@ -70,7 +70,7 @@ export function EducationEditorDialog({
         </div>
       )}
       {mode === "link" && (
-        <form className={tw("admin-editor-dialog-form")} onSubmit={onInsertLink}>
+        <form className={tw("dialog-scroll admin-editor-dialog-form")} onSubmit={onInsertLink}>
           <h2 id="education-editor-dialog-title">{editingLink ? "Sunting tautan" : "Sisipkan tautan"}</h2>
           <label>
             <FieldLabel required>Alamat tautan</FieldLabel>

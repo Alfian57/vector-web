@@ -17,3 +17,13 @@ export async function normalizeReportPhoto(image: Buffer) {
   if (!jpeg || jpeg.byteLength > maxPhotoBytes) throw new RequestError(422, "Foto tidak dapat diproses.");
   return jpeg;
 }
+
+export function privateReportPhoto(bytes: Uint8Array) {
+  return new Response(new Uint8Array(bytes), {
+    headers: {
+      "Content-Type": "image/jpeg",
+      "Cache-Control": "private, no-store",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
+}

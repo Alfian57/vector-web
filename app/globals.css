@@ -1,8 +1,5 @@
 @import "tailwindcss";
 @import "./dashboard.css";
-@import "./dashboard-farmer.css";
-@import "./radar-workspace.css";
-@import "./reports-workspace.css";
 
 :root {
   --paper: #f4f5ec;
@@ -26,6 +23,15 @@
   --color-accent: var(--accent);
   --color-safety: var(--safety);
   --font-sans: var(--font-geist-sans);
+}
+
+.dialog-scroll {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--muted) transparent;
 }
 
 @layer base {

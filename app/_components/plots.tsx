@@ -1,7 +1,6 @@
 "use client";
 
-import { Bell, Plus } from "lucide-react";
-import { radarAlertsPath, radarCreateReportPath } from "@/lib/routes";
+import { Plus, Sprout } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useEffectEvent, useRef, useState, type FormEvent } from "react";
 import type { MapPackage } from "@/lib/domain";
@@ -12,13 +11,14 @@ import { ActionIcon } from "./action-icon";
 import { DashboardConfirmation } from "./dashboard-confirmation";
 import { DashboardFormDialog } from "./dashboard-form-dialog";
 import { DashboardSkeleton, DashboardState } from "./dashboard-state";
-import { DataTable } from "./data-table";
+import { DataTable, DataTableLocation } from "./data-table";
 import { FieldLabel } from "./field-label";
 import { LocationFields, type Coordinates } from "./location-fields";
 import { Pagination } from "./pagination";
 import { usePlots } from "./use-plots";
 import { showToast } from "./toast";
 import { normalizeBrowserPage, pageQueryValue, parsePageIndex, patchBrowserQuery } from "@/lib/query-state";
+import styles from "./plots-table.module.css";
 
 const blank: Coordinates = { longitude: "", latitude: "" };
 
@@ -81,10 +81,8 @@ export function Plots({ tiles, offlineMap }: { tiles?: MapPackage; offlineMap?: 
       <div className={tw("page-heading")}>
         <div>
           <h1>Petak pantauan</h1>
-          <p>Simpan titik lokasi lahan untuk pelaporan dan ikuti peringatan kecamatannya.</p>
+          <p>Terima peringatan untuk kecamatan tempat petak terdaftar.</p>
         </div>
-        <div className={tw("button-row")}>
-        <a className={tw("secondary")} href={radarAlertsPath}><Bell size={16} aria-hidden="true" /> Peringatan wilayah</a>
         <DashboardFormDialog
           open={createOpen}
           onOpenChange={setCreateDialogOpen}
@@ -108,10 +106,8 @@ export function Plots({ tiles, offlineMap }: { tiles?: MapPackage; offlineMap?: 
             }}
           />
         </DashboardFormDialog>
-        </div>
       </div>
-      <p className="farmer-plot-explainer">Peringatan mengikuti kecamatan tempat petak terdaftar. Gunakan titik petak sebagai lokasi awal laporan, lalu sesuaikan dengan tempat gejala diamati.</p>
-      <section className={tw("panel")} aria-label="Petak pantauan">
+      <section className={`${tw("panel")} ${styles.panel}`} aria-label="Petak pantauan">
         {issue && !selected && (
           <DashboardState
             kind="error"
@@ -128,13 +124,18 @@ export function Plots({ tiles, offlineMap }: { tiles?: MapPackage; offlineMap?: 
           <DataTable label="Petak pantauan" columns={["Nama petak", "Kecamatan", "Aksi"]} busy={busy}>
             {plots.slice(currentPage * dashboardPageSize, (currentPage + 1) * dashboardPageSize).map((plot) => (
               <tr key={plot.id}>
+                <th scope="row">
+                  <span className={styles.plotName}>
+                    <span className={styles.plotIcon}>
+                      <Sprout size={19} aria-hidden="true" />
+                    </span>
+                    <span>{plot.name}</span>
+                  </span>
+                </th>
                 <td>
-                  <strong>{plot.name}</strong>
+                  <DataTableLocation name={plot.districtName} />
                 </td>
-                <td>{plot.districtName}</td>
                 <td>
-                  <div className="dashboard-action-group">
-                  <a className="farmer-plot-report" href={radarCreateReportPath(plot.id)} aria-label={`Buat laporan dari ${plot.name}`}>Buat laporan</a>
                   <ActionIcon
                     label="Hapus petak"
                     icon="trash"
@@ -143,7 +144,6 @@ export function Plots({ tiles, offlineMap }: { tiles?: MapPackage; offlineMap?: 
                       setSelected(plot);
                     }}
                   />
-                  </div>
                 </td>
               </tr>
             ))}

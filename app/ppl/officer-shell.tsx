@@ -19,13 +19,43 @@ export function OfficerShell({ account, children }: { account: Account; children
   const [revision, setRevision] = useState("");
 
   useEffect(() => {
-    const stream = new EventSource("/api/ppl/events");
-    stream.addEventListener("refresh", (event: MessageEvent) => {
-      setConnection("live");
-      setRevision(event.lastEventId);
-    });
-    stream.onerror = () => setConnection("retrying");
-    return () => stream.close();
+    let stream: EventSource | undefined;
+    let retryTimer: number | undefined;
+    let retryDelay = 1000;
+
+    function connect() {
+      const source = new EventSource("/api/ppl/events");
+      stream = source;
+      source.onopen = () => {
+        if (stream !== source) return;
+        retryDelay = 1000;
+        setConnection("live");
+      };
+      source.addEventListener("refresh", (event: MessageEvent) => {
+        if (stream !== source) return;
+        retryDelay = 1000;
+        setConnection("live");
+        setRevision(event.lastEventId);
+      });
+      source.onerror = () => {
+        if (stream !== source) return;
+        setConnection("retrying");
+        source.close();
+        if (retryTimer !== undefined) return;
+        retryTimer = window.setTimeout(() => {
+          retryTimer = undefined;
+          if (stream === source) connect();
+        }, retryDelay);
+        retryDelay = Math.min(retryDelay * 2, 30_000);
+      };
+    }
+
+    connect();
+    return () => {
+      window.clearTimeout(retryTimer);
+      stream?.close();
+      stream = undefined;
+    };
   }, []);
 
   return (

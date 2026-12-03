@@ -43,7 +43,14 @@ export function useArticleImageDraft() {
 
   function prepare(
     method: "POST" | "PATCH",
-    article: { title: string; category: string; summary: string; status: "draft" | "published"; content: JSONContent },
+    article: {
+      title: string;
+      category: string;
+      summary: string;
+      status: "draft" | "published";
+      content: JSONContent;
+      expectedUpdatedAt?: string;
+    },
     thumbnailSrc: string | null,
   ) {
     const thumbnailIssue = "Gambar sampul tidak valid. Pilih kembali gambar.";

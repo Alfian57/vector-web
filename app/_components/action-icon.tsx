@@ -43,6 +43,7 @@ type ActionIconProps = {
 
 export function ActionIcon(props: ActionIconProps) {
   const Icon = actionIcons[props.icon];
+  const destructive = props.icon === "trash" || props.icon === "ban";
   const trigger =
     props.href !== undefined ? (
       <Link href={props.href} target={props.target} rel={props.rel} prefetch={false} />
@@ -54,7 +55,13 @@ export function ActionIcon(props: ActionIconProps) {
 
   return (
     <Tooltip.Root>
-      <Tooltip.Trigger render={trigger} className="dashboard-action-icon" aria-label={props.label} delay={400}>
+      <Tooltip.Trigger
+        render={trigger}
+        className="dashboard-action-icon"
+        data-tone={destructive ? "danger" : undefined}
+        aria-label={props.label}
+        delay={400}
+      >
         <Icon size={17} aria-hidden="true" />
       </Tooltip.Trigger>
       <Tooltip.Portal>

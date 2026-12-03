@@ -48,9 +48,8 @@ describe("P0.1 access control and cross-account privacy", () => {
 
     for (const path of [
       "/radar/reports",
-      `/radar/reports/${sampleUuid}/edit`,
+      `/radar/reports?dialog=edit&reportId=${sampleUuid}`,
       "/radar/plots",
-      "/radar/alerts",
       `/ppl/reports/${sampleUuid}?status=verified&page=2`,
       "/ppl/follow-ups?dialog=broadcast",
       `/ppl/aid-allocations/${sampleUuid}`,
@@ -64,17 +63,23 @@ describe("P0.1 access control and cross-account privacy", () => {
       expect(target.searchParams.get("next")).toBe(path);
     }
 
+    const legacyEdit = await visitor.get(`/radar/reports/${sampleUuid}/edit`);
+    expect(legacyEdit.status).toBe(307);
+    const legacyTarget = new URL(legacyEdit.headers.get("location") ?? "", baseUrl());
+    expect(legacyTarget.pathname).toBe("/masuk");
+    expect(legacyTarget.searchParams.get("next")).toBe(`/radar/reports?dialog=edit&reportId=${sampleUuid}`);
+
     const sessionRes = await visitor.get("/api/session");
     expect(sessionRes.status).toBe(200);
     expect(await sessionRes.json()).toBeNull();
 
     const protectedRequests: Array<() => Promise<Response>> = [
       () => visitor.get("/api/radar"),
+      () => visitor.get("/api/radar/points"),
       () => visitor.get("/api/weather"),
       () => visitor.get("/api/search?q=petak"),
       () => visitor.get("/api/reports"),
       () => visitor.postJson("/api/reports", {}),
-      () => visitor.postJson("/api/reports/analysis", {}),
       () => visitor.get(`/api/reports/${sampleUuid}/photo`),
       () => visitor.patchJson(`/api/reports/${sampleUuid}/review`, {}),
       () => visitor.get(`/api/reports/${sampleUuid}/reviews`),
@@ -114,23 +119,12 @@ describe("P0.1 access control and cross-account privacy", () => {
     const accountB = await createWhatsAppAccount(farmerB, { name: "Petani B" });
     await createWhatsAppAccount(officer, { name: "PPL Uji", role: "officer" });
 
-    const analysisPath = "/api/reports/analysis";
-    expect((await farmerA.postJson(analysisPath, {})).status).toBe(403);
-    expect((await farmerA.postJson(analysisPath, {}, { headers: { "x-vektor-account": accountB.id } })).status).toBe(
-      403,
+    const removedAnalysisRoute = await farmerA.postJson(
+      "/api/reports/analysis",
+      {},
+      { headers: { "x-vektor-account": accountA.id } },
     );
-    expect(
-      (
-        await farmerA.postJson(
-          analysisPath,
-          {},
-          {
-            headers: { "x-vektor-account": accountA.id },
-            omitOrigin: true,
-          },
-        )
-      ).status,
-    ).toBe(403);
+    expect(removedAnalysisRoute.status).toBe(404);
 
     const point = await districtOffsetPoint("32-15-03");
     const jpeg = await makeJpeg();
@@ -177,14 +171,19 @@ describe("P0.1 access control and cross-account privacy", () => {
     };
     expect(farmerOperationsSearch.entries.some((entry) => entry.kind === "follow-up")).toBe(false);
 
-    const createdPlot = await farmerA.postJson("/api/plots", {
+    const plotInput = {
+      id: randomUUID(),
       name: "Petak A",
       longitude: point.longitude,
       latitude: point.latitude,
-    });
+    };
+    const createdPlot = await farmerA.postJson("/api/plots", plotInput);
     expect(createdPlot.status).toBe(201);
+    expect((await farmerA.postJson("/api/plots", plotInput)).status).toBe(200);
+    expect((await farmerA.postJson("/api/plots", { ...plotInput, name: "Nama lain" })).status).toBe(409);
+    expect((await farmerB.postJson("/api/plots", plotInput)).status).toBe(409);
     const plotsA = (await (await farmerA.get("/api/plots")).json()) as { id: string; name: string }[];
-    expect(plotsA).toHaveLength(1);
+    expect(plotsA).toEqual([expect.objectContaining({ id: plotInput.id, name: plotInput.name })]);
     const plotId = plotsA[0].id;
 
     const plotSearchResponse = await farmerA.get("/api/search?q=Petak%20A");
@@ -254,6 +253,7 @@ describe("P0.1 access control and cross-account privacy", () => {
     expect(farmerPplPage.headers.get("location")).toContain("/radar?notice=ppl-required");
 
     const pplRequestsForFarmer: Array<() => Promise<Response>> = [
+      () => farmerA.get("/api/radar/points"),
       () => farmerA.get("/api/reports?scope=ppl"),
       () =>
         farmerA.patchJson(`/api/reports/${reportId}/review`, {
@@ -329,6 +329,31 @@ describe("P0.1 access control and cross-account privacy", () => {
     expect(queueRes.status).toBe(200);
     expect(((await queueRes.json()) as { reports: { id: string }[] }).reports.map((r) => r.id)).toContain(reportId);
     expect((await officer.get(`/api/reports/${reportId}/photo`)).status).toBe(200);
+
+    const pendingPoints = await officer.get("/api/radar/points");
+    expect(pendingPoints.status).toBe(200);
+    expect(await pendingPoints.json()).not.toContainEqual(expect.objectContaining({ id: reportId }));
+    expect(
+      (
+        await officer.patchJson(`/api/reports/${reportId}/review`, {
+          status: "verified",
+          finding: "disease_leaf_blast",
+          severity: "moderate",
+          note: "",
+        })
+      ).status,
+    ).toBe(200);
+    const exactPoints = await officer.get("/api/radar/points");
+    expect(exactPoints.headers.get("cache-control")).toBe("private, no-store");
+    expect(await exactPoints.json()).toContainEqual(
+      expect.objectContaining({
+        id: reportId,
+        longitude: point.longitude,
+        latitude: point.latitude,
+        severity: "moderate",
+        radiusMeters: 300,
+      }),
+    );
 
     // Radar snapshot never leaks private coordinates, ownerId, or report notes
     const radar = await (await farmerB.get("/api/radar")).json();

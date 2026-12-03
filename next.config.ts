@@ -2,6 +2,15 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   serverExternalPackages: ["onnxruntime-node"],
+  outputFileTracingIncludes: {
+    "/api/*": [
+      "./lib/server/plant-ai-worker.mjs",
+      "./node_modules/onnxruntime-node/{bin,dist}/**/*",
+      "./node_modules/onnxruntime-node/package.json",
+      "./node_modules/onnxruntime-common/package.json",
+      "./node_modules/onnxruntime-common/dist/**/*",
+    ],
+  },
   ...(process.env.VEKTOR_TEST_NEXT_DIST_DIR ? { distDir: process.env.VEKTOR_TEST_NEXT_DIST_DIR } : {}),
   experimental: {
     agentFeedback: true,

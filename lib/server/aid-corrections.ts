@@ -26,7 +26,13 @@ export async function listAidCorrections(allocationId: string, page: number): Pr
   };
 }
 
-function allocationSnapshot({ districtName, item, quantity, unit, note }: Omit<AidAllocation, "deliveredQuantity">) {
+function allocationSnapshot({
+  districtName,
+  item,
+  quantity,
+  unit,
+  note,
+}: Pick<AidAllocation, "districtName" | "item" | "quantity" | "unit" | "note">) {
   return { districtName, item, quantity, unit, note };
 }
 

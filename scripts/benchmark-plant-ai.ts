@@ -20,11 +20,7 @@ function percentile(values: number[], fraction: number) {
 }
 
 async function fixtureImage() {
-  return sharp({
-    create: { width: 512, height: 384, channels: 3, background: { r: 49, g: 118, b: 55 } },
-  })
-    .jpeg({ quality: 85 })
-    .toBuffer();
+  return sharp("public/education/thumbnails/chili-observation.webp").jpeg({ quality: 85 }).toBuffer();
 }
 
 async function main() {
@@ -65,7 +61,7 @@ async function main() {
     rounds,
     concurrency,
     warmups: warmupRounds,
-    input: imagePath ? "provided-image" : "synthetic-512x384-jpeg",
+    input: imagePath ? "provided-image" : "bundled-plant-jpeg",
     coldStartMs,
     meanMs: durations.reduce((sum, value) => sum + value, 0) / durations.length,
     p50Ms: percentile(durations, 0.5),

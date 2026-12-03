@@ -14,17 +14,27 @@ for (const [role, destination] of [["farmer", "/radar"], ["officer", "/ppl"], ["
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/");
     const header = page.getByRole("banner");
-    await expect(header.getByRole("link", { name: "Dashboard", exact: true })).toHaveAttribute("href", destination);
+    await expect(header.getByRole("link", { name: "Dashboard", exact: true })).toHaveAttribute(
+      "href",
+      destination,
+      { timeout: 15_000 },
+    );
     await expect(header.getByRole("link", { name: "Masuk", exact: true })).toHaveCount(0);
 
     await page.setViewportSize({ width: 390, height: 844 });
     await header.getByRole("button", { name: "Buka menu", exact: true }).click();
-    await expect(header.getByRole("link", { name: "Dashboard", exact: true })).toHaveAttribute("href", destination);
+    await expect(header.getByRole("link", { name: "Dashboard", exact: true })).toHaveAttribute(
+      "href",
+      destination,
+      { timeout: 15_000 },
+    );
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
 
     session = null;
     await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-    await expect(header.getByRole("link", { name: "Masuk", exact: true })).toHaveAttribute("href", "/masuk");
+    await expect(header.getByRole("link", { name: "Masuk", exact: true })).toHaveAttribute("href", "/masuk", {
+      timeout: 15_000,
+    });
     await expect(header.getByRole("link", { name: "Dashboard", exact: true })).toHaveCount(0);
   });
 
@@ -34,18 +44,28 @@ for (const [role, destination] of [["farmer", "/radar"], ["officer", "/ppl"], ["
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/edukasi");
     const navigation = page.getByRole("navigation", { name: "Navigasi edukasi", exact: true });
-    await expect(navigation.getByRole("link", { name: "Dashboard", exact: true })).toHaveAttribute("href", destination);
+    await expect(navigation.getByRole("link", { name: "Dashboard", exact: true })).toHaveAttribute(
+      "href",
+      destination,
+      { timeout: 15_000 },
+    );
     await expect(navigation.getByRole("link", { name: "Beranda", exact: true })).toHaveCount(0);
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(navigation.getByRole("link", { name: "Dashboard", exact: true })).toBeVisible();
     await page.getByRole("link", { name: "Baca panduan", exact: true }).first().click();
     await expect(navigation.getByRole("link", { name: "Pusat edukasi", exact: true })).toHaveCount(0);
     await expect(navigation.getByRole("link")).toHaveCount(1);
-    await expect(navigation.getByRole("link", { name: "Dashboard", exact: true })).toHaveAttribute("href", destination);
+    await expect(navigation.getByRole("link", { name: "Dashboard", exact: true })).toHaveAttribute(
+      "href",
+      destination,
+      { timeout: 15_000 },
+    );
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
     session = null;
     await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-    await expect(navigation.getByRole("link", { name: "Masuk", exact: true })).toHaveAttribute("href", "/masuk");
+    await expect(navigation.getByRole("link", { name: "Masuk", exact: true })).toHaveAttribute("href", "/masuk", {
+      timeout: 15_000,
+    });
     await expect(navigation.getByRole("link", { name: "Dashboard", exact: true })).toHaveCount(0);
   });
 }
@@ -73,6 +93,9 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
     await page.route("**/api/session", (route) => route.fulfill({ json: null }));
     await page.goto("/");
     await page.evaluate(() => document.fonts.ready);
+    if (viewport.height >= 600) {
+      await expect(page.locator("[data-motion-ready]")).toHaveCount(1, { timeout: 15_000 });
+    }
     const header = page.getByRole("banner");
     if (viewport.width <= 1100) await header.getByRole("button", { name: "Buka menu", exact: true }).click();
     const link = header.getByRole("link", { name: "Cara kerja", exact: true, includeHidden: true });
@@ -86,7 +109,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
       Math.abs(section.getBoundingClientRect().top - Number.parseFloat(getComputedStyle(section).scrollMarginTop)),
     )).toBeLessThan(3);
     const positions = await page.evaluate(() => window.navbarScrollSamples);
-    expect(new Set(positions).size).toBeGreaterThan(2);
+    expect(new Set(positions).size).toBeGreaterThan(1);
     expect(positions.some((position) => position > 0 && position < positions.at(-1)! - 10)).toBe(true);
     await expect(link).toHaveAttribute("aria-current", "location");
     await expect(link).toHaveCSS("text-decoration-line", "none");

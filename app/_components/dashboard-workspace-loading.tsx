@@ -65,18 +65,24 @@ export function DashboardWorkspaceLoading({
           <i className="dashboard-shell-loading-placeholder" />
         </div>
       }
-      controls={
-        <div className="dashboard-controls dashboard-shell-loading-controls" aria-hidden="true">
-          <i className="dashboard-shell-loading-status dashboard-shell-loading-placeholder" />
-          <i className="dashboard-shell-loading-icon dashboard-shell-loading-placeholder" />
-          <span className="dashboard-shell-loading-account">
+      identity={
+        <span className="dashboard-shell-loading-account" aria-hidden="true">
+          <i className="dashboard-shell-loading-placeholder" />
+          <span>
             <i className="dashboard-shell-loading-placeholder" />
-            <span>
-              <i className="dashboard-shell-loading-placeholder" />
-              <i className="dashboard-shell-loading-placeholder" />
-            </span>
+            <i className="dashboard-shell-loading-placeholder" />
           </span>
-        </div>
+        </span>
+      }
+      controls={
+        workspace !== "admin" && workspace !== "profile" && (
+          <>
+            <i className="dashboard-shell-loading-status dashboard-shell-loading-placeholder" aria-hidden="true" />
+            {workspace === "radar" && (
+              <i className="dashboard-shell-loading-icon dashboard-shell-loading-placeholder" aria-hidden="true" />
+            )}
+          </>
+        )
       }
     >
       <DashboardPageSkeleton label={label} kind={kind} />

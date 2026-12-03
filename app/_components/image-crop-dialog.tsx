@@ -88,7 +88,7 @@ export function ImageCropDialog({
             initialFocus={cancelButton}
             finalFocus={finalFocus}
           >
-            <div className={tw("dashboard-image-crop-inner")}>
+            <div className={tw("dialog-scroll dashboard-image-crop-inner")}>
               <header className={tw("dashboard-image-crop-heading")}>
                 <Dialog.Title className={tw("dashboard-image-crop-title")}>{title}</Dialog.Title>
                 <Dialog.Description className={tw("dashboard-image-crop-description")}>

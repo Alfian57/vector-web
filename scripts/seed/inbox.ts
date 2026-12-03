@@ -25,9 +25,41 @@ export async function seedInbox(client: DatabaseTransaction) {
       body: "Lihat hasil verifikasi pada riwayat laporan Anda.",
       hours: 47,
     },
+    {
+      id: demoId(550),
+      districtId: districts.tempuran,
+      title: "Demo · Temuan jagung terverifikasi",
+      body: "Lima titik pantau tersedia di peta Tempuran.",
+      hours: 4,
+      crop: "corn" as const,
+      finding: "disease_common_rust" as const,
+    },
+    {
+      id: demoId(551),
+      districtId: districts.rengasdengklok,
+      title: "Demo · Pendampingan cabai",
+      body: "Siapkan foto pengamatan untuk kunjungan berikutnya.",
+      hours: 14,
+    },
+    {
+      id: demoId(552),
+      districtId: districts.telukjambe,
+      title: "Demo · Pemeriksaan petak padi",
+      body: "Hasil pemeriksaan dapat dilihat di riwayat laporan.",
+      hours: 40,
+    },
   ];
   await client.alert.createMany({
-    data: messages.map(({ hours, ...message }) => ({ ...message, authorId: officer.id, createdAt: ago(hours) })),
+    data: messages.map(({ id, districtId, title, body, hours, crop, finding }) => ({
+      id,
+      districtId,
+      title,
+      body,
+      crop,
+      finding,
+      authorId: officer.id,
+      createdAt: ago(hours),
+    })),
     skipDuplicates: true,
   });
   await client.alertRecipient.createMany({

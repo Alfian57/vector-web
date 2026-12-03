@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { Alert, FollowUp, FollowUpEntry, Page, Plot } from "@/lib/domain";
 import { broadcastInput, followUpSubmission, plotInput, subscriptionInput } from "@/lib/domain";
 import { db, transaction } from "./db";
@@ -17,12 +18,25 @@ export async function listPlots(ownerId: string) {
 
 export async function addPlot(ownerId: string, body: unknown) {
   const input = plotInput.parse(body);
-  await transaction(async (client) => {
+  const id = input.id ?? randomUUID();
+  return transaction(async (client) => {
     const district = await locateDistrict(client, input);
-    await client.$executeRaw`
-      INSERT INTO plots (owner_id, district_id, geom, name)
-      VALUES (${ownerId}, ${district.id}, ST_SetSRID(ST_MakePoint(${input.longitude}, ${input.latitude}), 4326), ${input.name})
+    const created = await client.$executeRaw`
+      INSERT INTO plots (id, owner_id, district_id, geom, name)
+      VALUES (${id}::uuid, ${ownerId}, ${district.id},
+        ST_SetSRID(ST_MakePoint(${input.longitude}, ${input.latitude}), 4326), ${input.name})
+      ON CONFLICT (id) DO NOTHING
     `;
+    if (created) return true;
+
+    const [prior] = await client.$queryRaw<{ matches: boolean }[]>`
+      SELECT EXISTS (
+        SELECT 1 FROM plots WHERE id = ${id}::uuid AND owner_id = ${ownerId} AND name = ${input.name}
+          AND ST_X(geom) = ${input.longitude}::double precision AND ST_Y(geom) = ${input.latitude}::double precision
+      ) AS matches
+    `;
+    if (!prior?.matches) throw new RequestError(409, "ID petak sudah digunakan.");
+    return false;
   });
 }
 
@@ -31,13 +45,22 @@ export async function deletePlot(ownerId: string, id: string) {
   if (!count) throw new RequestError(404, "Petak tidak ditemukan.");
 }
 
-export async function listAlerts(ownerId: string) {
-  const rows = await db().$queryRaw<Alert[]>`
-    SELECT a.id, a.title, a.body, a.created_at AS "createdAt", d.name AS "districtName", r.read_at IS NOT NULL AS read
+export async function listAlerts(ownerId: string, alertId?: string) {
+  const rows = await db().$queryRaw<(Omit<Alert, "action"> & { action: Alert["action"] | null })[]>`
+    SELECT a.id, a.title, a.body, a.created_at AT TIME ZONE 'UTC' AS "createdAt", d.name AS "districtName", r.read_at IS NOT NULL AS read,
+      CASE
+        WHEN a.survey_id IS NOT NULL THEN jsonb_build_object('kind', 'survey', 'surveyId', a.survey_id)
+        WHEN c.responded_at IS NULL AND c.id IS NOT NULL
+          THEN jsonb_build_object('kind', 'clarification', 'reportId', c.report_id)
+        WHEN a.crop IS NOT NULL AND a.finding IS NOT NULL
+          THEN jsonb_build_object('kind', 'cluster', 'crop', a.crop, 'finding', a.finding)
+      END AS action
     FROM alert_recipients r JOIN alerts a ON a.id = r.alert_id JOIN districts d ON d.id = a.district_id
-    WHERE r.owner_id = ${ownerId} ORDER BY a.created_at DESC, a.id DESC LIMIT 100
+    LEFT JOIN report_clarifications c ON c.id = a.clarification_id
+    WHERE r.owner_id = ${ownerId} AND (${alertId ?? null}::uuid IS NULL OR a.id = ${alertId ?? null}::uuid)
+    ORDER BY a.created_at DESC, a.id DESC LIMIT 100
   `;
-  return rows;
+  return rows.map(({ action, ...alert }) => ({ ...alert, action: action ?? undefined }));
 }
 
 export async function readAlert(ownerId: string, id: string) {

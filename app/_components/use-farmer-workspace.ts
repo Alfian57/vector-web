@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ApiError, apiData } from "@/lib/client";
 import { reportPageResponseSchema } from "@/lib/api-contracts";
-import { accountUnavailablePath, signInFor } from "@/lib/routes";
+import { accountUnavailablePath, radarReportsPath, signInFor } from "@/lib/routes";
 import type { Report } from "@/lib/domain";
 import { offlineDb, type QueuedReport } from "@/lib/pwa/storage";
 import { scheduleReports, syncReports } from "@/lib/pwa/sync";
@@ -20,8 +20,23 @@ function subscribeToNetwork(update: () => void) {
   };
 }
 
+function reportQuery(page: number, filters: ReportFilters) {
+  const params = new URLSearchParams({ page: String(page) });
+  if (filters.status) params.set("status", filters.status);
+  if (filters.crop) params.set("crop", filters.crop);
+  if (filters.finding) params.set("finding", filters.finding);
+  return params.toString();
+}
+
+function browserReportQuery() {
+  const { pathname, search } = window.location;
+  if (pathname !== radarReportsPath) return undefined;
+  const page = parsePageIndex(new URLSearchParams(search).get("page"));
+  return reportQuery(page, readReportFilters(pathname + search));
+}
+
 export function useFarmerWorkspace(destination: string, showReports: boolean) {
-  const online = useSyncExternalStore(
+  const browserOnline = useSyncExternalStore(
     subscribeToNetwork,
     () => navigator.onLine,
     () => true,
@@ -37,7 +52,9 @@ export function useFarmerWorkspace(destination: string, showReports: boolean) {
   const rawFinding = search.get("finding");
   const page = parsePageIndex(rawPage);
   const [more, setMore] = useState(false);
-  const [totalPages, setTotalPages] = useState<number>();
+  const [pagination, setPagination] = useState<{ query: string; totalPages?: number }>();
+  const query = reportQuery(page, reportFilters);
+  const totalPages = pagination?.query === query ? pagination.totalPages : undefined;
   const [message, setMessage] = useState("");
   const [listIssue, setListIssue] = useState(false);
   const [queueReady, setQueueReady] = useState(false);
@@ -48,29 +65,33 @@ export function useFarmerWorkspace(destination: string, showReports: boolean) {
   const [discardIssue, setDiscardIssue] = useState("");
   const [reportsLoading, setReportsLoading] = useState(false);
   const reportRequest = useRef<AbortController>(null);
+  const retriedClaimsThrough = useRef(0);
   const leaving = useRef(false);
 
   const resetOwner = useCallback(() => {
+    retriedClaimsThrough.current = 0;
     setQueue([]);
     setReports(undefined);
     setMessage("");
     setSent(0);
     setMore(false);
-    setTotalPages(undefined);
+    setPagination(undefined);
     setListIssue(false);
     setQueueReady(false);
     setQueueIssue(false);
     setDiscard(undefined);
     setDiscardIssue("");
     reportRequest.current?.abort();
-  }, []);
+  }, [setMore, setPagination]);
   const {
     account,
     accountId: accountIdRef,
     sessionIssue,
+    usingCachedSession,
     loadSession,
     clearSession: clearDeviceSession,
   } = useRadarSession(resetOwner);
+  const online = browserOnline && !usingCachedSession;
 
   const loadQueue = useCallback(
     async (ownerId: string) => {
@@ -89,10 +110,10 @@ export function useFarmerWorkspace(destination: string, showReports: boolean) {
   );
 
   const loadReports = useCallback(
-    async (nextPage: number, filters: ReportFilters = reportFilters) => {
-      if (account?.role !== "farmer") return;
+    async () => {
       const ownerId = accountIdRef.current;
-      if (!ownerId) return;
+      const query = browserReportQuery();
+      if (account?.role !== "farmer" || !ownerId || query === undefined) return;
       reportRequest.current?.abort();
       const controller = new AbortController();
       reportRequest.current = controller;
@@ -100,27 +121,23 @@ export function useFarmerWorkspace(destination: string, showReports: boolean) {
       setListIssue(false);
       setReportsLoading(true);
       try {
-        const params = new URLSearchParams({ page: String(nextPage) });
-        if (filters.status) params.set("status", filters.status);
-        if (filters.crop) params.set("crop", filters.crop);
-        if (filters.finding) params.set("finding", filters.finding);
-        const value = await apiData(`reports?${params}`, reportPageResponseSchema, {
+        const value = await apiData(`reports?${query}`, reportPageResponseSchema, {
           headers: { "x-vektor-account": ownerId },
           signal,
         });
-        if (signal.aborted || accountIdRef.current !== ownerId) return;
+        if (signal.aborted || accountIdRef.current !== ownerId || browserReportQuery() !== query) return;
         setReports(value.reports);
         setMore(value.hasMore);
-        setTotalPages(value.totalPages);
+        setPagination({ query, totalPages: value.totalPages });
       } catch (error) {
-        if (signal.aborted || accountIdRef.current !== ownerId) return;
+        if (signal.aborted || accountIdRef.current !== ownerId || browserReportQuery() !== query) return;
         if (error instanceof ApiError && error.status === 401) void loadSession();
         else setListIssue(true);
       } finally {
         if (!signal.aborted && accountIdRef.current === ownerId) setReportsLoading(false);
       }
     },
-    [account?.role, accountIdRef, loadSession, reportFilters],
+    [account?.role, accountIdRef, loadSession, setMore, setPagination],
   );
 
   const applyReportFilters = useCallback((filters: ReportFilters) => {
@@ -133,8 +150,8 @@ export function useFarmerWorkspace(destination: string, showReports: boolean) {
   }, []);
 
   useEffect(() => {
-    if (showReports && online) void loadReports(page, reportFilters);
-  }, [destination, loadReports, online, page, reportFilters, showReports]);
+    if (showReports && online) void loadReports();
+  }, [loadReports, online, query, showReports]);
 
   useEffect(() => {
     const normalizedStatus = reportFilters.status || null;
@@ -155,19 +172,27 @@ export function useFarmerWorkspace(destination: string, showReports: boolean) {
   }, [page, rawPage, totalPages]);
 
   const sync = useCallback(
-    async (ownerId: string, currentPage = page) => {
+    async (ownerId: string, syncOnline = true) => {
       setSyncing(true);
       try {
-        await scheduleReports();
-        if (navigator.onLine) await syncReports().catch(() => {});
-        await Promise.all([loadQueue(ownerId), showReports && navigator.onLine ? loadReports(currentPage) : undefined]);
+        if (syncOnline && navigator.onLine) {
+          await scheduleReports().catch(() => {});
+          await syncReports().catch(() => {});
+        }
+        await Promise.all([
+          loadQueue(ownerId),
+          syncOnline && accountIdRef.current === ownerId && navigator.onLine ? loadReports() : undefined,
+        ]);
       } catch {
-        if (accountIdRef.current === ownerId) setMessage("Antrean perangkat belum dapat dibuka.");
+        if (accountIdRef.current === ownerId) {
+          setQueueIssue(true);
+          setMessage("Antrean perangkat belum dapat dibuka.");
+        }
       } finally {
         setSyncing(false);
       }
     },
-    [accountIdRef, loadQueue, loadReports, page, showReports],
+    [accountIdRef, loadQueue, loadReports],
   );
 
   useEffect(() => {
@@ -192,12 +217,28 @@ export function useFarmerWorkspace(destination: string, showReports: boolean) {
 
   const ownerId = account?.id;
   useEffect(() => {
+    if (!ownerId || !online || syncing || !queueReady || queueIssue) return;
+    // A stopped uploader leaves a claim until its lease expires.
+    const nextExpiry = queue.reduce((earliest, { error, claimedUntil }) => {
+      if (error || claimedUntil === undefined || claimedUntil <= retriedClaimsThrough.current) return earliest;
+      return Math.min(earliest, claimedUntil);
+    }, Infinity);
+    if (!Number.isFinite(nextExpiry)) return;
+    const timer = window.setTimeout(() => {
+      if (accountIdRef.current !== ownerId || !navigator.onLine) return;
+      retriedClaimsThrough.current = Date.now();
+      void sync(ownerId);
+    }, Math.max(0, nextExpiry - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [accountIdRef, online, ownerId, queue, queueIssue, queueReady, sync, syncing]);
+
+  useEffect(() => {
     if (account?.role !== "farmer" || !ownerId) return;
     const update = () => {
       void loadQueue(ownerId).catch(() => {
         if (accountIdRef.current === ownerId) setQueueIssue(true);
       });
-      if (showReports && navigator.onLine) void loadReports(page);
+      if (online) void loadReports();
     };
     const onWorker = (event: MessageEvent) => {
       if (event.data === "vektor-queue-changed") update();
@@ -205,7 +246,7 @@ export function useFarmerWorkspace(destination: string, showReports: boolean) {
     update();
     navigator.serviceWorker?.addEventListener("message", onWorker);
     return () => navigator.serviceWorker?.removeEventListener("message", onWorker);
-  }, [account?.role, ownerId, accountIdRef, loadQueue, loadReports, page, showReports]);
+  }, [account?.role, ownerId, accountIdRef, loadQueue, loadReports, online]);
 
   useEffect(() => {
     if (account || !online || leaving.current) return;
@@ -230,11 +271,17 @@ export function useFarmerWorkspace(destination: string, showReports: boolean) {
     setDiscardIssue("");
     try {
       const database = offlineDb();
-      await database.transaction("rw", database.queue, database.accounts, async () => {
+      const removed = await database.transaction("rw", database.queue, database.accounts, async () => {
         const [item, active] = await Promise.all([database.queue.get(discard), database.accounts.get("account")]);
-        if (item?.ownerId === account.id && active?.account.id === account.id) await database.queue.delete(discard);
+        if (active?.account.id !== account.id || (item && (item.ownerId !== account.id || !item.error))) return false;
+        if (item) await database.queue.delete(discard);
+        return true;
       });
       await loadQueue(account.id);
+      if (!removed) {
+        setDiscardIssue("Laporan atau sesi pemilik sudah berubah. Buka kembali antrean laporan.");
+        return;
+      }
       setDiscard(undefined);
     } catch {
       setDiscardIssue("Laporan belum dapat dihapus.");
@@ -249,13 +296,14 @@ export function useFarmerWorkspace(destination: string, showReports: boolean) {
   }, [loadSession, sync]);
 
   const syncCurrentPage = useCallback(() => {
-    if (account?.role === "farmer") void sync(account.id, page);
-  }, [account, page, sync]);
+    if (account?.role === "farmer") void sync(account.id, online);
+  }, [account, online, sync]);
 
   return {
     account,
     online,
     sessionIssue,
+    canRetryCachedSession: browserOnline && usingCachedSession,
     loadSession,
     clearSession,
     queue,

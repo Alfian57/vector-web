@@ -2,15 +2,17 @@
 
 Panduan ini mencakup runtime ONNX yang dipakai VEKTOR, alur laporan, evaluasi model, dan persiapan pilot. Evaluasi angka pada test split tidak menggantikan pengujian foto lapangan.
 
+Inferensi ONNX berjalan pada satu thread worker per proses aplikasi. Permintaan inferensi tetap dilayani bergiliran, sementara server dapat menangani sesi dan permintaan lain. Paket server memerlukan `lib/server/plant-ai-worker.mjs` beserta dependency native ONNX.
+
 ## Pemeriksaan otomatis
 
 Jalankan dari root `vector-web`:
 
 | Perintah | Cakupan | Prasyarat |
 |---|---|---|
-| `bun run test:ai` | Memuat ONNX di ONNX Runtime CPU, mencoba JPEG/PNG/WebP dan input rusak, memeriksa bentuk keluaran serta HMAC bukti yang terikat ke foto dan pemilik. | Model dan label map terikat versi di `models/plant-disease`; ONNX Runtime CPU tersedia dari dependency proyek. |
+| `bun run test:ai` | Memuat ONNX di ONNX Runtime CPU, mencoba JPEG/PNG/WebP dan input rusak, memeriksa bentuk keluaran filter foto, serta HMAC bukti yang terikat ke foto dan pemilik. | Model dan label map terikat versi di `models/plant-disease`; ONNX Runtime CPU tersedia dari dependency proyek. |
 | `bun run test:integration` | Tes API nyata untuk akses Petani/PPL, format dan ukuran file, prediksi konkuren, bukti laporan, ownership, laporan tanpa AI valid, dan keputusan PPL. Runner juga menjalankan tes browser form AI dengan endpoint tiruan. | Docker, PostGIS, dan Chromium tersedia. Runner memakai database test disposable, bukan database pengembangan. |
-| `bun run test:e2e` | Suite browser aplikasi; tes AI memeriksa saran opsional dan fallback manual dengan respons tiruan. | Server E2E, akun/database test, serta stub Fonnte mengikuti [petunjuk E2E di README](../../README.md#pengujian-dan-ci). |
+| `bun run test:e2e` | Tes browser dengan respons AI tiruan mencakup pengisian komoditas dan dugaan temuan, perubahan manual selama analisis, penggantian foto, serta alur manual saat AI gagal atau perangkat offline. | Server E2E, akun/database test, serta stub Fonnte mengikuti [panduan CI](ci.md). |
 
 Untuk mengulang satu tahap, gunakan `VEKTOR_TEST_INTEGRATION_STAGE=api-auth-profile`, `api-reports-radar`, `api-admin-aid`, `api-alerts-ai`, `api-migrations`, `offline`, atau `ai-browser` sebelum `bun run test:integration`. Setiap job CI memulai database disposable sendiri. Default lokal `all` menjalankan seluruh tahap yang tersedia.
 
@@ -37,7 +39,8 @@ bun run ai:evaluate
 
 Setiap kelas model harus punya folder dan minimal satu foto. Evaluator gagal jika ada folder kelas yang hilang, format yang tidak didukung, foto melebihi batas layanan 1,5 MB, atau hash model berubah ketika proses berjalan. `PLANT_AI_TEST_LIMIT_PER_CLASS=1` berguna untuk smoke test evaluator saja; output ditandai `smoke-limited` dan tidak boleh dipakai sebagai hasil mutu model.
 
-Laporan mencakup:
+Laporan menghitung jumlah foto yang ditolak dan diterima. Metrik berikut hanya mencakup foto yang diterima, sehingga tidak menggambarkan kinerja seluruh test split:
+
 
 - akurasi crop, akurasi joint crop-kondisi, dan recall top-3 joint beserta interval Wilson 95%;
 - mean macro-F1 end-to-end atas 77 pasangan crop-kondisi, interval bootstrap terstratifikasi dengan seed tetap, precision/recall/F1 serta jumlah sampel per kelas;
@@ -69,11 +72,11 @@ PLANT_AI_OOD_OUT=artifacts/plant-ai-ood.json \
 bun run ai:evaluate:ood
 ```
 
-Laporan menunjukkan distribusi score dan jumlah hasil di atas threshold review, tanpa nama berkas. Ini bukan evaluasi akurasi dan bukan deteksi OOD. Model saat ini tidak menolak foto luar domain atau foto buram; hasil confidence tinggi yang salah harus diperlakukan sebagai temuan risiko untuk keputusan pilot.
+Laporan menghitung foto yang ditolak dan distribusi score foto yang diterima, tanpa nama berkas. Ini bukan evaluasi akurasi. Filter memakai detail gambar, transparansi, confidence, dan kemiripan fitur; filter tidak menjamin semua gambar di luar domain atau foto buram akan ditolak.
 
 ## Kecepatan
 
-`bun run ai:benchmark` mengukur cold start serta inferensi in-process pada gambar sintetis atau foto yang diberikan sebagai argumen. Ini mengisolasi Sharp dan ONNX, tetapi tidak menghitung HTTP, autentikasi, multipart, atau jaringan.
+`bun run ai:benchmark` mengukur cold start serta inferensi in-process pada foto tanaman bawaan atau foto yang diberikan sebagai argumen. Ini mengisolasi Sharp dan ONNX, tetapi tidak menghitung HTTP, autentikasi, multipart, atau jaringan.
 
 Untuk mengukur endpoint lengkap, jalankan server lokal/staging yang memakai model produksi dan akun Petani test, lalu atur `PLANT_AI_BENCH_URL`, `PLANT_AI_BENCH_COOKIE`, dan `PLANT_AI_BENCH_IMAGE`, kemudian jalankan `bun run ai:benchmark:http`. Gunakan cookie sesi singkat khusus test, jangan jalankan beban uji pada produksi, dan jangan menaruh cookie dalam log atau laporan. Perintah mencatat latensi pertama, p50/p95/p99, concurrency, serta penggunaan memori klien; jarak jaringan eksternal tetap tidak tercakup.
 

@@ -3,7 +3,7 @@ import { getAccount, getAuth } from "@/lib/server/auth";
 import { writeActivitySafely } from "@/lib/server/activity-log";
 import { logSystemEvent } from "@/lib/server/logger";
 import type { AccountRole } from "@/lib/domain";
-import { handle, unavailable } from "@/lib/server/http";
+import { checkExpectedAccount, handle, unavailable } from "@/lib/server/http";
 
 async function route(request: Request) {
   await connection();
@@ -22,7 +22,16 @@ async function route(request: Request) {
         "phone-number/reset-password",
         "change-password",
       ].includes(endpoint);
-    const before = audited ? await getAccount(request.headers).catch(() => null) : null;
+    const checkPasswordOwner =
+      request.method === "POST" && endpoint === "change-password" && request.headers.has("x-vektor-account");
+    const before = checkPasswordOwner
+      ? await getAccount(request.headers)
+      : audited
+        ? await getAccount(request.headers).catch(() => null)
+        : null;
+    if (checkPasswordOwner) {
+      checkExpectedAccount(request, before?.id);
+    }
     const response = await getAuth().handler(request);
     if (audited) {
       const body = response.ok

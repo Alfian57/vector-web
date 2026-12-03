@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { useSearchParams } from "next/navigation";
-import { Bug, CalendarDays, MapPin, Network } from "lucide-react";
+import { MapPin } from "lucide-react";
 import { dashboardPageSize } from "@/lib/pagination";
 import { cropLabels, findings, type Crop, type DistrictSummary, type Finding, type RadarSnapshot } from "@/lib/domain";
 import { DataTable } from "./data-table";
@@ -31,10 +31,10 @@ export function RadarOverview({
   return (
     <section className="dashboard-radar-overview" aria-labelledby="radar-overview-title">
       <div className="dashboard-radar-overview-top">
-        <h2 id="radar-overview-title">Ringkasan pemantauan</h2>
         <p className="dashboard-radar-place">
           <MapPin size={16} aria-hidden="true" /> Kabupaten Karawang, Jawa Barat
         </p>
+        <h2 id="radar-overview-title">Ringkasan pemantauan</h2>
       </div>
       {snapshot ? (
         <>
@@ -44,15 +44,15 @@ export function RadarOverview({
               <span className="sr-only">{number.format(total)}</span>
             </strong>
             <span>Temuan terverifikasi</span>
-            <small><CalendarDays size={14} aria-hidden="true" /> 7 hari terakhir</small>
+            <small>7 hari terakhir</small>
           </div>
           <dl className="dashboard-radar-overview-stats">
             <div>
-              <dt><MapPin size={19} aria-hidden="true" /> Kecamatan terpantau</dt>
+              <dt>Kecamatan terpantau</dt>
               <dd>{number.format(districts.size)}</dd>
             </div>
-            <div data-attention={clusters.size > 0 || undefined}>
-              <dt><Network size={19} aria-hidden="true" /> Kecamatan berklaster</dt>
+            <div>
+              <dt>Kecamatan berklaster</dt>
               <dd>{number.format(clusters.size)}</dd>
             </div>
           </dl>
@@ -73,11 +73,9 @@ export function RadarOverview({
           }
         />
       )}
-      <div className="radar-summary-art" aria-hidden="true">
-        {/* eslint-disable-next-line @next/next/no-img-element -- Existing public illustration is cached by the service worker. */}
-        <img className="dashboard-radar-illustration" src="/landing-features/map.webp" width={864} height={388} alt="" />
-        <span className="radar-summary-bug"><Bug size={22} /></span>
-      </div>
+      {/* The illustration is a decorative, service-worker-cached public asset. */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img className="dashboard-radar-illustration" src="/radar-sawah.webp" width={640} height={453} alt="" />
     </section>
   );
 }

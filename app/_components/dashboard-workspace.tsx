@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Bell, BookOpen, ClipboardList, MapPin, Plus, Radar } from "lucide-react";
+import { BookOpen, ClipboardList, MapPin, Radar } from "lucide-react";
 import {
   adminPath,
   educationPath,
@@ -10,8 +10,6 @@ import {
   radarPath,
   radarPlotsPath,
   radarReportsPath,
-  radarAlertsPath,
-  radarCreateReportPath,
 } from "@/lib/routes";
 import type { Account } from "@/lib/domain";
 import { AdminGlobalSearch } from "@/app/admin/global-search";
@@ -25,10 +23,9 @@ import { DashboardShell } from "./dashboard-shell";
 import { radarSearchItems } from "./radar-search-items";
 
 const radarItems = [
-  { href: radarPath, label: "Radar wilayah", shortLabel: "Radar", group: "Ruang kerja", icon: Radar },
-  { href: radarReportsPath, label: "Laporan saya", shortLabel: "Laporan", group: "Ruang kerja", icon: ClipboardList },
-  { href: radarPlotsPath, label: "Petak pantauan", shortLabel: "Petak", group: "Ruang kerja", icon: MapPin },
-  { href: radarAlertsPath, label: "Peringatan", group: "Ruang kerja", icon: Bell },
+  { href: radarPath, label: "Radar", group: "Pemantauan", icon: Radar },
+  { href: radarPlotsPath, label: "Petak", group: "Pemantauan", icon: MapPin },
+  { href: radarReportsPath, label: "Laporan", group: "Kegiatan", icon: ClipboardList },
 ] as const;
 
 const workspaces = {
@@ -40,8 +37,8 @@ const workspaces = {
 function WorkspaceLinks({ workspace }: { workspace: keyof typeof workspaces }) {
   return (
     <div className="dashboard-workspace-links">
-      <Link href={educationPath} aria-label={workspace === "admin" ? "Lihat edukasi" : "Pusat edukasi"} title={workspace === "admin" ? "Lihat edukasi" : "Pusat edukasi"}>
-        <BookOpen size={18} aria-hidden="true" /> <span>{workspace === "admin" ? "Lihat edukasi" : "Pusat edukasi"}</span>
+      <Link href={educationPath}>
+        <BookOpen size={18} /> {workspace === "admin" ? "Lihat edukasi" : "Pusat edukasi"}
       </Link>
     </div>
   );
@@ -68,14 +65,17 @@ export function DashboardWorkspace({
   const links = <WorkspaceLinks workspace={workspace} />;
   return (
     <DashboardShell
-      collapsible={workspace === "radar"}
-      action={workspace === "radar" && (
-        <a className="farmer-create-report" href={radarCreateReportPath()} aria-label="Buat laporan" title="Buat laporan">
-          <Plus size={18} aria-hidden="true" /> <span>Buat laporan</span>
-        </a>
-      )}
       navigation={<DashboardNavigation {...nav} documentLinks={workspace === "radar"} />}
       links={links}
+      identity={
+        <AccountMenu
+          account={account}
+          beforeSignOut={beforeSignOut}
+          afterSignOut={afterSignOut}
+          whatsappHref={whatsappHref}
+          mobileLinks={links}
+        />
+      }
       search={
         account.role === "admin" ? (
           <AdminGlobalSearch />
@@ -88,14 +88,9 @@ export function DashboardWorkspace({
       controls={
         <>
           {status}
-          {workspace === "radar" && account.role === "farmer" && <NotificationMenu key={account.id} />}
-          <AccountMenu
-            account={account}
-            beforeSignOut={beforeSignOut}
-            afterSignOut={afterSignOut}
-            whatsappHref={whatsappHref}
-            mobileLinks={links}
-          />
+          {workspace === "radar" && account.role === "farmer" && (
+            <NotificationMenu key={account.id} ownerId={account.id} />
+          )}
         </>
       }
     >

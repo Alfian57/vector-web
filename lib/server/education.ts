@@ -12,7 +12,7 @@ import { Prisma } from "../../generated/prisma/client";
 import { educationEditorExtensions } from "@/lib/education-editor-extensions";
 import { supportedEducationFontFamilies } from "@/lib/education-fonts";
 import { educationImageId, educationImageSources, educationImageSrc, mapEducationImageSources } from "@/lib/education-images";
-import { db, transaction } from "./db";
+import { db, transaction, type DatabaseTransaction } from "./db";
 import { optimizeEducationImage } from "./education-media";
 import { writeActivity } from "./activity-log";
 import { RequestError } from "./http";
@@ -29,6 +29,7 @@ const articleFields = z.object({
   content: z.unknown(),
   thumbnailSrc: z.string().nullable().optional(),
   status: statusSchema.optional(),
+  expectedUpdatedAt: z.iso.datetime().optional(),
 });
 
 function validateDocument(input: unknown, images: ReadonlyMap<string, File>): JSONContent {
@@ -242,6 +243,21 @@ export async function getEducationForAdmin(id: string): Promise<Article> {
   };
 }
 
+async function lockEducationArticle(client: DatabaseTransaction, id: string) {
+  const [article] = await client.$queryRaw<
+    { status: string; updatedAt: Date; publishedAt: Date | null }[]
+  >`
+    SELECT status, updated_at AS "updatedAt", published_at AS "publishedAt"
+    FROM education_articles WHERE id = ${id}::uuid FOR UPDATE
+  `;
+  if (!article) throw new RequestError(404, "Artikel tidak ditemukan.");
+  return article;
+}
+
+function nextArticleTimestamp(updatedAt: Date) {
+  return new Date(Math.max(Date.now(), updatedAt.getTime() + 1));
+}
+
 export async function saveEducationArticle(
   actor: Account,
   id: string | undefined,
@@ -271,11 +287,13 @@ export async function saveEducationArticle(
   const status = parsed.status ?? "draft";
   try {
     return await transaction(async (client) => {
-      const current = id ? await client.educationArticle.findUnique({ where: { id } }) : null;
-      if (id && !current) throw new RequestError(404, "Artikel tidak ditemukan.");
+      const current = id ? await lockEducationArticle(client, id) : null;
       if (current?.status === "archived") throw new RequestError(409, "Artikel arsip tidak dapat diubah.");
+      if (current && current.updatedAt.toISOString() !== parsed.expectedUpdatedAt) {
+        throw new RequestError(409, "Artikel sudah berubah. Buka kembali versi terbaru sebelum menyimpan.");
+      }
       const publishedAt = status === "published" ? (current?.publishedAt ?? new Date()) : null;
-      const article = id
+      const article = id && current
         ? await client.educationArticle.update({
             where: { id },
             data: {
@@ -285,9 +303,9 @@ export async function saveEducationArticle(
               content: content as Prisma.InputJsonValue,
               status,
               publishedAt,
-              updatedAt: new Date(),
+              updatedAt: nextArticleTimestamp(current.updatedAt),
             },
-            select: { id: true, slug: true, status: true, thumbnailImageId: true },
+            select: { id: true, slug: true, status: true, thumbnailImageId: true, updatedAt: true },
           })
         : await client.educationArticle.create({
             data: {
@@ -300,7 +318,7 @@ export async function saveEducationArticle(
               authorId: actor.id,
               publishedAt,
             },
-            select: { id: true, slug: true, status: true, thumbnailImageId: true },
+            select: { id: true, slug: true, status: true, thumbnailImageId: true, updatedAt: true },
           });
       const thumbnailImageId = thumbnail === undefined ? article.thumbnailImageId : thumbnail && resolveId(thumbnail);
       const retained = new Set(imageIds);
@@ -364,6 +382,8 @@ export async function saveEducationArticle(
         id: article.id,
         slug: article.slug,
         status: article.status,
+        updatedAt: article.updatedAt.toISOString(),
+        publishedAt: publishedAt?.toISOString() ?? null,
         thumbnailSrc: thumbnailImageId ? educationImageSrc(thumbnailImageId) : null,
         imageSources: Object.fromEntries(Array.from(uploads, ([source, upload]) => [source, educationImageSrc(upload.id)])),
       };
@@ -379,10 +399,12 @@ export async function saveEducationArticle(
 
 export async function archiveEducationArticle(actor: Account, id: string) {
   await transaction(async (client) => {
-    const current = await client.educationArticle.findUnique({ where: { id }, select: { id: true, status: true } });
-    if (!current) throw new RequestError(404, "Artikel tidak ditemukan.");
+    const current = await lockEducationArticle(client, id);
     if (current.status === "archived") return;
-    await client.educationArticle.update({ where: { id }, data: { status: "archived", updatedAt: new Date() } });
+    await client.educationArticle.update({
+      where: { id },
+      data: { status: "archived", updatedAt: nextArticleTimestamp(current.updatedAt) },
+    });
     await writeActivity(
       {
         category: "education",
@@ -399,12 +421,11 @@ export async function archiveEducationArticle(actor: Account, id: string) {
 
 export async function restoreEducationArticle(actor: Account, id: string) {
   await transaction(async (client) => {
-    const current = await client.educationArticle.findUnique({ where: { id }, select: { id: true, status: true } });
-    if (!current) throw new RequestError(404, "Artikel tidak ditemukan.");
+    const current = await lockEducationArticle(client, id);
     if (current.status !== "archived") return;
     await client.educationArticle.update({
       where: { id },
-      data: { status: "draft", publishedAt: null, updatedAt: new Date() },
+      data: { status: "draft", publishedAt: null, updatedAt: nextArticleTimestamp(current.updatedAt) },
     });
     await writeActivity(
       {

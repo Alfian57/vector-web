@@ -121,6 +121,11 @@ describe("service worker event handlers", () => {
     const harness = createSwHarness();
     restoreFn = harness.restore;
     harness.cacheStores.set("vektor-shell-old", new Map());
+    const previousChunk = "/_next/static/chunks/previous.js";
+    harness.cacheStores.set("vektor-shell-prepared", new Map([
+      ["/radar", new Response("Previous Radar shell")],
+      [previousChunk, new Response("Previous Radar chunk")],
+    ]));
 
     const result = await Bun.build({
       entrypoints: ["lib/pwa/service-worker.ts"],
@@ -150,6 +155,17 @@ describe("service worker event handlers", () => {
     for (const listener of harness.listeners.get("activate") ?? []) listener(makeWaitEvent());
     await Promise.all(waitUntilPromises.splice(0));
     expect(harness.cacheStores.has("vektor-shell-old")).toBe(false);
+    expect(harness.cacheStores.has("vektor-shell-prepared")).toBe(true);
+
+    const responses: Promise<Response>[] = [];
+    for (const listener of harness.listeners.get("fetch") ?? []) {
+      listener({
+        request: new Request(previousChunk),
+        respondWith: (response: Promise<Response>) => responses.push(response),
+      });
+    }
+    expect(responses).toHaveLength(1);
+    expect(await (await responses[0]).text()).toBe("Previous Radar chunk");
 
     for (const listener of harness.listeners.get("push") ?? []) {
       listener(makeWaitEvent({ data: { json: () => ({ id: "alert-123" }) } }));
@@ -157,6 +173,7 @@ describe("service worker event handlers", () => {
     await Promise.all(waitUntilPromises.splice(0));
     expect(harness.notifications).toHaveLength(1);
     expect(harness.notifications[0].options.tag).toBe("alert-123");
+    expect(harness.postedMessages).toContain("vektor-alerts-changed");
 
     let closed = false;
     for (const listener of harness.listeners.get("notificationclick") ?? []) {

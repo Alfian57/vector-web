@@ -31,20 +31,22 @@ export function AccountAccessDialog({
             className="dashboard-theme dashboard-dialog dashboard-form-dialog dashboard-admin-access-dialog"
             initialFocus={closeButton}
           >
-            <header className="dashboard-form-dialog-heading">
-              <div>
-                <Dialog.Title className="dashboard-form-dialog-title">Kelola akses</Dialog.Title>
-                <Dialog.Description className="dashboard-form-dialog-description">
-                  {user
-                    ? `${user.name} · ${user.email}${user.phoneNumber ? ` · ${user.phoneNumber}` : ""}`
-                    : "Atur akses akun."}
-                </Dialog.Description>
-              </div>
-              <Dialog.Close ref={closeButton} className="dashboard-icon-control" aria-label="Tutup dialog akses">
-                <X size={18} aria-hidden="true" />
-              </Dialog.Close>
-            </header>
-            {user && <AccountAccessForm key={user.id} user={user} onUpdated={onUpdated} />}
+            <div className="dialog-scroll">
+              <header className="dashboard-form-dialog-heading">
+                <div>
+                  <Dialog.Title className="dashboard-form-dialog-title">Kelola akses</Dialog.Title>
+                  <Dialog.Description className="dashboard-form-dialog-description">
+                    {user
+                      ? `${user.name} · ${user.email}${user.phoneNumber ? ` · ${user.phoneNumber}` : ""}`
+                      : "Atur akses akun."}
+                  </Dialog.Description>
+                </div>
+                <Dialog.Close ref={closeButton} className="dashboard-icon-control" aria-label="Tutup dialog akses">
+                  <X size={18} aria-hidden="true" />
+                </Dialog.Close>
+              </header>
+              {user && <AccountAccessForm key={user.id} user={user} onUpdated={onUpdated} />}
+            </div>
           </Dialog.Popup>
         </Dialog.Viewport>
       </Dialog.Portal>

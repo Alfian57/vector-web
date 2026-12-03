@@ -1,21 +1,23 @@
 "use client";
 
-import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { ClipboardList, Inbox } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import type { MapPackage } from "@/lib/domain";
 import type { OfflineMap } from "@/lib/pwa/storage";
 import { tw } from "@/lib/tw";
+import { DashboardFormDialog } from "./dashboard-form-dialog";
 import { DashboardSkeleton, DashboardState } from "./dashboard-state";
 import { Pagination } from "./pagination";
 import { ReportCreateDialog } from "./report-create-dialog";
 import { ReportFiltersDialog } from "./report-filters-dialog";
+import { ReportForm } from "./report-form";
 import { ReportQueueDialog } from "./report-queue-dialog";
 import { ReportList } from "./report-list";
+import { FarmerClarificationDialog } from "./farmer-clarification-dialog";
 import { showToast } from "./toast";
 import type { useFarmerWorkspace } from "./use-farmer-workspace";
 import { pageQueryValue, patchBrowserQuery } from "@/lib/query-state";
-import { ReportJourney } from "./report-journey";
-import { PendingReportList } from "./pending-report-list";
+import { dashboardReturnPath, radarCreateReportHash, radarReportQueueHash } from "@/lib/routes";
 
 export function FarmerReports({
   ownerId,
@@ -48,91 +50,66 @@ export function FarmerReports({
   tiles?: MapPackage;
   offlineMap?: OfflineMap;
 }) {
-  const [createOpen, setCreateOpen] = useState(false);
+  const search = useSearchParams();
+  const dialog = search.get("dialog");
+  const reportId = search.get("reportId");
+  const editOpen = dialog === "edit";
+  const edit = editOpen ? queue.find((item) => item.id === reportId && item.ownerId === ownerId && item.error) : undefined;
+  const queueTrigger = useRef<HTMLButtonElement>(null);
   const [createFormInstance, setCreateFormInstance] = useState(0);
   const createFormInstanceRef = useRef(0);
 
-  function setCreateDialogOpen(open: boolean) {
-    setCreateOpen(open);
-    if (!open) patchBrowserQuery({ plot: null }, "replace");
-    if (open) {
-      setCreateFormInstance((instance) => instance + 1);
-      createFormInstanceRef.current += 1;
-    }
+  function closeDialog(expected: "create" | "queue" | "edit" | "clarify", expectedReportId?: string | null) {
+    const current = new URLSearchParams(window.location.search);
+    if (current.get("dialog") !== expected) return;
+    if ((expected === "edit" || expected === "clarify") && current.get("reportId") !== expectedReportId) return;
+    patchBrowserQuery({ dialog: null, plot: null, reportId: null, surveyId: null, alertId: null }, "replace");
   }
 
-  const openDialogFromHash = useEffectEvent(() => {
-    if (window.location.hash === "#buat-laporan") {
-      setCreateDialogOpen(true);
-      window.history.replaceState(window.history.state, "", `${window.location.pathname}${window.location.search}`);
-    }
-  });
+  function setCreateDialogOpen(open: boolean) {
+    createFormInstanceRef.current += 1;
+    setCreateFormInstance(createFormInstanceRef.current);
+    if (open) patchBrowserQuery({ dialog: "create", reportId: null, surveyId: null, alertId: null });
+    else closeDialog("create");
+  }
+
+  function onReportSaved() {
+    showToast("Laporan tersimpan di perangkat.");
+    syncCurrentPage();
+  }
+
   const hasActiveFilters = Boolean(reportFilters.status || reportFilters.crop || reportFilters.finding);
 
   useEffect(() => {
-    let mounted = true;
-    function onHashChange() {
-      openDialogFromHash();
+    function normalizeLegacyLink() {
+      const { pathname, search, hash } = window.location;
+      if (hash !== radarCreateReportHash && hash !== radarReportQueueHash) return;
+      const destination = dashboardReturnPath(`${pathname}${search}${hash}`, "farmer");
+      if (destination) window.history.replaceState(null, "", destination);
     }
 
-    queueMicrotask(() => {
-      if (mounted) openDialogFromHash();
-    });
-    window.addEventListener("hashchange", onHashChange);
-    return () => {
-      mounted = false;
-      window.removeEventListener("hashchange", onHashChange);
-    };
+    normalizeLegacyLink();
+    window.addEventListener("hashchange", normalizeLegacyLink);
+    return () => window.removeEventListener("hashchange", normalizeLegacyLink);
   }, []);
 
   return (
-    <div className="farmer-reports-workspace">
-      <div className={tw("page-heading farmer-reports-heading")}>
-        <div className="farmer-reports-title">
-          <span className="farmer-reports-title-icon">
-            <ClipboardList size={27} strokeWidth={1.8} aria-hidden="true" />
-          </span>
-          <div>
-            <h1>Laporan saya</h1>
-            <p>Pantau laporan dari perangkat hingga verifikasi PPL.</p>
-          </div>
+    <>
+      <div className={tw("page-heading")}>
+        <div>
+          <h1>Laporan saya</h1>
+          <p>Pantau laporan dari perangkat hingga verifikasi PPL.</p>
         </div>
-        <div className={tw("button-row farmer-reports-controls")}>
+        <div className={tw("button-row")}>
           <ReportFiltersDialog filters={reportFilters} onApply={applyReportFilters} disabled={!online} />
-          <ReportCreateDialog
-            open={createOpen}
-            onOpenChange={setCreateDialogOpen}
-            formInstance={createFormInstance}
-            ownerId={ownerId}
-            online={online}
-            tiles={tiles}
-            offlineMap={offlineMap}
-            isCurrentForm={(instance) => instance === createFormInstanceRef.current}
-            onSaved={() => {
-              showToast(
-                online
-                  ? "Laporan tersimpan. Pengiriman ke server akan dicoba."
-                  : "Laporan tersimpan di perangkat. Kirim saat kembali terhubung.",
-              );
-              syncCurrentPage();
-            }}
-          />
-        </div>
-      </div>
-      <ReportJourney />
-      <PendingReportList queue={queue} reports={reports} online={online} syncing={syncing} onSync={syncCurrentPage} />
-      <section className={tw("panel farmer-received-reports")} aria-label="Laporan terkirim">
-        <div className="farmer-received-heading">
-          <div className="farmer-received-title">
-            <span className="farmer-received-icon">
-              <Inbox size={24} strokeWidth={1.8} aria-hidden="true" />
-            </span>
-            <div>
-              <h2>Laporan diterima server</h2>
-              <p>Lihat status pemeriksaan dan catatan PPL melalui detail laporan.</p>
-            </div>
-          </div>
           <ReportQueueDialog
+            open={dialog === "queue"}
+            onOpenChange={(open) => {
+              if (open) patchBrowserQuery({ dialog: "queue", plot: null, reportId: null, surveyId: null, alertId: null });
+              else closeDialog("queue");
+            }}
+            onEdit={(id) => patchBrowserQuery({ dialog: "edit", plot: null, reportId: id, surveyId: null, alertId: null })}
+            trigger={queueTrigger}
             online={online}
             queue={queue}
             queueReady={queueReady}
@@ -147,7 +124,69 @@ export function FarmerReports({
             cancelDiscard={cancelDiscard}
             confirmDiscard={confirmDiscard}
           />
+          <ReportCreateDialog
+            open={dialog === "create"}
+            onOpenChange={setCreateDialogOpen}
+            formInstance={createFormInstance}
+            ownerId={ownerId}
+            online={online}
+            tiles={tiles}
+            offlineMap={offlineMap}
+            isCurrentForm={(instance) => instance === createFormInstanceRef.current}
+            onSaved={onReportSaved}
+            surveyId={dialog === "create" ? search.get("surveyId") : null}
+            alertId={dialog === "create" ? search.get("alertId") : null}
+          />
+          <DashboardFormDialog
+            open={editOpen}
+            onOpenChange={(open) => {
+              if (!open) closeDialog("edit", reportId);
+            }}
+            title="Perbaiki laporan"
+            description="Perbarui data laporan yang tersimpan di perangkat ini."
+            finalFocus={() => (new URLSearchParams(window.location.search).get("dialog") ? false : queueTrigger.current)}
+          >
+            {edit ? (
+              <ReportForm
+                key={edit.id}
+                ownerId={ownerId}
+                online={online}
+                tiles={tiles}
+                offlineMap={offlineMap}
+                edit={edit}
+                onSaved={() => {
+                  closeDialog("edit", edit.id);
+                  onReportSaved();
+                }}
+              />
+            ) : editOpen && queueIssue ? (
+              <DashboardState kind="error" title="Antrean perangkat belum dapat dibuka" />
+            ) : editOpen && queueReady ? (
+              <DashboardState
+                kind="error"
+                title="Laporan tidak ditemukan"
+                description="Laporan yang perlu diperbaiki tidak tersedia untuk akun ini di perangkat."
+              />
+            ) : editOpen ? (
+              <DashboardSkeleton kind="report-form" label="Memuat laporan lokal…" />
+            ) : null}
+          </DashboardFormDialog>
         </div>
+      </div>
+      {dialog === "clarify" && reportId && (
+        <FarmerClarificationDialog
+          key={reportId}
+          reportId={reportId}
+          ownerId={ownerId}
+          online={online}
+          onClose={() => closeDialog("clarify", reportId)}
+          onSaved={() => {
+            closeDialog("clarify", reportId);
+            void loadReports();
+          }}
+        />
+      )}
+      <section className={tw("panel")} aria-label="Laporan terkirim">
         {!online && (
           <DashboardState
             compact
@@ -166,7 +205,7 @@ export function FarmerReports({
             title="Status laporan terbaru belum tersedia"
             description="Periksa koneksi Anda."
             action={
-              <button className={tw("secondary")} onClick={() => void loadReports(page)}>
+              <button className={tw("secondary")} onClick={() => void loadReports()}>
                 Coba lagi
               </button>
             }
@@ -175,7 +214,7 @@ export function FarmerReports({
         <div className="dashboard-report-list">
           {reports ? (
             reportsLoading && !reports.length ? (
-              <DashboardSkeleton label="Memuat laporan…" kind="list" rows={3} />
+              <DashboardSkeleton label="Memuat laporan…" kind="table" columns={7} />
             ) : reports.length === 0 && hasActiveFilters ? (
               <DashboardState
                 kind="filtered"
@@ -192,10 +231,10 @@ export function FarmerReports({
                 }
               />
             ) : (
-              <ReportList reports={reports} busy={reportsLoading} showJourney />
+              <ReportList ownerId={ownerId} reports={reports} busy={reportsLoading} />
             )
           ) : (
-            online && !listIssue && <DashboardSkeleton label="Memuat laporan…" kind="list" rows={3} />
+            online && !listIssue && <DashboardSkeleton label="Memuat laporan…" kind="table" columns={7} />
           )}
         </div>
         <Pagination
@@ -207,6 +246,6 @@ export function FarmerReports({
           onPage={(nextPage) => patchBrowserQuery({ page: pageQueryValue(nextPage) })}
         />
       </section>
-    </div>
+    </>
   );
 }

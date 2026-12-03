@@ -215,13 +215,22 @@ function ReadinessArt({ items = 1 }: { items?: number }) {
 function WeatherArt() {
   return (
     <div className="dashboard-skeleton-weather" aria-hidden="true">
-      <div className="dashboard-skeleton-weather-humidity">
-        <i className="dashboard-skeleton-weather-label" />
-        <i className="dashboard-skeleton-weather-value" />
-      </div>
-      <div className="dashboard-skeleton-weather-wind">
-        <i className="dashboard-skeleton-compass" />
-        <span><i /><i /></span>
+      <div className="dashboard-weather-measures">
+        <div>
+          <i className="dashboard-skeleton-weather-label" />
+          <span className="dashboard-skeleton-weather-reading">
+            <i className="dashboard-skeleton-weather-value" />
+            <i className="dashboard-skeleton-weather-label" />
+          </span>
+        </div>
+        <div className="dashboard-weather-wind">
+          <i className="dashboard-skeleton-weather-label" />
+          <span className="dashboard-weather-wind-reading">
+            <i className="dashboard-weather-reading dashboard-skeleton-weather-value" />
+            <i className="dashboard-weather-direction dashboard-skeleton-weather-label" />
+            <i className="dashboard-wind-compass dashboard-skeleton-compass" />
+          </span>
+        </div>
       </div>
       <i className="dashboard-skeleton-weather-observation" />
     </div>

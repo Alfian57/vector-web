@@ -111,6 +111,10 @@ model Alert {
   body            String
   createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
   requestId       String?          @map("request_id") @db.Uuid
+  surveyId        String?          @unique @map("survey_id") @db.Uuid
+  clarificationId String?          @unique @map("clarification_id") @db.Uuid
+  survey           Survey?          @relation(fields: [surveyId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  clarification    ReportClarification? @relation(fields: [clarificationId], references: [id], onDelete: SetNull, onUpdate: NoAction)
   alertRecipients AlertRecipient[]
   user            User?            @relation(fields: [authorId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   district        District         @relation(fields: [districtId], references: [id], onDelete: NoAction, onUpdate: NoAction)
@@ -131,6 +135,7 @@ model District {
   plots           Plot[]
   radarCounts     RadarCount[]
   report          Report[]
+  surveys         Survey[]
 
   @@index([geom], map: "districts_geom_gix", type: Gist)
   @@map("districts")
@@ -321,6 +326,61 @@ model ReportPhoto {
   @@map("report_photos")
 }
 
+model ReportClarification {
+  id             String    @id @db.Uuid
+  reportId       String    @map("report_id") @db.Uuid
+  officerId      String    @map("officer_id")
+  message        String
+  requestedAt    DateTime  @default(dbgenerated("clock_timestamp()")) @map("requested_at") @db.Timestamptz(6)
+  respondedAt    DateTime? @map("responded_at") @db.Timestamptz(6)
+  responseNote   String?   @map("response_note")
+  responsePhoto  Bytes?    @map("response_photo")
+  responseDigest String?   @map("response_digest")
+  report         Report    @relation(fields: [reportId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  officer        User      @relation(fields: [officerId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  alert          Alert?
+
+  @@unique([reportId], map: "report_clarifications_open_idx", where: raw("(responded_at IS NULL)"))
+  @@index([reportId, requestedAt(sort: Desc), id(sort: Desc)], map: "report_clarifications_recent_idx")
+  @@map("report_clarifications")
+}
+
+model Survey {
+  id          String         @id @db.Uuid
+  districtId  String         @map("district_id")
+  crop        Crop
+  finding     Finding
+  targetPlots Int            @map("target_plots")
+  dueAt       DateTime       @map("due_at") @db.Timestamptz(6)
+  authorId    String         @map("author_id")
+  createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  closedAt    DateTime?      @map("closed_at") @db.Timestamptz(6)
+  closedBy    String?        @map("closed_by")
+  closeNote   String?        @map("close_note")
+  closure     Json?
+  district    District       @relation(fields: [districtId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  author      User           @relation("survey_author", fields: [authorId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  closer      User?          @relation("survey_closer", fields: [closedBy], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  alert       Alert?
+  reports     SurveyReport[]
+
+  @@unique([districtId, crop, finding], map: "surveys_open_cluster_idx", where: raw("(closed_at IS NULL)"))
+  @@index([createdAt(sort: Desc), id(sort: Desc)], map: "surveys_recent_idx")
+  @@map("surveys")
+}
+
+model SurveyReport {
+  reportId String @id @map("report_id") @db.Uuid
+  surveyId String @map("survey_id") @db.Uuid
+  plotId   String @map("plot_id") @db.Uuid
+  plotName String @map("plot_name")
+  report   Report @relation(fields: [reportId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  survey   Survey @relation(fields: [surveyId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([surveyId, plotId], map: "survey_reports_plot_idx")
+  @@map("survey_reports")
+}
+
 model ReportReviewHistory {
   reportId   String       @map("report_id") @db.Uuid
   revision   Int
@@ -352,12 +412,18 @@ model Report {
   crop           Crop                    @default(rice)
   finding        Finding
   aiPrediction   Json?                   @map("ai_prediction") @db.JsonB
+  isDemo         Boolean                 @default(false) @map("is_demo")
+  demoZone       Json?                   @map("demo_zone") @db.JsonB
   status         ReportStatus            @default(pending)
   severity       Severity?
   reviewerId     String?                 @map("reviewer_id")
   reviewNote     String?                 @map("review_note")
   reviewedAt     DateTime?               @map("reviewed_at") @db.Timestamptz(6)
   reviewRevision Int                     @default(0) @map("review_revision")
+  evidenceRevision Int                   @default(0) @map("evidence_revision")
+  resubmittedAt  DateTime?               @map("resubmitted_at") @db.Timestamptz(6)
+  clarifications ReportClarification[]
+  surveyReport   SurveyReport?
   photo          ReportPhoto?
   reviewHistory  ReportReviewHistory[]
   district       District                @relation(fields: [districtId], references: [id], onDelete: NoAction, onUpdate: NoAction)
@@ -435,6 +501,9 @@ model User {
   avatar              UserAvatar?
   ownedReports        Report[]              @relation("reports_owner_idTouser")
   reviewedReports     Report[]              @relation("reports_reviewer_idTouser")
+  clarifications      ReportClarification[]
+  authoredSurveys     Survey[]              @relation("survey_author")
+  closedSurveys       Survey[]              @relation("survey_closer")
   sessions            Session[]
 
   @@map("user")

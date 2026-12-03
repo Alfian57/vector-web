@@ -23,10 +23,12 @@ export function ReportFiltersDialog({
   filters,
   onApply,
   disabled = false,
+  allowClarifications = false,
 }: {
   filters: ReportFilters;
   onApply: (filters: ReportFilters) => void;
   disabled?: boolean;
+  allowClarifications?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(filters);
@@ -122,11 +124,13 @@ export function ReportFiltersDialog({
               value={draft.status}
               onChange={(event) => {
                 const value = event.currentTarget.value;
-                const status = value === "pending" || value === "verified" || value === "rejected" ? value : "";
+                const status = value === "pending" || value === "verified" || value === "rejected" || (allowClarifications && value === "needs_info")
+                  ? value : "";
                 setDraft((current) => ({ ...current, status }));
               }}
             >
               <option value="">Semua status</option>
+              {allowClarifications && <option value="needs_info">Menunggu kelengkapan</option>}
               {Object.entries(statuses).map(([value, label]) => (
                 <option value={value} key={value}>
                   {label}

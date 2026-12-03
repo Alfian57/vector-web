@@ -1,19 +1,17 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { CloudOff, Radio } from "lucide-react";
 import { prepareRadarShell } from "@/lib/pwa/radar-shell";
 import { disconnectDevicePush } from "@/lib/pwa/push";
-import { dashboardForRole, radarReportsPath, radarScreen, whatsappLinkPath, type RadarScreen } from "@/lib/routes";
+import { dashboardForRole, radarScreen, whatsappLinkPath, type RadarScreen } from "@/lib/routes";
 import { DashboardWorkspace } from "./dashboard-workspace";
 import { DashboardState } from "./dashboard-state";
 import { DashboardWorkspaceLoading } from "./dashboard-workspace-loading";
 import { Plots } from "./plots";
 import { FarmerReports } from "./farmer-reports";
 import { RadarView } from "./radar-view";
-import { FarmerAlerts } from "./farmer-alerts";
-import { ReportEditWorkspace } from "./report-edit-workspace";
 import { useRadar } from "./use-radar";
 import { useFarmerWorkspace } from "./use-farmer-workspace";
 import { showToast } from "./toast";
@@ -27,20 +25,18 @@ const notices: Record<string, string> = {
 };
 
 export function FarmerApp({ initialScreen }: { initialScreen: RadarScreen }) {
-  const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
   // When the worker serves the cached Radar document, the browser keeps the requested URL.
   const screen = initialScreen.section === "radar" ? (radarScreen(pathname) ?? initialScreen) : initialScreen;
   const destination = `${pathname}${params.size ? `?${params}` : ""}`;
   const workspace = useFarmerWorkspace(destination, screen.section === "reports");
-  const { account, online, sessionIssue, clearSession, retrySession, queue, queueReady, queueIssue, message } =
+  const { account, online, sessionIssue, canRetryCachedSession, clearSession, retrySession, queue, queueReady, queueIssue, message } =
     workspace;
-  const radar = useRadar(account?.role === "farmer" && screen.section !== "alerts");
+  const radar = useRadar(account?.role === "farmer", "farmer", screen.section === "radar");
   const noticeCode = params.get("notice") ?? "";
   const notice = notices[noticeCode];
   const lastAnnouncedNotice = useRef("");
-  const edit = screen.section === "edit" ? queue.find((item) => item.id === screen.id && item.error) : undefined;
 
   const signedIn = account?.role === "farmer";
   useEffect(() => {
@@ -55,15 +51,22 @@ export function FarmerApp({ initialScreen }: { initialScreen: RadarScreen }) {
   }, [notice, noticeCode]);
 
   useEffect(() => {
-    if (!online || !signedIn || !navigator.serviceWorker) return;
+    const serviceWorker = navigator.serviceWorker;
+    if (!online || !signedIn || !serviceWorker) return;
     let current = true;
-    void navigator.serviceWorker.ready
+    function prepareCurrentWorker(worker: ServiceWorker | null) {
+      if (current && worker) void prepareRadarShell(worker).catch(() => {});
+    }
+    const onControllerChange = () => prepareCurrentWorker(serviceWorker.controller);
+    serviceWorker.addEventListener("controllerchange", onControllerChange);
+    void serviceWorker.ready
       .then((registration) => {
-        if (current && registration.active) return prepareRadarShell(registration.active);
+        prepareCurrentWorker(serviceWorker.controller ?? registration.active);
       })
       .catch(() => {});
     return () => {
       current = false;
+      serviceWorker.removeEventListener("controllerchange", onControllerChange);
     };
   }, [online, signedIn]);
 
@@ -83,7 +86,7 @@ export function FarmerApp({ initialScreen }: { initialScreen: RadarScreen }) {
       <DashboardWorkspaceLoading
         label="Memeriksa sesi…"
         workspace="radar"
-        kind={initialScreen.section === "radar" ? "map" : initialScreen.section === "edit" ? "report-form" : "table"}
+        kind={initialScreen.section === "radar" ? "map" : "table"}
       />
     );
   }
@@ -114,16 +117,16 @@ export function FarmerApp({ initialScreen }: { initialScreen: RadarScreen }) {
         !account.whatsappLinked && online ? `${whatsappLinkPath}&next=${encodeURIComponent(destination)}` : undefined
       }
       status={
-        <span className={`dashboard-connection${online ? "" : "dashboard-connection--offline"}`} role="status">
+        <span className={`dashboard-connection${online ? "" : " dashboard-connection--offline"}`} role="status">
           {online ? <Radio size={15} aria-hidden="true" /> : <CloudOff size={15} aria-hidden="true" />}
           {online ? "Daring" : "Offline"}
         </span>
       }
     >
       {message && <DashboardState title={message} kind="error" compact />}
-      {online && sessionIssue && (
+      {((online && sessionIssue) || canRetryCachedSession) && (
         <p className={tw("message")} role="status">
-          Layanan akun sedang tidak tersedia.{" "}
+          {canRetryCachedSession ? "Server belum dapat dijangkau." : "Layanan akun sedang tidak tersedia."}{" "}
           <button className={tw("text-link")} onClick={() => void retrySession()}>
             Coba lagi
           </button>
@@ -145,19 +148,6 @@ export function FarmerApp({ initialScreen }: { initialScreen: RadarScreen }) {
         <FarmerReports {...workspace} ownerId={account.id} tiles={radar.tiles} offlineMap={radar.offlineMap} />
       )}
       {screen.section === "plots" && <Plots tiles={radar.tiles} offlineMap={radar.offlineMap} />}
-      {screen.section === "alerts" && <FarmerAlerts online={online} />}
-      {screen.section === "edit" && (
-        <ReportEditWorkspace
-          ownerId={account.id}
-          online={online}
-          edit={edit}
-          queueIssue={queueIssue}
-          queueReady={queueReady}
-          onSaved={() => router.push(`${radarReportsPath}?notice=report-saved`)}
-          tiles={radar.tiles}
-          offlineMap={radar.offlineMap}
-        />
-      )}
     </DashboardWorkspace>
   );
 }

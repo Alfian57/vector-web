@@ -152,6 +152,37 @@ test("PPL records aid allocations and concurrent deliveries stay within the bala
       { kind: "delivery", previous: { quantity: 8 }, current: { quantity: 6 } },
       { kind: "allocation", previous: { quantity: 12 }, current: { quantity: 16 } },
     ]);
+
+    await detail.getByRole("button", { name: "Koreksi alokasi", exact: true }).click();
+    await allocationEditDialog.getByLabel("Jumlah alokasi").fill("18");
+    await allocationEditDialog.getByLabel("Alasan koreksi alokasi").fill("Koreksi dari tab lama");
+    const newerEdit = {
+      ...allocationEdit,
+      revision: allocation.revision + 1,
+      quantity: 20,
+      reason: "Koreksi lebih baru",
+    };
+    expect((await staff.request.patch(deliveryPath, { headers: origin, data: newerEdit })).status()).toBe(200);
+    await expect(allocationEditDialog.getByRole("status")).toContainText("Data telah berubah.");
+    await expect(allocationEditDialog.getByLabel("Jumlah alokasi")).toHaveValue("18");
+    await allocationEditDialog.getByRole("button", { name: "Simpan koreksi alokasi" }).click();
+    await expect(allocationEditDialog.getByRole("alert")).toContainText("Alokasi sudah berubah.");
+    await allocationEditDialog.getByRole("button", { name: "Batal", exact: true }).click();
+
+    const remainingDelivery = history.deliveries.find(({ quantity }) => quantity === 4)!;
+    const finalCancellation = {
+      target: "void-delivery",
+      deliveryId: remainingDelivery.id,
+      revision: remainingDelivery.revision,
+      reason: "Semua penyaluran dibatalkan untuk pengujian",
+    };
+    expect((await staff.request.patch(deliveryPath, { headers: origin, data: finalCancellation })).status()).toBe(200);
+    await page.reload();
+    await expect(aid.getByText("Sisa 20 pasang")).toBeVisible();
+    await detail.getByRole("button", { name: "Koreksi alokasi", exact: true }).click();
+    await expect(allocationEditDialog.getByLabel("Kecamatan penerima")).toBeDisabled();
+    await expect(allocationEditDialog.getByLabel("Nama barang")).toHaveAttribute("readonly", "");
+    await expect(allocationEditDialog.getByLabel("Satuan")).toHaveAttribute("readonly", "");
   } finally {
     await Promise.all([farmer.close(), staff.close()]);
   }

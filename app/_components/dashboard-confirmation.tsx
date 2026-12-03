@@ -36,16 +36,18 @@ export function DashboardConfirmation({
         <AlertDialog.Backdrop className="dashboard-backdrop" />
         <AlertDialog.Viewport className="dashboard-dialog-viewport">
           <AlertDialog.Popup className="dashboard-theme dashboard-dialog dashboard-confirmation" initialFocus={cancel}>
-            <AlertDialog.Title>{title}</AlertDialog.Title>
-            <AlertDialog.Description>{description}</AlertDialog.Description>
-            {issue && <DashboardState compact kind="error" title={issue} />}
-            <div className="dashboard-dialog-actions">
-              <AlertDialog.Close ref={cancel} disabled={busy} className={tw("secondary")}>
-                Batal
-              </AlertDialog.Close>
-              <button type="button" className={tw("danger")} disabled={busy} onClick={onConfirm}>
-                {busy ? pendingLabel : confirmLabel}
-              </button>
+            <div className="dialog-scroll dashboard-confirmation-content">
+              <AlertDialog.Title>{title}</AlertDialog.Title>
+              <AlertDialog.Description>{description}</AlertDialog.Description>
+              {issue && <DashboardState compact kind="error" title={issue} />}
+              <div className="dashboard-dialog-actions">
+                <AlertDialog.Close ref={cancel} disabled={busy} className={tw("secondary")}>
+                  Batal
+                </AlertDialog.Close>
+                <button type="button" className={tw("danger")} disabled={busy} onClick={onConfirm}>
+                  {busy ? pendingLabel : confirmLabel}
+                </button>
+              </div>
             </div>
           </AlertDialog.Popup>
         </AlertDialog.Viewport>

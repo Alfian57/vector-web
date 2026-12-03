@@ -8,7 +8,7 @@ import { dashboardPageSize } from "@/lib/pagination";
 const pageSize = dashboardPageSize;
 
 export async function lockAidAllocation(client: DatabaseTransaction, id: string) {
-  const [allocation] = await client.$queryRaw<Omit<AidAllocation, "deliveredQuantity">[]>`
+  const [allocation] = await client.$queryRaw<Omit<AidAllocation, "deliveredQuantity" | "hasDeliveryHistory">[]>`
     SELECT a.id, a.district_id AS "districtId", d.name AS "districtName", a.item, a.quantity, a.unit, a.note, a.revision
     FROM aid_allocations a JOIN districts d ON d.id = a.district_id WHERE a.id = ${id}::uuid FOR UPDATE OF a
   `;
@@ -25,7 +25,8 @@ export async function deliveredAidQuantity(client: DatabaseTransaction, id: stri
 }
 
 const allocationColumns = Prisma.sql`a.id, a.district_id AS "districtId", d.name AS "districtName", a.item, a.quantity, a.unit, a.note, a.revision,
-      COALESCE((SELECT sum(s.quantity) FROM aid_deliveries s WHERE s.allocation_id = a.id AND s.voided_at IS NULL), 0)::integer AS "deliveredQuantity"`;
+      COALESCE((SELECT sum(s.quantity) FROM aid_deliveries s WHERE s.allocation_id = a.id AND s.voided_at IS NULL), 0)::integer AS "deliveredQuantity",
+      EXISTS (SELECT 1 FROM aid_deliveries s WHERE s.allocation_id = a.id) AS "hasDeliveryHistory"`;
 
 export async function findAidAllocation(id: string) {
   const [allocation] = await db().$queryRaw<AidAllocation[]>`

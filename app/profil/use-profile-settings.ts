@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { ApiError, api, apiData } from "@/lib/client";
+import { accountRequest, ApiError, api, apiData, jsonRequest } from "@/lib/client";
 import { accountProfileSchema, avatarImageResponseSchema } from "@/lib/api-contracts";
 import type { AccountProfile } from "@/lib/domain";
 import { showToast } from "@/app/_components/toast";
@@ -13,7 +13,7 @@ function errorText(cause: unknown, fallback: string) {
   return cause instanceof ApiError ? cause.message : fallback;
 }
 
-export function useProfileSettings(initial: AccountProfile) {
+export function useProfileSettings(ownerId: string, initial: AccountProfile) {
   const [profile, setProfile] = useState(initial);
   const [name, setName] = useState(initial.name);
   const [nameBusy, setNameBusy] = useState(false);
@@ -38,12 +38,8 @@ export function useProfileSettings(initial: AccountProfile) {
     setNameBusy(true);
     setNameError("");
     try {
-      const value = await apiData("profile", accountProfileSchema, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name }),
-      });
-      setProfile(value);
+      const value = await apiData("profile", accountProfileSchema, accountRequest(ownerId, jsonRequest("PATCH", { name })));
+      setProfile((current) => ({ ...current, name: value.name }));
       setName(value.name);
       showToast("Nama berhasil diperbarui.");
     } catch (cause) {
@@ -78,7 +74,11 @@ export function useProfileSettings(initial: AccountProfile) {
     try {
       const form = new FormData();
       form.set("image", blob, "avatar.webp");
-      const saved = await apiData("profile/avatar", avatarImageResponseSchema, { method: "POST", body: form });
+      const saved = await apiData(
+        "profile/avatar",
+        avatarImageResponseSchema,
+        accountRequest(ownerId, { method: "POST", body: form }),
+      );
       setProfile((current) => ({ ...current, image: saved.image }));
       showToast("Foto profil berhasil diperbarui.");
       closeCropper();
@@ -95,7 +95,7 @@ export function useProfileSettings(initial: AccountProfile) {
     setAvatarBusy(true);
     setAvatarError("");
     try {
-      await api("profile/avatar", { method: "DELETE" });
+      await api("profile/avatar", accountRequest(ownerId, { method: "DELETE" }));
       setProfile((current) => ({ ...current, image: null }));
       showToast("Foto profil dihapus. Avatar inisial akan digunakan.");
       return true;
@@ -117,11 +117,10 @@ export function useProfileSettings(initial: AccountProfile) {
     }
     setPasswordBusy(true);
     try {
-      await api("auth/change-password", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ currentPassword, newPassword, revokeOtherSessions: true }),
-      });
+      await api(
+        "auth/change-password",
+        accountRequest(ownerId, jsonRequest("POST", { currentPassword, newPassword, revokeOtherSessions: true })),
+      );
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");

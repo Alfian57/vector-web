@@ -10,7 +10,7 @@ export const adminClasses = {
     "[margin-inline:auto] [display:grid] [width:min(100%,_1500px)] [gap:20px] [padding:clamp(16px,_3vw,_36px)] max-[680px]:[padding:17px_14px]",
   ),
   "admin-editor-dialog": tailwind(
-    "[width:min(440px,_calc(100vw_-_28px))] [max-width:440px] [max-height:calc(100dvh_-_32px)] [overflow-y:auto] [margin:auto] [border-radius:12px] [padding:0] [color:var(--ink)] [box-shadow:0_22px_70px_#16291d38] [background:var(--surface)] [border:1px_solid_var(--line)] [&_button:focus-visible]:[outline:3px_solid_#64862e66] [&_button:focus-visible]:[outline-offset:2px] [&_h2]:[font-size:1.18rem] [&_h2]:[color:var(--forest)] [&::backdrop]:[background:#16291d66]",
+    "[&[open]]:[display:grid] [grid-template-rows:minmax(0,_1fr)] [width:min(440px,_calc(100vw_-_28px))] [max-width:440px] [max-height:calc(100dvh_-_32px)] [overflow:hidden] [margin:auto] [border-radius:12px] [padding:0] [color:var(--ink)] [box-shadow:0_22px_70px_#16291d38] [background:var(--surface)] [border:1px_solid_var(--line)] [&_button:focus-visible]:[outline:3px_solid_#64862e66] [&_button:focus-visible]:[outline-offset:2px] [&_h2]:[font-size:1.18rem] [&_h2]:[color:var(--forest)] [&::backdrop]:[background:#16291d66]",
   ),
   "admin-editor-dialog-actions": tailwind("[display:flex] [justify-content:flex-end] [gap:8px] [padding-top:3px]"),
   "admin-editor-dialog-content": tailwind(

@@ -3,18 +3,25 @@
 import { Popover } from "@base-ui/react/popover";
 import { Bell } from "lucide-react";
 import { useState } from "react";
-import { formatDate } from "@/lib/domain";
+import { formatDate, type AlertAction } from "@/lib/domain";
+import { radarClarificationPath, radarClusterReportPath, radarSurveyReportPath } from "@/lib/routes";
 import { ActionIcon } from "./action-icon";
 import { DashboardSkeleton, DashboardState } from "./dashboard-state";
 import { useAlerts } from "./use-alerts";
 import { tw } from "@/lib/tw";
-import { radarAlertsPath } from "@/lib/routes";
-import { AlertDestinations } from "./alert-destinations";
 
-export function NotificationMenu() {
+function alertLink(id: string, action?: AlertAction) {
+  switch (action?.kind) {
+    case "cluster": return { href: radarClusterReportPath(id), label: "Laporkan hasil pengamatan" };
+    case "survey": return { href: radarSurveyReportPath(action.surveyId), label: "Buka survei" };
+    case "clarification": return { href: radarClarificationPath(action.reportId), label: "Lengkapi laporan" };
+  }
+}
+
+export function NotificationMenu({ ownerId }: { ownerId: string }) {
   const [open, setOpen] = useState(false);
   const { alerts, issue, subscribed, busy, marking, markAlertRead, togglePushNotifications, retryAlerts } =
-    useAlerts();
+    useAlerts(ownerId);
   const unreadCount = alerts?.filter((alert) => !alert.read).length ?? 0;
   const notificationLabel = unreadCount
     ? `Notifikasi, ${unreadCount} belum dibaca`
@@ -47,7 +54,7 @@ export function NotificationMenu() {
               </div>
             </header>
 
-            <div className="dashboard-notification-scroll" role="region" aria-label="Daftar peringatan">
+            <div className="dialog-scroll dashboard-notification-scroll" role="region" aria-label="Daftar peringatan">
               {issue && (
                 <DashboardState
                   compact
@@ -63,7 +70,9 @@ export function NotificationMenu() {
               )}
               {alerts?.length ? (
                 <ul className="dashboard-notification-list">
-                  {alerts.map((alert) => (
+                  {alerts.map((alert) => {
+                    const action = alertLink(alert.id, alert.action);
+                    return (
                     <li
                       key={alert.id}
                       className={`dashboard-notification-item${alert.read ? "" : " dashboard-notification-item--unread"}`}
@@ -75,7 +84,11 @@ export function NotificationMenu() {
                         </span>
                       </div>
                       <p>{alert.body}</p>
-                      <AlertDestinations />
+                      {action && (
+                        <a href={action.href} className={tw("text-link")}>
+                          {action.label}
+                        </a>
+                      )}
                       <div className="dashboard-notification-item-meta">
                         <span>{alert.districtName}</span>
                         <time dateTime={alert.createdAt}>{formatDate(alert.createdAt)} WIB</time>
@@ -89,7 +102,8 @@ export function NotificationMenu() {
                         )}
                       </div>
                     </li>
-                  ))}
+                    );
+                  })}
                 </ul>
               ) : alerts && !issue ? (
                 <DashboardState
@@ -103,7 +117,6 @@ export function NotificationMenu() {
             </div>
 
             <footer className="dashboard-notification-footer">
-              <a className="farmer-alert-all" href={radarAlertsPath}>Semua peringatan</a>
               <div>
                 <strong>Notifikasi perangkat</strong>
                 <span>

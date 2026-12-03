@@ -74,7 +74,7 @@ export function DashboardSearchDialog({
                 <X size={19} />
               </Dialog.Close>
             </div>
-            <div className="dashboard-search-results">{children}</div>
+            <div className="dialog-scroll dashboard-search-results">{children}</div>
           </Dialog.Popup>
         </Dialog.Viewport>
       </Dialog.Portal>

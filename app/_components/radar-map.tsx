@@ -1,57 +1,61 @@
 "use client";
 
 import { Map as MapIcon, Satellite } from "lucide-react";
-import { useRef, useState, useSyncExternalStore } from "react";
-import type { DistrictSummary, Position } from "@/lib/domain";
+import { useRef, useState, type RefObject } from "react";
+import type { DistrictSummary, Position, RadarPoint, Weather } from "@/lib/domain";
 import type { OfflineMap } from "@/lib/pwa/storage";
+import { tw } from "@/lib/tw";
 import { useRadarMapFeatures } from "./use-radar-map-features";
 import { useRadarMapInstance } from "./use-radar-map-instance";
-import { useRadarMapZoomLimit } from "./use-radar-map-zoom-limit";
-import { useRadarMapPanLimit } from "./use-radar-map-pan-limit";
 import { useRadarMapProvider, type MapChoice } from "./use-radar-map-provider";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { DashboardSkeleton } from "./dashboard-state";
-
-function watchNetwork(update: () => void) {
-  window.addEventListener("online", update);
-  window.addEventListener("offline", update);
-  return () => {
-    window.removeEventListener("online", update);
-    window.removeEventListener("offline", update);
-  };
-}
+import { RadarPointControls } from "./radar-point-controls";
+import { noRadarPoints, radarPointExtent } from "./radar-points";
+import { useRadarMapWind } from "./use-radar-map-wind";
 
 export function RadarMap({
   summaries,
+  points = noRadarPoints,
+  demoPoints = false,
+  weather = null,
   tileUrl,
   offlineMap,
+  online,
   mapTilerKey,
   selected,
   focusedDistrict,
   fitDistricts,
-  limitOverviewZoom,
   onPick,
-  className,
+  fullscreenFrame,
 }: {
   summaries?: readonly DistrictSummary[];
+  points?: readonly RadarPoint[];
+  demoPoints?: boolean;
+  weather?: Weather | null;
   tileUrl?: string;
   offlineMap?: OfflineMap;
+  online: boolean;
   mapTilerKey?: string;
   selected?: Position;
   focusedDistrict?: string;
   fitDistricts?: boolean;
-  limitOverviewZoom?: boolean;
   onPick?: (point: Position) => void;
-  className?: string;
+  fullscreenFrame?: RefObject<HTMLDivElement | null>;
 }) {
   const container = useRef<HTMLDivElement>(null);
   const [choice, setChoice] = useState<MapChoice>({ mode: "map" });
-  const online = useSyncExternalStore(
-    watchNetwork,
-    () => navigator.onLine,
-    () => true,
-  );
-  const runtime = useRadarMapInstance({ container, summaries, tileUrl, offlineMap, onPick, fitDistricts });
+  const [pickedIds, setPickedIds] = useState<string[]>([]);
+  const wind = useRadarMapWind(weather);
+  const runtime = useRadarMapInstance({
+    container,
+    summaries,
+    tileUrl,
+    offlineMap,
+    onPick,
+    fullscreenFrame,
+    onPointsPicked: setPickedIds,
+  });
   const { providerState } = useRadarMapProvider({
     mapRef: runtime.map,
     localStyleRef: runtime.localStyle,
@@ -68,6 +72,8 @@ export function RadarMap({
     currentDistrictsRef: runtime.currentDistricts,
     popupRef: runtime.popup,
     summaries,
+    points,
+    towardDegrees: wind.kind === "directional" ? wind.towardDegrees : undefined,
     selected,
     focusedDistrict,
     fitDistricts,
@@ -75,15 +81,13 @@ export function RadarMap({
     tileUrl,
     offlineMap,
   });
-  useRadarMapZoomLimit({ map: runtime.map, enabled: limitOverviewZoom, ready: runtime.ready });
-  useRadarMapPanLimit({ map: runtime.map, enabled: limitOverviewZoom, ready: runtime.ready });
 
   const showSatelliteChoice = online && providerState !== "failed" && choice.mode === "satellite";
   return (
-    <div className={`map-frame dashboard-map-frame ${onPick ? "dashboard-map-frame--picker" : ""} ${className ?? ""}`}>
+    <>
       <div
         ref={container}
-        className={`map-canvas dashboard-map-canvas ${onPick ? "map-picker" : ""}`}
+        className={onPick ? `map-canvas dashboard-map-canvas ${tw("map-picker")}` : "map-canvas dashboard-map-canvas"}
         aria-label="Peta kecamatan Karawang"
       />
       {mapTilerKey && !runtime.mapIssue && (
@@ -110,6 +114,26 @@ export function RadarMap({
           aria-label="MapTiler"
         />
       )}
+      {(runtime.ready || runtime.mapIssue) && (
+        <RadarPointControls
+          points={points}
+          pickedIds={pickedIds}
+          demo={demoPoints}
+          wind={wind}
+          onClose={() => setPickedIds([])}
+          onSelect={(point) => {
+            setPickedIds([point.id]);
+            runtime.popup.current?.popup.remove();
+            const ring = radarPointExtent(point);
+            const latitudes = ring.map(([, lat]) => lat);
+            const longitudes = ring.map(([lng]) => lng);
+            runtime.map.current?.fitBounds(
+              [Math.min(...longitudes), Math.min(...latitudes), Math.max(...longitudes), Math.max(...latitudes)],
+              { padding: 40, maxZoom: 15, animate: false },
+            );
+          }}
+        />
+      )}
       {runtime.mapIssue ? (
         <p className="dashboard-map-note" role="status">
           Peta memerlukan WebGL. Gunakan daftar temuan atau isi koordinat secara manual.
@@ -134,6 +158,6 @@ export function RadarMap({
           </p>
         )
       )}
-    </div>
+    </>
   );
 }

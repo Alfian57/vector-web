@@ -38,6 +38,9 @@ export async function submitReport(
     latitude,
     observedAt = new Date(Date.now() - 5000).toISOString(),
     finding = "blast",
+    crop,
+    surveyId,
+    plotId,
     notes = "Gejala daun",
     photo,
     mimeType = "image/jpeg",
@@ -48,6 +51,9 @@ export async function submitReport(
     latitude: number;
     observedAt?: string;
     finding?: string;
+    crop?: string;
+    surveyId?: string;
+    plotId?: string;
     notes?: string;
     photo?: Buffer;
     mimeType?: string;
@@ -56,7 +62,7 @@ export async function submitReport(
 ) {
   const bytes = photo ?? (await makeJpeg());
   const form = new FormData();
-  form.set("report", JSON.stringify({ id, longitude, latitude, observedAt, finding, notes }));
+  form.set("report", JSON.stringify({ id, longitude, latitude, observedAt, finding, notes, crop, surveyId, plotId }));
   form.set("photo", new Blob([new Uint8Array(bytes)], { type: mimeType }), "daun.jpg");
   const headers: Record<string, string> = {};
   if (!omitOwnerHeader) headers["x-vektor-account"] = ownerId;

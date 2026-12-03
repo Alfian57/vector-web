@@ -1,11 +1,14 @@
 import Dexie, { type EntityTable } from "dexie";
+import type { FarmerSurvey } from "../surveys";
 import {
   normalizeFinding,
+  reportIdConflictMessage,
   type Account,
   type AiPrediction,
   type Crop,
   type Finding,
   type MapPackage,
+  type RadarPoint,
   type RadarSnapshot,
   type ReportInput,
   type Weather,
@@ -19,18 +22,33 @@ export type QueuedReport = {
   aiPrediction?: AiPrediction;
   aiProof?: string;
   error?: string;
+  idConflict?: boolean;
+  surveyRejected?: boolean;
   claimedUntil?: number;
+  claimToken?: string;
 };
+
+export function hasReportIdConflict(item?: QueuedReport) {
+  return item?.idConflict === true || item?.error === reportIdConflictMessage;
+}
+
 export type OfflineMap = Omit<MapPackage, "mapTilerKey"> & { key: "karawang"; file: Blob };
-export type PublicSnapshot = { key: "radar"; radar: RadarSnapshot; weather: Weather | null };
-type DeviceAccount = { key: "account"; account: Account };
+export type PublicSnapshot = {
+  key: "radar";
+  radar: RadarSnapshot;
+  demoPoints?: RadarPoint[];
+  weather: Weather | null;
+};
+type DeviceAccount = { key: "account"; account: Account; signOutMarker?: string | null };
 type SentReport = { id: string; ownerId: string; reportId: string; sentAt: string };
+type DeviceSurvey = { key: string; ownerId: string; survey: FarmerSurvey };
 type OfflineDb = Dexie & {
   queue: EntityTable<QueuedReport, "id">;
   maps: EntityTable<OfflineMap, "key">;
   accounts: EntityTable<DeviceAccount, "key">;
   snapshots: EntityTable<PublicSnapshot, "key">;
   sent: EntityTable<SentReport, "id">;
+  surveys: EntityTable<DeviceSurvey, "key">;
 };
 
 let storage: OfflineDb | undefined;
@@ -65,6 +83,7 @@ export function offlineDb() {
             }
           });
       });
+    storage.version(3).stores({ surveys: "key, ownerId" });
   }
   return storage;
 }

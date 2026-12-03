@@ -25,7 +25,7 @@ export function OfficerReportDetail({ report, correcting }: { report: Report; co
   const lastAnnouncedNotice = useRef<string | null>(null);
   const query = new URLSearchParams(search.toString());
   const queueQuery = reportQueueQuery(reportQueueFilters(search));
-  for (const key of ["status", "crop", "finding", "page"]) query.delete(key);
+  for (const key of ["status", "crop", "finding", "page", "sort"]) query.delete(key);
   queueQuery.forEach((value, key) => query.set(key, value));
   const back = withReportQuery(officerReportsPath, query);
   const detail = withReportQuery(officerReportPath(report.id), query);
@@ -60,7 +60,7 @@ export function OfficerReportDetail({ report, correcting }: { report: Report; co
       <div className="dashboard-review-grid">
         <section className={tw("panel")}>
           <ReviewPanel
-            key={`${report.id}-${report.reviewRevision}-${correcting}`}
+            key={`${report.id}-${report.reviewRevision}-${report.evidenceRevision}-${report.openClarificationId}-${correcting}`}
             report={report}
             correcting={correcting}
             correctionHref={withReportQuery(officerReportCorrectPath(report.id), query)}

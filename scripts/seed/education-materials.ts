@@ -33,9 +33,10 @@ type SeedMaterial = {
   summary: string;
   thumbnail: string;
   content: JSONContent;
+  status?: "draft";
 };
 
-export const educationArticles = [
+export const educationArticles: readonly SeedMaterial[] = [
   {
     id: demoId(301),
     slug: "mulai-mengamati-gejala-padi",
@@ -262,7 +263,7 @@ export const educationArticles = [
         heading("Angka confidence bukan kepastian diagnosis"),
         paragraph(
           text(
-            "Confidence menunjukkan keluaran model, bukan jaminan penyebab gangguan sudah benar. Nilainya belum dikalibrasi. Model juga belum memastikan foto berada dalam kelas yang didukung atau menolak semua foto buram dan objek lain; karena itu, hasilnya perlu dibaca bersama kondisi lahan.",
+            "Confidence menunjukkan keluaran model, bukan jaminan penyebab gangguan sudah benar. Nilainya belum dikalibrasi. Filter membantu menolak foto yang tidak sesuai, tetapi belum memastikan foto berada dalam kelas yang didukung atau menolak semua foto buram dan objek lain; karena itu, hasilnya perlu dibaca bersama kondisi lahan.",
           ),
         ),
         heading("PPL menentukan hasil verifikasi laporan"),
@@ -279,4 +280,23 @@ export const educationArticles = [
       ],
     },
   },
-] satisfies SeedMaterial[];
+  {
+    id: demoId(560),
+    slug: "demo-membaca-zona-pantau",
+    category: "Pengamatan lahan",
+    title: "Demo · Panduan membaca zona pantau",
+    summary: "Draf panduan untuk menindaklanjuti temuan menggunakan peta Radar.",
+    thumbnail: "field-observation",
+    status: "draft",
+    content: {
+      type: "doc",
+      content: [
+        paragraph(
+          text(
+            "Pilih titik terverifikasi dan baca tingkat keparahannya. Lingkaran pada peta menunjukkan jarak pantau yang disarankan untuk demonstrasi.",
+          ),
+        ),
+      ],
+    },
+  },
+];

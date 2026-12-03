@@ -24,7 +24,7 @@ export async function ProtectedProfile() {
 
   const [profile] = await Promise.all([getAccountProfile(account), recordPageView(account, profilePath)]);
   return (
-    <ProfileWorkspace account={account}>
+    <ProfileWorkspace key={account.id} account={account}>
       <header className="dashboard-profile-heading">
         <div>
           <h1 className={tw(styles.headingTitle)}>Profil akun</h1>
@@ -35,7 +35,7 @@ export async function ProtectedProfile() {
           Kembali ke dashboard
         </Link>
       </header>
-      <ProfileForm initial={profile} />
+      <ProfileForm ownerId={account.id} initial={profile} />
     </ProfileWorkspace>
   );
 }

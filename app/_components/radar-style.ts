@@ -1,5 +1,6 @@
 import type { StyleSpecification } from "maplibre-gl";
 import { districtPath, type DistrictSummary } from "@/lib/domain";
+import { radarPointColor, radarPointLayer, radarPointFeatures, radarPointsSource } from "./radar-points";
 
 export const radarPalette = {
   cluster: "#9f3c2f",
@@ -35,6 +36,7 @@ export function withRadarLayers(style: StyleSpecification, satellite = false): S
       ...style.sources,
       [districtsSource]: { type: "geojson", data: districtPath, promoteId: "id" },
       [pinSource]: { type: "geojson", data: { type: "FeatureCollection", features: [] } },
+      [radarPointsSource]: { type: "geojson", data: radarPointFeatures([]) },
     },
     layers: [
       ...style.layers,
@@ -104,6 +106,39 @@ export function withRadarLayers(style: StyleSpecification, satellite = false): S
           "text-color": satellite ? "#f2f4ed" : "#26362c",
           "text-halo-color": satellite ? "#26362c" : "#f2f4ed",
           "text-halo-width": satellite ? 1.6 : 1.25,
+        },
+      },
+      {
+        id: "vektor-radar-radius-fill",
+        type: "fill",
+        source: radarPointsSource,
+        filter: ["==", ["geometry-type"], "Polygon"],
+        paint: { "fill-color": "#f46d52", "fill-opacity": 0.16 },
+      },
+      {
+        id: "vektor-radar-radius-halo",
+        type: "line",
+        source: radarPointsSource,
+        filter: ["==", ["geometry-type"], "Polygon"],
+        paint: { "line-color": "#fff6e9", "line-width": 3, "line-opacity": 0.9 },
+      },
+      {
+        id: "vektor-radar-radius-line",
+        type: "line",
+        source: radarPointsSource,
+        filter: ["==", ["geometry-type"], "Polygon"],
+        paint: { "line-color": radarPointColor, "line-width": 1.4 },
+      },
+      {
+        id: radarPointLayer,
+        type: "circle",
+        source: radarPointsSource,
+        filter: ["==", ["geometry-type"], "Point"],
+        paint: {
+          "circle-color": radarPointColor,
+          "circle-radius": ["interpolate", ["linear"], ["zoom"], 8, 3, 12, 5, 15, 6],
+          "circle-stroke-color": "#fff",
+          "circle-stroke-width": 1.5,
         },
       },
       {

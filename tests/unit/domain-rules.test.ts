@@ -18,7 +18,6 @@ import {
   profilePath,
   radarPath,
   radarScreen,
-  radarReportEditPath,
   officerReportPath,
   adminArticleEditPath,
   radarSectionPath,
@@ -158,16 +157,25 @@ describe("domain boundaries and validation", () => {
   });
 
   test("resolves safe radar routes and rejects external return paths", () => {
-    expect(radarScreen("/radar/alerts")).toEqual({ section: "alerts" });
-    expect(radarSectionPath("alerts")).toBe("/radar/alerts");
-    expect(dashboardReturnPath("/radar/alerts", "farmer")).toBe("/radar/alerts");
-    expect(dashboardReturnPath("/radar/alerts", "officer")).toBeUndefined();
-    expect(dashboardReturnPath("/radar/alerts", "admin")).toBeUndefined();
+    expect(radarScreen("/radar/alerts")).toBeUndefined();
     expect(radarScreen("/radar/unknown")).toBeUndefined();
-    expect(radarScreen(radarReportEditPath(sampleId))).toEqual({ section: "edit", id: sampleId });
+    const oldEditPath = `/radar/reports/${sampleId}/edit`;
+    const editDialogPath = `/radar/reports?dialog=edit&reportId=${sampleId}`;
+    expect(radarScreen(oldEditPath)).toBeUndefined();
+    expect(dashboardReturnPath(oldEditPath, "farmer")).toBe(editDialogPath);
+    expect(dashboardReturnPath(editDialogPath, "farmer")).toBe(editDialogPath);
+    expect(dashboardReturnPath(oldEditPath, "officer")).toBeUndefined();
     expect(radarSectionPath("radar")).toBe("/radar");
     expect(radarSectionPath("reports")).toBe("/radar/reports");
     expect(signInFor("/radar/reports")).toBe("/masuk?next=%2Fradar%2Freports");
+    expect(dashboardReturnPath("/radar/reports?dialog=create&plot=field-1", "farmer")).toBe(
+      "/radar/reports?dialog=create&plot=field-1",
+    );
+    expect(dashboardReturnPath("/radar/reports?plot=field-1#buat-laporan", "farmer")).toBe(
+      "/radar/reports?plot=field-1&dialog=create",
+    );
+    expect(dashboardReturnPath("/radar/reports#buat-laporan", "officer")).toBeUndefined();
+    expect(dashboardReturnPath("/radar/reports#antrean-perangkat", "farmer")).toBe("/radar/reports?dialog=queue");
     expect(dashboardReturnPath(officerPath)).toBe(officerPath);
     expect(dashboardReturnPath(radarPath)).toBe(radarPath);
     expect(dashboardReturnPath(profilePath)).toBe(profilePath);
@@ -185,6 +193,8 @@ describe("domain boundaries and validation", () => {
       "/ppl/reports/../../api/session",
       "/radar/%2F%2Fevil.example",
       "/radar/reports/garbage/edit",
+      "/radar/plots#buat-laporan",
+      "/radar/reports#https://evil.example/",
     ])
       expect(dashboardReturnPath(invalid)).toBeUndefined();
     expect(dashboardReturnPath("https://evil.example/")).toBeUndefined();

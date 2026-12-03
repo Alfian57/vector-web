@@ -2,11 +2,10 @@
 
 import { Dialog } from "@base-ui/react/dialog";
 import { ListTodo, RefreshCw, X } from "lucide-react";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useRef, type RefObject } from "react";
 import { useSearchParams } from "next/navigation";
 import { cropLabels, findings, formatDate } from "@/lib/domain";
 import { dashboardPageSize } from "@/lib/pagination";
-import { radarReportEditPath } from "@/lib/routes";
 import { tw } from "@/lib/tw";
 import { ActionIcon } from "./action-icon";
 import { DashboardConfirmation } from "./dashboard-confirmation";
@@ -34,6 +33,10 @@ type QueueWorkspace = Pick<
 >;
 
 export function ReportQueueDialog({
+  open,
+  onOpenChange,
+  onEdit,
+  trigger,
   online,
   queue,
   queueReady,
@@ -47,12 +50,15 @@ export function ReportQueueDialog({
   discardReport,
   cancelDiscard,
   confirmDiscard,
-}: QueueWorkspace) {
+}: QueueWorkspace & {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onEdit: (id: string) => void;
+  trigger: RefObject<HTMLButtonElement | null>;
+}) {
   const search = useSearchParams();
-  const [open, setOpen] = useState(false);
   const rawPage = search.get("queuePage");
   const page = parsePageIndex(rawPage);
-  const trigger = useRef<HTMLButtonElement>(null);
   const close = useRef<HTMLButtonElement>(null);
   const totalPages = Math.ceil(queue.length / dashboardPageSize);
 
@@ -64,32 +70,8 @@ export function ReportQueueDialog({
     );
   }, [page, queueReady, rawPage, totalPages]);
 
-  const openFromHash = useEffectEvent(() => {
-    if (window.location.hash === "#antrean-perangkat") setOpen(true);
-  });
-
-  useEffect(() => {
-    let mounted = true;
-    function onHashChange() {
-      openFromHash();
-    }
-    queueMicrotask(() => {
-      if (mounted) openFromHash();
-    });
-    window.addEventListener("hashchange", onHashChange);
-    return () => {
-      mounted = false;
-      window.removeEventListener("hashchange", onHashChange);
-    };
-  }, []);
-
   return (
-    <Dialog.Root
-      open={open}
-      onOpenChange={(nextOpen) => {
-        setOpen(nextOpen);
-      }}
-    >
+    <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Trigger
         ref={trigger}
         id="antrean-perangkat"
@@ -105,7 +87,9 @@ export function ReportQueueDialog({
           <Dialog.Popup
             className="dashboard-theme dashboard-dialog dashboard-queue-dialog"
             initialFocus={close}
-            finalFocus={trigger}
+            finalFocus={() =>
+              new URLSearchParams(window.location.search).get("dialog") === "edit" ? false : trigger.current
+            }
           >
             <header className="dashboard-queue-heading">
               <div>
@@ -130,7 +114,7 @@ export function ReportQueueDialog({
                 </Dialog.Close>
               </div>
             </header>
-            <div className="dashboard-queue-body">
+            <div className="dialog-scroll dashboard-queue-body">
               {!online && queue.length > 0 && (
                 <DashboardState
                   compact
@@ -150,12 +134,12 @@ export function ReportQueueDialog({
                         </td>
                         <td>{formatDate(item.report.observedAt)} WIB</td>
                         <td className={tw(item.error ? "error-text" : undefined)}>
-                          {item.error ?? "Menunggu sinkronisasi"}
+                          {item.error ?? <span className={tw("tag tag-pending")}>Menunggu sinkronisasi</span>}
                         </td>
                         <td>
                           {item.error && (
                             <div className="dashboard-action-group">
-                              <ActionIcon href={radarReportEditPath(item.id)} label="Perbaiki laporan" icon="pencil" />
+                              <ActionIcon onClick={() => onEdit(item.id)} label="Perbaiki laporan" icon="pencil" />
                               <ActionIcon onClick={() => discardReport(item.id)} label="Hapus laporan" icon="trash" />
                             </div>
                           )}

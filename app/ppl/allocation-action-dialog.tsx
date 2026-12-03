@@ -78,6 +78,7 @@ export function AllocationActionDialog({
     >
       {dialog === "allocation-edit" && edit ? (
         <AidEditForm
+          key={`${edit.target}:${allocation.id}`}
           allocation={allocation}
           edit={edit}
           onCancel={onClose}
@@ -91,6 +92,7 @@ export function AllocationActionDialog({
         />
       ) : edit && (dialog === "delivery-edit" || dialog === "delivery-cancel") ? (
         <AidEditForm
+          key={`${dialog}:${delivery?.id}`}
           allocation={allocation}
           edit={edit}
           onCancel={onClose}

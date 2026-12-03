@@ -8,7 +8,8 @@ import { createWhatsAppAccount, districtOffsetPoint, TestSession } from "./helpe
 type TestAccount = { id: string };
 
 async function encodedImage(format: "jpeg" | "png" | "webp", background = { r: 54, g: 120, b: 50 }) {
-  return sharp({ create: { width: 384, height: 320, channels: 3, background } })
+  return sharp("public/education/thumbnails/chili-observation.webp")
+    .modulate({ brightness: 0.95 + background.r / 1000 })
     [format]()
     .toBuffer();
 }
@@ -88,6 +89,17 @@ describe("plant AI API and report proof", () => {
     const json = await farmer.postJson("/api/ai/predict", { file: "not multipart" });
     expect(json.status).toBe(422);
   });
+
+  test("rejects a flat image without a prediction or proof", async () => {
+    const flat = await sharp({ create: { width: 384, height: 320, channels: 3, background: "#328030" } })
+      .jpeg()
+      .toBuffer();
+    const response = await predict(farmer, flat);
+    expect(response.status).toBe(422);
+    const body = await response.json();
+    expect(body.message).toContain("tidak terdeteksi");
+    expect(body.proof).toBeUndefined();
+  }, 60_000);
 
   test("runs JPEG, PNG, and WebP through ONNX and returns an ordered, versioned prediction with proof", async () => {
     for (const format of ["jpeg", "png", "webp"] as const) {
