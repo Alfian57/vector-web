@@ -1,0 +1,214 @@
+.stepper {
+  display: grid;
+  grid-template-columns: auto minmax(16px, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 11px clamp(15px, 3vw, 24px);
+  list-style: none;
+  border-bottom: 1px solid var(--line);
+  background: var(--dashboard-soft);
+}
+
+.stepItem {
+  min-width: 0;
+}
+
+.stepButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 3px 6px 3px 3px;
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 620;
+  transition: color 120ms ease, background-color 120ms ease;
+}
+
+.stepButton:not(:disabled):hover {
+  color: var(--forest);
+  background: rgb(29 57 34 / 6%);
+}
+
+.stepButton:disabled {
+  cursor: not-allowed;
+  opacity: 0.62;
+}
+
+.stepButton[data-state="active"] {
+  color: var(--forest);
+  font-weight: 700;
+}
+
+.stepButton[data-state="done"] {
+  color: var(--forest);
+}
+
+.stepBadge {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  flex: none;
+  place-items: center;
+  border: 1.5px solid #b5c3b1;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.74rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.stepButton[data-state="active"] .stepBadge,
+.stepButton[data-state="done"] .stepBadge {
+  border-color: var(--forest);
+  background: var(--forest);
+  color: #fff;
+}
+
+.stepConnector {
+  height: 1.5px;
+  border-radius: 999px;
+  background: var(--line);
+}
+
+.stepConnector[data-done="true"] {
+  background: var(--forest);
+}
+
+.scanStage {
+  display: grid;
+  gap: 14px;
+}
+
+.dropzoneSpacious {
+  min-height: clamp(210px, 32dvh, 276px);
+  gap: 10px;
+  padding: 24px 18px;
+}
+
+.dropzoneCompact {
+  min-height: 92px;
+  gap: 6px;
+  padding: 12px 14px;
+}
+
+.previewFrame {
+  display: grid;
+  place-items: center;
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--dashboard-soft);
+}
+
+.previewImage {
+  display: block;
+  max-height: 248px;
+  max-width: 100%;
+  border-radius: 7px;
+  object-fit: contain;
+}
+
+.scanSummary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 13px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--dashboard-soft);
+}
+
+.summaryThumb {
+  width: 56px;
+  height: 56px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  object-fit: cover;
+  background: var(--surface);
+}
+
+.summaryText {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.summaryText strong {
+  color: var(--forest);
+  font-size: 0.88rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.summaryText p {
+  color: var(--muted);
+  font-size: 0.78rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.summaryActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.summaryActions button {
+  min-height: 36px;
+  padding: 6px 11px;
+  font-size: 0.79rem;
+}
+
+.stepFooter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  margin-top: 4px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.stepHint {
+  flex: 1 1 14rem;
+  color: var(--muted);
+  font-size: 0.79rem;
+  line-height: 1.45;
+}
+
+.stepActionPrimary {
+  margin-left: auto;
+}
+
+@media (max-width: 540px) {
+  .scanSummary {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .summaryActions {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
+
+  .stepFooter {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .stepActionPrimary {
+    margin-left: 0;
+  }
+
+  .stepFooter > button {
+    width: 100%;
+  }
+}

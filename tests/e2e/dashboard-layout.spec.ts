@@ -109,6 +109,12 @@ test("Radar keeps its dashboard shell while loading and fits filters and cluster
     ]);
     expect(Math.abs(alignment[0] - alignment[1])).toBeLessThanOrEqual(1);
     expect(alignment[2]).not.toBe("0px");
+    await expect(brand).not.toContainText("Radar hama tanaman");
+    await expect(brand.locator("a > span:first-child")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(page.locator('.dashboard-nav a[aria-current="page"]')).toHaveCSS(
+      "background-color",
+      "rgb(238, 246, 212)",
+    );
 
     for (const width of [1600, 1050, 390]) {
       await page.setViewportSize({ width, height: 980 });

@@ -31,7 +31,7 @@ export function DashboardShell({
       </a>
       <aside className="dashboard-rail">
         <div className="dashboard-brand">
-          <Brand />
+          <Brand subtitle={null} />
         </div>
         {navigation}
         <div className="dashboard-rail-links">{links}</div>

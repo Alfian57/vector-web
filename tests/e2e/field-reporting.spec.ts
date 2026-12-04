@@ -41,6 +41,7 @@ test("mobile offline reporting, private photos, live review and area alerts", as
     await expect(hero.locator("video")).toBeInViewport();
     await expect(title).toBeInViewport();
     await expect(hero.getByRole("link", { name: "Buka Radar" })).toHaveCount(0);
+    await expect(hero.getByRole("link", { name: "Pindai Tanaman" })).toHaveCount(0);
     await hero.getByRole("link", { name: "Gulir ke pengantar VECTOR" }).click();
     await expect(mobilePage.getByRole("heading", { name: "Dari laporan petani ke peta bersama." })).toBeInViewport();
     await mobilePage.locator("[data-hero]").evaluate((hero) => {
@@ -54,9 +55,9 @@ test("mobile offline reporting, private photos, live review and area alerts", as
     await expect
       .poll(() => hero.locator("video").evaluate((video) => video instanceof HTMLVideoElement && video.paused))
       .toBe(true);
-    const radarLink = mobilePage.getByRole("banner").getByRole("link", { name: "Buka Radar" });
-    await expect(radarLink).toBeInViewport();
-    await expect(radarLink).toHaveAttribute("href", "/radar");
+    const scanLink = mobilePage.getByRole("banner").getByRole("link", { name: "Pindai Tanaman" });
+    await expect(scanLink).toBeInViewport();
+    await expect(scanLink).toHaveAttribute("href", "/radar/reports?dialog=create");
     await mobilePage.getByRole("button", { name: "Buka menu", exact: true }).click();
     await mobilePage.getByRole("link", { name: "Masuk", exact: true }).click();
     await expect(mobilePage.getByLabel("Nomor WhatsApp atau email")).toHaveAttribute(
@@ -139,7 +140,9 @@ test("mobile offline reporting, private photos, live review and area alerts", as
     const suggestion = reportDialog.getByRole("region", { name: "Saran AI" });
     await expect(suggestion.getByRole("heading", { name: "Blas daun" })).toBeVisible();
     await expect(suggestion.getByText("Padi", { exact: true })).toBeVisible();
+    await reportDialog.getByRole("button", { name: "Lanjut buat laporan" }).click();
     await expect(mobilePage.getByLabel("Dugaan temuan")).toHaveValue("disease_leaf_blast");
+    await reportDialog.getByRole("button", { name: "Ganti foto" }).click();
     analysisAvailable = false;
     await reportDialog.locator('input[type="file"]').first().setInputFiles({
       name: "daun.jpg",
@@ -148,6 +151,7 @@ test("mobile offline reporting, private photos, live review and area alerts", as
     });
     await expect(mobilePage.getByText("AI sementara tidak tersedia.", { exact: true })).toBeVisible();
     await expect(suggestion).toBeHidden();
+    await reportDialog.getByRole("button", { name: "Lanjut buat laporan" }).click();
     await expect(mobilePage.getByLabel("Dugaan temuan")).toHaveValue("unknown");
     await expect(mobilePage.getByRole("button", { name: "Simpan laporan" })).toBeEnabled();
     await mobilePage.unroute(analysisRoute);
@@ -198,12 +202,8 @@ test("mobile offline reporting, private photos, live review and area alerts", as
       .getByRole("link", { name: "Laporan", exact: true })
       .click();
     await mobilePage.getByRole("button", { name: "Buat laporan" }).click();
-    await expect(mobilePage.getByText("Catatan gejala (opsional)")).toBeVisible();
-    await expect(mobilePage.getByLabel("Lintang")).toHaveAttribute("placeholder", "Contoh: -6.33755");
-    await expect(mobilePage.getByLabel("Waktu pengamatan")).toHaveAccessibleDescription(
-      "Pilih tanggal dan jam saat temuan diamati.",
-    );
     const offlineReportDialog = mobilePage.getByRole("dialog", { name: "Buat laporan" });
+    await expect(mobilePage.getByText("Catatan gejala (opsional)")).toHaveCount(0);
     await expect(offlineReportDialog.getByRole("button", { name: "Pilih foto daun" })).toHaveAccessibleDescription(
       /Seret foto daun ke area ini, pilih dari galeri, atau gunakan kamera\./,
     );
@@ -213,6 +213,12 @@ test("mobile offline reporting, private photos, live review and area alerts", as
       buffer: photo,
     });
     await expect(mobilePage.getByText("Analisis AI tersedia saat perangkat tersambung ke internet.")).toBeVisible();
+    await offlineReportDialog.getByRole("button", { name: "Lanjut buat laporan" }).click();
+    await expect(mobilePage.getByText("Catatan gejala (opsional)")).toBeVisible();
+    await expect(mobilePage.getByLabel("Lintang")).toHaveAttribute("placeholder", "Contoh: -6.33755");
+    await expect(mobilePage.getByLabel("Waktu pengamatan")).toHaveAccessibleDescription(
+      "Pilih tanggal dan jam saat temuan diamati.",
+    );
     await expect(mobilePage.getByLabel("Dugaan temuan")).toBeEnabled();
     await mobilePage.evaluate(() => {
       Object.defineProperty(navigator.geolocation, "getCurrentPosition", {
