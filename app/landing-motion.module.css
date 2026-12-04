@@ -159,6 +159,7 @@
   padding: 7px 16px;
   gap: 7px;
   font-size: 0.8rem;
+  white-space: nowrap;
 }
 
 .navCta svg {

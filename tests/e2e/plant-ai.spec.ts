@@ -52,15 +52,21 @@ test("automatically applies AI to each valid photo and keeps the previous result
     let photoPrediction = prediction;
     await page.route("**/api/ai/predict", (route) => route.fulfill({ json: photoPrediction }));
     await openReportForm(page);
+    const continueButton = page.getByRole("button", { name: "Lanjut buat laporan" });
+    await expect(continueButton).toBeDisabled();
+    await expect(page.locator('select[name="crop"]')).toHaveCount(0);
     await uploadPhoto(page, 200);
     const suggestion = page.getByRole("region", { name: "Saran AI" });
     await expect(suggestion).toBeVisible();
     await expect(suggestion.getByRole("listitem").filter({ hasText: "Trips" })).toContainText("13%");
     await expect(suggestion.getByText("62%", { exact: true })).toBeVisible();
+    await expect(continueButton).toBeEnabled();
+    await continueButton.click();
     await expect(page.locator('select[name="crop"]')).toHaveValue("chili");
     await expect(page.locator('select[name="finding"]')).toHaveValue("disease_anthracnose");
     await expect(page.getByRole("button", { name: "Gunakan saran AI" })).toBeHidden();
 
+    await page.getByRole("button", { name: "Ganti foto" }).click();
     await page
       .locator('input[type="file"]')
       .first()
@@ -70,11 +76,10 @@ test("automatically applies AI to each valid photo and keeps the previous result
         buffer: Buffer.from("bukan data foto"),
       });
     await expect(page.getByText(/Foto tidak terbaca/)).toBeVisible();
-    await expect(page.getByRole("button", { name: "Simpan laporan" })).toBeDisabled();
+    await expect(continueButton).toBeDisabled();
     await expect(suggestion).toBeVisible();
-    await expect(page.locator('select[name="finding"]')).toHaveValue("disease_anthracnose");
     await page.getByRole("button", { name: "Gunakan foto sebelumnya" }).click();
-    await expect(page.getByRole("button", { name: "Simpan laporan" })).toBeEnabled();
+    await expect(continueButton).toBeEnabled();
 
     const riceCondition = { label: "disease_leaf_blast", category: "disease", confidence: 0.91 };
     photoPrediction = {
@@ -87,6 +92,7 @@ test("automatically applies AI to each valid photo and keeps the previous result
     await uploadPhoto(page, 200, "camera");
     await expect(suggestion.getByRole("heading", { name: "Blas daun" })).toBeVisible();
     await expect(suggestion.getByText("Padi", { exact: true })).toBeVisible();
+    await continueButton.click();
     await expect(page.locator('select[name="crop"]')).toHaveValue("rice");
     await expect(page.locator('select[name="finding"]')).toHaveValue("disease_leaf_blast");
   } finally {
@@ -112,6 +118,7 @@ test("keeps manual selections made while AI is analyzing and lets the farmer app
     await openReportForm(page);
     await selectPhoto(page, "gallery");
     await expect(page.getByText("Menganalisis foto dengan AI…")).toBeVisible({ timeout: 20_000 });
+    await page.getByRole("button", { name: "Lanjut buat laporan" }).click();
     const save = page.getByRole("button", { name: "Simpan laporan", exact: true });
     await expect(save).toBeDisabled();
     const crop = page.locator('select[name="crop"]');
@@ -151,6 +158,7 @@ test("keeps manual reporting available when the AI service returns an error", as
     await openReportForm(page);
     await uploadPhoto(page, 503);
     await expect(page.getByText("AI sementara tidak tersedia.", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Lanjut buat laporan" }).click();
     await expect(page.getByRole("button", { name: "Simpan laporan" })).toBeEnabled();
     await expect(page.locator('select[name="crop"]')).toHaveValue("rice");
     await expect(page.locator('select[name="finding"]')).toHaveValue("unknown");
@@ -180,6 +188,7 @@ test("keeps manual reporting available for transparent images", async ({ browser
       .first()
       .setInputFiles({ name: "logo.png", mimeType: "image/png", buffer: png });
     await expect(page.getByText(/Gambar tidak terdeteksi sebagai tanaman/)).toBeVisible();
+    await page.getByRole("button", { name: "Lanjut buat laporan" }).click();
     await expect(page.getByRole("button", { name: "Simpan laporan" })).toBeEnabled();
     expect(requests).toBe(0);
   } finally {

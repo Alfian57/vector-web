@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { ArrowUpRight, Menu, X } from "lucide-react";
 import { useEffect, useId, useRef, useState, type MouseEvent } from "react";
-import { educationPath, radarPath } from "@/lib/routes";
+import { educationPath, radarCreateReportPath } from "@/lib/routes";
 import { Brand } from "./brand";
 import { landingSections } from "./landing-navigation";
 import { usePublicAccountLink } from "./use-public-account-link";
@@ -14,6 +14,7 @@ export function LandingHeader() {
   const menuId = useId();
   const menuButton = useRef<HTMLButtonElement>(null);
   const { href: accountHref, label: accountLabel } = usePublicAccountLink();
+  const scanPlantHref = radarCreateReportPath();
 
   useEffect(() => {
     if (!open) return;
@@ -71,16 +72,16 @@ export function LandingHeader() {
           <Link className={styles.navMobileLink} href={accountHref} prefetch={false} onClick={() => setOpen(false)}>
             {accountLabel}
           </Link>
-          <Link className={styles.navMobileLink} href={radarPath} prefetch={false} onClick={() => setOpen(false)}>
-            Buka Radar
+          <Link className={styles.navMobileLink} href={scanPlantHref} prefetch={false} onClick={() => setOpen(false)}>
+            Pindai Tanaman
           </Link>
         </nav>
         <div className={styles.navActions}>
           <Link className={styles.navLogin} href={accountHref} prefetch={false} onClick={() => setOpen(false)}>
             {accountLabel}
           </Link>
-          <Link className={styles.navCta} href={radarPath} prefetch={false} onClick={() => setOpen(false)}>
-            Buka Radar <ArrowUpRight size={17} aria-hidden="true" />
+          <Link className={styles.navCta} href={scanPlantHref} prefetch={false} onClick={() => setOpen(false)}>
+            Pindai Tanaman <ArrowUpRight size={17} aria-hidden="true" />
           </Link>
           <button
             ref={menuButton}

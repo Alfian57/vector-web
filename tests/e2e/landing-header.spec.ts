@@ -136,3 +136,25 @@ test("navbar section scrolling respects reduced motion", async ({ page }) => {
   expect(Math.abs(placement.top - placement.margin)).toBeLessThan(3);
   await expect(link).toHaveCSS("text-decoration-line", "none");
 });
+
+test("the landing navbar Pindai Tanaman CTA opens the report scan flow", async ({ page }) => {
+  await page.route("**/api/session", (route) => route.fulfill({ json: null }));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  const header = page.getByRole("banner");
+  const desktopCta = header.getByRole("link", { name: "Pindai Tanaman", exact: true });
+  await expect(desktopCta).toHaveAttribute("href", "/radar/reports?dialog=create");
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await header.getByRole("button", { name: "Buka menu", exact: true }).click();
+  const mobileMenuLink = page
+    .getByRole("navigation", { name: "Navigasi beranda" })
+    .getByRole("link", { name: "Pindai Tanaman", exact: true });
+  await expect(mobileMenuLink).toHaveAttribute("href", "/radar/reports?dialog=create");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+
+  await mobileMenuLink.click();
+  await expect(page).toHaveURL(
+    (url) => url.pathname === "/masuk" && url.searchParams.get("next") === "/radar/reports?dialog=create",
+  );
+});

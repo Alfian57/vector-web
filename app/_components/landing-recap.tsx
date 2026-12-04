@@ -24,6 +24,10 @@ export function LandingRecap() {
     stopOffscreen.observe(video);
     document.addEventListener("visibilitychange", stopWhenHidden);
     video.focus({ preventScroll: true });
+    void video.play().catch(() => {
+      video.muted = true;
+      void video.play().catch(() => {});
+    });
     return () => {
       stopOffscreen.disconnect();
       document.removeEventListener("visibilitychange", stopWhenHidden);
@@ -41,7 +45,6 @@ export function LandingRecap() {
             poster="/about-preview-radar.webp"
             controls
             autoPlay
-            muted
             playsInline
             className="size-full object-contain"
             onError={() => setFailed(true)}

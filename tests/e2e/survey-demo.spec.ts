@@ -35,7 +35,8 @@ test("demo farmer follows a warning, submits an offline survey observation, and 
     await field.getByRole("link", { name: "Laporkan hasil pengamatan", exact: true }).click();
     const report = field.getByRole("dialog", { name: "Buat laporan" });
     await expect(report.getByText("Tempuran · Jagung")).toBeVisible({ timeout: 20_000 });
-    await expect(report.getByLabel("Dugaan temuan")).toHaveValue("unknown");
+    await expect(report.getByRole("button", { name: "Pilih foto daun" })).toBeVisible();
+    await expect(report.getByLabel("Dugaan temuan")).toHaveCount(0);
     await report.getByRole("button", { name: "Tutup dialog" }).press("Enter");
     await expect(report).toBeHidden();
 

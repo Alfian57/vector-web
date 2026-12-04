@@ -31,14 +31,15 @@
 }
 
 .dashboard-theme .dashboard-button-primary {
-  border-color: var(--dashboard-citrus);
-  background: var(--dashboard-citrus);
-  color: var(--ink);
+  border-color: var(--dashboard-signal-border);
+  background: var(--dashboard-signal);
+  color: var(--dashboard-signal-ink);
 }
 
 .dashboard-theme .dashboard-button-primary:hover:not(:disabled) {
-  border-color: var(--dashboard-citrus-hover);
-  background: var(--dashboard-citrus-hover);
+  border-color: #b4cb64;
+  background: var(--dashboard-signal-hover);
+  color: var(--dashboard-signal-ink);
 }
 
 .dashboard-theme .dashboard-button-secondary {

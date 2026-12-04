@@ -129,6 +129,12 @@
   --dashboard-sage: #cbece8;
   --dashboard-peach: #ffe0cc;
   --dashboard-lime: #e1f395;
+  --dashboard-signal: #e2efac;
+  --dashboard-signal-hover: #d5e78f;
+  --dashboard-signal-border: #c5da7a;
+  --dashboard-signal-soft: #eef6d4;
+  --dashboard-signal-badge: #cde47e;
+  --dashboard-signal-ink: #142e21;
   --dashboard-butter: #fbefc9;
   --dashboard-warning: #75460e;
   --dashboard-warning-bg: #f7efda;
@@ -234,7 +240,7 @@
   height: 38px;
   flex: none;
   padding: 4px;
-  background: var(--dashboard-peach);
+  background: transparent;
   color: var(--forest);
   border-radius: 13px;
 }
@@ -307,14 +313,19 @@
 }
 
 .dashboard-nav a[aria-current="page"] {
-  background: var(--dashboard-peach);
-  color: var(--ink);
+  background: var(--dashboard-signal-soft);
+  color: var(--dashboard-signal-ink);
   font-weight: 700;
 }
 
+.dashboard-nav a[aria-current="page"]:hover {
+  background: var(--dashboard-signal);
+  color: var(--dashboard-signal-ink);
+}
+
 .dashboard-nav a[aria-current="page"] > svg {
-  background: var(--dashboard-citrus);
-  color: var(--dashboard-citrus-ink);
+  background: var(--dashboard-signal-badge);
+  color: var(--dashboard-signal-ink);
 }
 
 .dashboard-nav-mobile-label,
@@ -348,7 +359,7 @@
 }
 
 .dashboard-shell-loading-nav > .dashboard-shell-loading-nav-item:nth-of-type(2) {
-  background: var(--dashboard-peach);
+  background: var(--dashboard-signal-soft);
 }
 
 .dashboard-shell-loading-nav-item i:first-child {

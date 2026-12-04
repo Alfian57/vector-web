@@ -48,17 +48,32 @@ export function ReportCreateDialog({
         </button>
       }
       title={surveyId ? "Kirim hasil survei" : "Buat laporan"}
-      description="Catat temuan tanaman dan lokasi pengamatan dari lahan."
+      description={
+        surveyId
+          ? "Catat temuan tanaman dan lokasi pengamatan dari lahan."
+          : "Pindai foto daun terlebih dahulu, lalu lengkapi detail laporan."
+      }
     >
       {surveyId ? (
-        <SurveyReportForm key={surveyId} id={surveyId} ownerId={ownerId} online={online}
-          tiles={tiles} offlineMap={offlineMap} onSaved={saved} />
+        <SurveyReportForm
+          key={surveyId}
+          id={surveyId}
+          ownerId={ownerId}
+          online={online}
+          tiles={tiles}
+          offlineMap={offlineMap}
+          onSaved={saved}
+        />
       ) : (
-        <>
-          {alertId && <ClusterReportContext key={alertId} id={alertId} ownerId={ownerId} />}
-          <ReportForm key={formInstance} ownerId={ownerId} online={online} tiles={tiles}
-            offlineMap={offlineMap} onSaved={saved} />
-        </>
+        <ReportForm
+          key={formInstance}
+          ownerId={ownerId}
+          online={online}
+          tiles={tiles}
+          offlineMap={offlineMap}
+          context={alertId ? <ClusterReportContext key={alertId} id={alertId} ownerId={ownerId} /> : undefined}
+          onSaved={saved}
+        />
       )}
     </DashboardFormDialog>
   );

@@ -46,7 +46,6 @@ export function useReportForm({
   const lastManualClassification = useRef(classification);
   const manualRevision = useRef(0);
   const photoSelection = useRef(0);
-  const preview = useRef<HTMLImageElement>(null);
   const [coordinates, setCoordinates] = useState<Coordinates>(
     edit ? { longitude: String(edit.report.longitude), latitude: String(edit.report.latitude) } : blankCoordinates,
   );
@@ -60,13 +59,6 @@ export function useReportForm({
   const [aiIssue, setAiIssue] = useState("");
   const analysisRequest = useRef<AbortController>(null);
   const idConflict = hasReportIdConflict(edit);
-
-  useEffect(() => {
-    if (!photo || !preview.current) return;
-    const url = URL.createObjectURL(photo);
-    preview.current.src = url;
-    return () => URL.revokeObjectURL(url);
-  }, [photo]);
 
   useEffect(
     () => () => {
@@ -261,7 +253,6 @@ export function useReportForm({
     changeCrop,
     changeFinding,
     idConflict,
-    preview,
     coordinates,
     setCoordinates,
     issue,

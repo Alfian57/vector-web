@@ -1,24 +1,16 @@
 "use client";
 
-import { Camera, Save } from "lucide-react";
-import { useId, useRef } from "react";
-import {
-  conditionIdsByCrop,
-  cropIds,
-  cropLabels,
-  findings,
-  type Crop,
-  type Finding,
-  type MapPackage,
-} from "@/lib/domain";
+import { ArrowLeft, ArrowRight, Save } from "lucide-react";
+import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import type { MapPackage } from "@/lib/domain";
 import type { OfflineMap, QueuedReport } from "@/lib/pwa/storage";
 import type { FarmerSurvey } from "@/lib/surveys";
-import { FieldLabel } from "./field-label";
-import { ImageDropzone } from "./image-dropzone";
-import { LocationFields } from "./location-fields";
-import { ReportAnalysis } from "./report-analysis";
-import { useReportForm } from "./use-report-form";
 import { tw } from "@/lib/tw";
+import { FieldLabel } from "./field-label";
+import { ReportDetailsFields } from "./report-details-fields";
+import { ReportPhotoSection, ReportPhotoSummary, ReportStepBar, type ReportStep } from "./report-photo-step";
+import { useReportForm } from "./use-report-form";
+import styles from "./report-form.module.css";
 
 function localDate(value?: string) {
   const date = value ? new Date(value) : new Date();
@@ -32,6 +24,7 @@ export function ReportForm({
   offlineMap,
   edit,
   survey,
+  context,
   onSaved,
 }: {
   ownerId: string;
@@ -40,19 +33,25 @@ export function ReportForm({
   offlineMap?: OfflineMap;
   edit?: QueuedReport;
   survey?: FarmerSurvey;
+  context?: ReactNode;
   onSaved: () => void;
 }) {
-  const photoHint = useId();
-  const dateHint = useId();
   const issueId = useId();
+  const formRef = useRef<HTMLFormElement>(null);
   const photoTriggerButton = useRef<HTMLButtonElement>(null);
+  const scanStepButton = useRef<HTMLButtonElement>(null);
+  const detailsStepButton = useRef<HTMLButtonElement>(null);
+  const twoStep = !edit && !survey;
+  const [step, setStep] = useState<ReportStep>("scan");
+  const [observedAt, setObservedAt] = useState(() => localDate(edit?.report.observedAt));
+  const [notes, setNotes] = useState(edit?.report.notes ?? "");
+
   const {
     photo,
     classification: { crop, finding },
     changeCrop,
     changeFinding,
     idConflict,
-    preview,
     coordinates,
     setCoordinates,
     issue,
@@ -71,170 +70,184 @@ export function ReportForm({
 
   const photoIssue = issue?.field === "photo" ? issue : undefined;
   const dateIssue = issue?.field === "date" ? issue : undefined;
-  const canApplyAi = aiPrediction && (!survey || survey.crop === aiPrediction.crop.label) &&
-    (crop !== aiPrediction.crop.label || finding !== aiPrediction.condition.label);
+  const canApplyAi = Boolean(
+    aiPrediction &&
+      (!survey || survey.crop === aiPrediction.crop.label) &&
+      (crop !== aiPrediction.crop.label || finding !== aiPrediction.condition.label),
+  );
+  const canContinueToDetails = Boolean(photo) && !processing && !photoIssue;
+  const activeStep: ReportStep = twoStep ? step : "details";
+
+  function goToStep(next: ReportStep) {
+    if (!twoStep || (next === "details" && !canContinueToDetails)) return;
+    setStep(next);
+    formRef.current?.closest(".dialog-scroll")?.scrollTo({ top: 0, behavior: "instant" });
+    requestAnimationFrame(() => {
+      if (next === "details") detailsStepButton.current?.focus();
+      else scanStepButton.current?.focus();
+    });
+  }
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    if (twoStep && activeStep === "scan") {
+      event.preventDefault();
+      if (canContinueToDetails && !busy) goToStep("details");
+      return;
+    }
+    void submit(event);
+  }
+
+  const scanHint = !photo
+    ? "Pilih atau potret foto daun untuk mulai memindai."
+    : processing
+      ? "Memproses foto sebelum melanjutkan…"
+      : photoIssue
+        ? "Perbaiki foto atau gunakan foto sebelumnya untuk melanjutkan."
+        : aiBusy
+          ? "Menunggu saran AI, atau langsung lanjut untuk mengisi laporan."
+          : aiPrediction
+            ? "Hasil pindai siap. Lanjut jika ingin membuat laporan."
+            : "Foto siap. Anda dapat mengisi komoditas dan dugaan secara manual.";
 
   return (
-    <form className={tw("field-form")} onSubmit={submit}>
-      {idConflict && (
-        <p className={tw("field-hint")}>
-          ID draf ini sudah dipakai oleh laporan di server. Simpan draf ini sebagai laporan baru untuk mengirimnya secara terpisah.
-        </p>
+    <>
+      {twoStep && (
+        <ReportStepBar
+          activeStep={activeStep}
+          canContinue={canContinueToDetails}
+          disabled={busy}
+          scanButtonRef={scanStepButton}
+          detailsButtonRef={detailsStepButton}
+          onSelectStep={goToStep}
+        />
       )}
-      {edit?.surveyRejected && (
-        <p className={tw("field-hint")}>
-          {edit.error} Anda dapat menyimpan foto dan pengamatan ini sebagai laporan biasa.
-        </p>
-      )}
-      {survey && (
-        <label>
-          <FieldLabel required>Petak pengamatan</FieldLabel>
-          <select required value={plotId} onChange={(event) => setPlotId(event.currentTarget.value)}>
-            <option value="">Pilih petak di {survey.districtName}</option>
-            {survey.plots.map((plot) => <option key={plot.id} value={plot.id}>{plot.name}</option>)}
-          </select>
-        </label>
-      )}
-      <fieldset>
-        <legend>
-          <FieldLabel required>Foto daun</FieldLabel>
-          <span className={tw("sr-only")}> (wajib)</span>
-        </legend>
-        <p className={tw("field-hint")} id={photoHint}>
-          Seret foto daun ke area ini, pilih dari galeri, atau gunakan kamera.
-        </p>
-        <ImageDropzone
-          inputId={`report-photo-${photoHint}`}
-          inputLabel="Pilih foto daun"
-          accept="image/jpeg,image/png,image/webp,image/heic"
-          description="JPEG, PNG, WebP, atau HEIC · maksimal 20 MB"
-          describedBy={photoIssue ? `${photoHint} ${issueId}` : photoHint}
-          invalid={Boolean(photoIssue)}
-          disabled={busy || processing || aiBusy}
-          onFile={(file) => void choosePhoto(file)}
-          triggerButtonRef={photoTriggerButton}
-          className="dashboard-image-dropzone--report"
-        >
-          <label className={tw("secondary file-button dashboard-image-dropzone-camera")}>
-            <Camera size={16} aria-hidden="true" /> Ambil foto
-            <input
-              type="file"
-              aria-describedby={photoIssue ? `${photoHint} ${issueId}` : photoHint}
-              aria-invalid={photoIssue ? true : undefined}
-              accept="image/jpeg,image/png,image/webp,image/heic"
-              capture="environment"
-              disabled={busy || processing || aiBusy}
-              onChange={(event) => {
-                void choosePhoto(event.currentTarget.files?.[0]);
-                event.currentTarget.value = "";
-              }}
-            />
+      {context}
+      <form ref={formRef} className={tw("field-form")} onSubmit={handleSubmit}>
+        {idConflict && (
+          <p className={tw("field-hint")}>
+            ID draf ini sudah dipakai oleh laporan di server. Simpan draf ini sebagai laporan baru untuk mengirimnya secara terpisah.
+          </p>
+        )}
+        {edit?.surveyRejected && (
+          <p className={tw("field-hint")}>
+            {edit.error} Anda dapat menyimpan foto dan pengamatan ini sebagai laporan biasa.
+          </p>
+        )}
+        {survey && (
+          <label>
+            <FieldLabel required>Petak pengamatan</FieldLabel>
+            <select required value={plotId} onChange={(event) => setPlotId(event.currentTarget.value)}>
+              <option value="">Pilih petak di {survey.districtName}</option>
+              {survey.plots.map((plot) => (
+                <option key={plot.id} value={plot.id}>
+                  {plot.name}
+                </option>
+              ))}
+            </select>
           </label>
-        </ImageDropzone>
-        {photoIssue && (
+        )}
+
+        {(!twoStep || activeStep === "scan") && (
+          <div className={twoStep ? styles.scanStage : undefined}>
+            <ReportPhotoSection
+              photo={photo}
+              photoIssue={photoIssue}
+              issueId={issueId}
+              processing={processing}
+              busy={busy}
+              aiBusy={aiBusy}
+              aiPrediction={aiPrediction}
+              aiIssue={aiIssue}
+              canApplyAi={canApplyAi}
+              spacious={twoStep}
+              photoTriggerButton={photoTriggerButton}
+              onChoosePhoto={(file) => void choosePhoto(file)}
+              onKeepPreviousPhoto={keepPreviousPhoto}
+              onApplyAi={applyAiPrediction}
+            />
+            {twoStep && (
+              <div className={styles.stepFooter}>
+                <p className={styles.stepHint} role="status">
+                  {scanHint}
+                </p>
+                <button
+                  type="button"
+                  className={`${tw("primary")} ${styles.stepActionPrimary}`}
+                  disabled={!canContinueToDetails || busy}
+                  onClick={() => goToStep("details")}
+                >
+                  Lanjut buat laporan <ArrowRight size={17} aria-hidden="true" />
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {(!twoStep || activeStep === "details") && (
           <>
-            <p id={issueId} className={tw("error-text")} role="alert">
-              {photoIssue.message}
-            </p>
-            {photo && (
-              <button type="button" className={tw("secondary")} onClick={keepPreviousPhoto}>
-                Gunakan foto sebelumnya
+            {twoStep && photo && (
+              <ReportPhotoSummary
+                photo={photo}
+                aiBusy={aiBusy}
+                aiPrediction={aiPrediction}
+                aiIssue={aiIssue}
+                canApplyAi={canApplyAi}
+                disabled={busy || processing}
+                onApplyAi={applyAiPrediction}
+                onChangePhoto={() => goToStep("scan")}
+              />
+            )}
+            <ReportDetailsFields
+              observedAt={observedAt}
+              onObservedAtChange={setObservedAt}
+              crop={crop}
+              onCropChange={changeCrop}
+              finding={finding}
+              onFindingChange={changeFinding}
+              notes={notes}
+              onNotesChange={setNotes}
+              coordinates={coordinates}
+              onCoordinatesChange={setCoordinates}
+              tiles={tiles}
+              offlineMap={offlineMap}
+              survey={survey}
+              dateIssue={dateIssue}
+              locationIssue={issue?.field === "location" ? issue.message : undefined}
+              issueId={issueId}
+            />
+            {issue?.field === "form" && (
+              <p className={tw("error-text")} role="alert">
+                {issue.message}
+              </p>
+            )}
+            {twoStep ? (
+              <div className={styles.stepFooter}>
+                <button type="button" className={tw("secondary")} disabled={busy} onClick={() => goToStep("scan")}>
+                  <ArrowLeft size={16} aria-hidden="true" /> Kembali ke pindai
+                </button>
+                <button
+                  type="submit"
+                  className={`${tw("primary")} ${styles.stepActionPrimary}`}
+                  disabled={busy || processing || aiBusy || Boolean(photo && photoIssue)}
+                >
+                  <Save size={17} aria-hidden="true" /> {busy ? "Menyimpan…" : "Simpan laporan"}
+                </button>
+              </div>
+            ) : (
+              <button className={tw("primary")} disabled={busy || processing || aiBusy || Boolean(photo && photoIssue)}>
+                <Save size={17} aria-hidden="true" />{" "}
+                {busy
+                  ? "Menyimpan…"
+                  : edit?.surveyRejected
+                    ? "Simpan sebagai laporan biasa"
+                    : idConflict
+                      ? "Simpan sebagai laporan baru"
+                      : "Simpan laporan"}
               </button>
             )}
           </>
         )}
-        {processing && <p role="status">Memproses foto…</p>}
-        {photo && (
-          <>
-            {/* eslint-disable-next-line @next/next/no-img-element -- This preview comes from a local object URL. */}
-            <img className={tw("photo-preview")} ref={preview} alt="Pratinjau foto daun" />
-            <ReportAnalysis
-              prediction={aiPrediction}
-              pending={aiBusy}
-              issue={aiIssue}
-              onApply={canApplyAi ? applyAiPrediction : undefined}
-              disabled={busy || processing}
-            />
-          </>
-        )}
-      </fieldset>
-      <div className={tw("form-two")}>
-        <div>
-          <label>
-            <FieldLabel required>Waktu pengamatan</FieldLabel>
-            <input
-              type="datetime-local"
-              name="observedAt"
-              required
-              aria-describedby={dateIssue ? `${dateHint} ${issueId}` : dateHint}
-              aria-invalid={dateIssue ? true : undefined}
-              defaultValue={localDate(edit?.report.observedAt)}
-            />
-          </label>
-          <p className={tw("field-hint")} id={dateHint}>
-            Pilih tanggal dan jam saat temuan diamati.
-          </p>
-          {dateIssue && (
-            <p id={issueId} className={tw("error-text")} role="alert">
-              {dateIssue.message}
-            </p>
-          )}
-        </div>
-        <label>
-          <FieldLabel required>Komoditas</FieldLabel>
-          <select
-            name="crop"
-            value={crop}
-            disabled={Boolean(survey)}
-            onChange={(event) => changeCrop(event.currentTarget.value as Crop)}
-          >
-            {cropIds.map((value) => (
-              <option key={value} value={value}>
-                {cropLabels[value]}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-      <label>
-        <FieldLabel>Dugaan temuan</FieldLabel>
-        <select name="finding" value={finding} onChange={(event) => changeFinding(event.currentTarget.value as Finding)}>
-          <option value="unknown">Pilih dugaan temuan bila diketahui</option>
-          {conditionIdsByCrop[crop].map((value) => (
-            <option key={value} value={value}>
-              {survey && value === "healthy" ? "Tidak terlihat gejala" : findings[value]}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label>
-        <FieldLabel>Catatan gejala</FieldLabel>
-        <textarea
-          name="notes"
-          rows={3}
-          maxLength={600}
-          defaultValue={edit?.report.notes}
-          placeholder="Contoh: bercak terlihat di tiga rumpun."
-        />
-      </label>
-      {!survey && (
-        <LocationFields
-          value={coordinates}
-          onChange={setCoordinates}
-          tiles={tiles}
-          offlineMap={offlineMap}
-          error={issue?.field === "location" ? issue.message : undefined}
-        />
-      )}
-      {issue?.field === "form" && (
-        <p className={tw("error-text")} role="alert">
-          {issue.message}
-        </p>
-      )}
-      <button className={tw("primary")} disabled={busy || processing || aiBusy || Boolean(photo && photoIssue)}>
-        <Save size={17} /> {busy ? "Menyimpan…" : edit?.surveyRejected ? "Simpan sebagai laporan biasa"
-          : idConflict ? "Simpan sebagai laporan baru" : "Simpan laporan"}
-      </button>
-    </form>
+      </form>
+    </>
   );
 }

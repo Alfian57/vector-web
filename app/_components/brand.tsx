@@ -3,8 +3,8 @@ import { homePath } from "@/lib/routes";
 import Image from "next/image";
 import { tw } from "@/lib/tw";
 
-export function Brand({ onVideo = false, subtitle }: { onVideo?: boolean; subtitle?: string }) {
-  const caption = subtitle ?? (!onVideo ? "Radar hama tanaman" : undefined);
+export function Brand({ onVideo = false, subtitle }: { onVideo?: boolean; subtitle?: string | null }) {
+  const caption = subtitle === undefined ? (!onVideo ? "Radar hama tanaman" : undefined) : subtitle || undefined;
 
   return (
     <Link
