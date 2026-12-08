@@ -37,7 +37,7 @@ The benchmark uses a bundled plant image and a seeded test farmer. It is a repea
 
 **Deploy VECTOR production** (`.github/workflows/publish-image.yml`) runs on pushes to `main`. To retry the latest commit, select **Run workflow** on `main`. A run for an older commit skips publish or deploy if `main` has advanced.
 
-The workflow runs the full CI suite, publishes `ghcr.io/alfian57/vector-web` with `latest` and commit SHA tags, and deploys the exact published digest to the web and worker services. The VPS helper runs the existing forward migration before replacing the services. The workflow verifies that the public site serves the commit in `/release.json`.
+The workflow runs the full CI suite, publishes the private package `ghcr.io/alfian57/vector-web-production` with `latest` and commit SHA tags, and deploys the exact published digest to the web and worker services. The package gets its initial GitHub Actions access from the publishing repository. The VPS helper runs the existing forward migration before replacing the services. The workflow verifies that the public site serves the commit in `/release.json`.
 
 The deploy job uses the `production` GitHub environment restricted to `main`. Ansible installs the VPS helper and restricted SSH key. See the [infrastructure runbook](https://github.com/Alfian57/server-infrastructure/blob/main/projects/lomba/apps/vector-web/README.md) for initial setup and recovery.
 
