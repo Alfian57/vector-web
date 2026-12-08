@@ -12,6 +12,10 @@ COPY prisma.config.ts ./
 COPY prisma ./prisma
 RUN bun install --frozen-lockfile
 COPY . .
+ARG RELEASE_SHA
+RUN if [ -n "$RELEASE_SHA" ]; then \
+      printf '{"commit":"%s"}\n' "$RELEASE_SHA" > public/release.json; \
+    fi
 RUN bun run build
 
 ENV NODE_ENV=production

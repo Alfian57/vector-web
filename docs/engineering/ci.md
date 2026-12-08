@@ -1,6 +1,6 @@
 # GitHub Actions test matrix
 
-Workflow `.github/workflows/checks.yml` runs on push, pull request, and manual dispatch. Each job checks out its own workspace; API integration groups and each browser shard receive a fresh test database. The workflow does not use credentials or services from development or production.
+Workflow `.github/workflows/checks.yml` runs for pull requests, pushes to branches other than `main`, and manual dispatch. The production workflow calls the same checks for `main`. Each job checks out its own workspace. API integration groups and each browser shard receive a fresh test database. The checks use no development or production credentials.
 
 | Job | Checks | Environment |
 | --- | --- | --- |
@@ -31,9 +31,15 @@ The E2E suite is sharded into four independent Chromium jobs with one Playwright
 
 Workflow `.github/workflows/plant-ai-benchmark.yml` is available through `workflow_dispatch`. It builds the app, seeds an isolated PostGIS database, and measures the repository model with both the in-process ONNX runner and authenticated `/api/ai/predict` requests. Defaults use 30 measured rounds, two warmups, and concurrency one. The form allows HTTP concurrency 1, 2, or 4. Results include the model digest, cold/first latency, warm p50/p95/p99, and memory samples; GitHub keeps JSON artifacts for 30 days.
 
-Workflow `.github/workflows/publish-image.yml` is started explicitly with `workflow_dispatch` by the Ansible deployment operator. It publishes `ghcr.io/alfian57/vector-web` to GHCR with `latest` and commit-SHA tags; this workflow builds an image but does not deploy it.
-
 The benchmark uses a bundled plant image and a seeded test farmer. It is a repeatable runner comparison, not a target threshold or a claim about field performance. Run the separate field-device and dataset evaluation before changing any acceptance target. See [plant AI testing](plant-ai-testing.md).
+
+## Production deployment
+
+**Deploy VECTOR production** (`.github/workflows/publish-image.yml`) runs on pushes to `main`. To retry the latest commit, select **Run workflow** on `main`. A run for an older commit skips publish or deploy if `main` has advanced.
+
+The workflow runs the full CI suite, publishes `ghcr.io/alfian57/vector-web` with `latest` and commit SHA tags, and deploys the exact published digest to the web and worker services. The VPS helper runs the existing forward migration before replacing the services. The workflow verifies that the public site serves the commit in `/release.json`.
+
+The deploy job uses the `production` GitHub environment restricted to `main`. Ansible installs the VPS helper and restricted SSH key. See the [infrastructure runbook](https://github.com/Alfian57/server-infrastructure/blob/main/projects/lomba/apps/vector-web/README.md) for initial setup and recovery.
 
 ## Git repository model artifact
 
