@@ -1,6 +1,8 @@
-name: Publish production image
+name: Deploy VECTOR production
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -9,26 +11,131 @@ permissions:
 env:
   IMAGE_NAME: alfian57/vector-web
 
+concurrency:
+  group: vector-production
+  cancel-in-progress: false
+
 jobs:
+  checks:
+    if: github.repository == 'Alfian57/vector-web' && github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/checks.yml
+
   publish:
     name: Build and publish Docker image
+    needs: checks
     runs-on: ubuntu-latest
+    timeout-minutes: 35
     permissions:
       contents: read
       packages: write
+    outputs:
+      digest: ${{ steps.image.outputs.digest }}
     steps:
+      - name: Check that this run is still for the latest main commit
+        id: main
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          main_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          if [[ "$main_sha" == "$GITHUB_SHA" ]]; then
+            echo 'current=true' >> "$GITHUB_OUTPUT"
+          else
+            echo "Skipped publish because main has advanced to $main_sha." >> "$GITHUB_STEP_SUMMARY"
+          fi
       - uses: actions/checkout@v7
+        if: steps.main.outputs.current == 'true'
+        with:
+          persist-credentials: false
       - uses: docker/login-action@v4
+        if: steps.main.outputs.current == 'true'
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - uses: docker/setup-buildx-action@v4
+        if: steps.main.outputs.current == 'true'
       - uses: docker/build-push-action@v7
+        id: image
+        if: steps.main.outputs.current == 'true'
         with:
           context: .
           file: docker/Dockerfile
           push: true
+          build-args: RELEASE_SHA=${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
           tags: |
             ghcr.io/${{ env.IMAGE_NAME }}:latest
             ghcr.io/${{ env.IMAGE_NAME }}:${{ github.sha }}
+
+  deploy:
+    name: Update production and verify the public release
+    needs: publish
+    if: needs.publish.outputs.digest != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment:
+      name: production
+      url: https://vector.alfian-gading.my.id
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - name: Deploy the published digest
+        id: deploy
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_PORT: ${{ secrets.VPS_SSH_PORT }}
+          VPS_KEY: ${{ secrets.VPS_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+          IMAGE_DIGEST: ${{ needs.publish.outputs.digest }}
+        run: |
+          set -euo pipefail
+          main_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          if [[ "$main_sha" != "$GITHUB_SHA" ]]; then
+            echo "Skipped deploy because main has advanced to $main_sha." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          : "${VPS_HOST:?Set VPS_HOST in the production environment}"
+          : "${VPS_USER:?Set VPS_USER in the production environment}"
+          : "${VPS_SSH_PORT:?Set VPS_SSH_PORT in the production environment}"
+          : "${VPS_KEY:?Set VPS_KEY in the production environment}"
+          : "${VPS_KNOWN_HOSTS:?Set VPS_KNOWN_HOSTS in the production environment}"
+          [[ "$IMAGE_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
+
+          umask 077
+          ssh_dir=$(mktemp -d)
+          trap 'rm -rf -- "$ssh_dir"' EXIT
+          printf '%s\n' "$VPS_KEY" > "$ssh_dir/key"
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
+          printf '%s' "$GH_TOKEN" | ssh -F /dev/null -T \
+            -i "$ssh_dir/key" -p "$VPS_SSH_PORT" \
+            -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+            -o "UserKnownHostsFile=$ssh_dir/known_hosts" \
+            -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 \
+            -- "$VPS_USER@$VPS_HOST" "deploy $GITHUB_SHA $IMAGE_DIGEST $GITHUB_ACTOR"
+          echo 'updated=true' >> "$GITHUB_OUTPUT"
+
+      - name: Confirm the public site is serving this commit
+        if: steps.deploy.outputs.updated == 'true'
+        env:
+          IMAGE_DIGEST: ${{ needs.publish.outputs.digest }}
+        run: |
+          set -euo pipefail
+          site=https://vector.alfian-gading.my.id
+          for attempt in {1..12}; do
+            if curl --fail --silent --show-error --max-time 10 -o /dev/null "$site/" \
+              && curl --fail --silent --show-error --max-time 10 \
+                -H 'Cache-Control: no-cache' "$site/release.json?sha=$GITHUB_SHA" \
+                | jq -e --arg sha "$GITHUB_SHA" '.commit == $sha' >/dev/null; then
+              printf 'Production serves commit `%s` from image `%s`.\n' "$GITHUB_SHA" "$IMAGE_DIGEST" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            if [[ "$attempt" != 12 ]]; then sleep 5; fi
+          done
+          echo "::error::The public site did not serve $GITHUB_SHA."
+          exit 1
