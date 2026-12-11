@@ -41,6 +41,9 @@ async function freePort() {
 const [dbPort, appPort, appAPort, previousPort, proxyPort] = await Promise.all([
   freePort(), freePort(), freePort(), freePort(), freePort(),
 ]);
+function datasetADatabaseUrl() {
+  return `postgresql://vector_app:vector_app_test_password@127.0.0.1:${dbPort}/vektor_test`;
+}
 const proxyToken = randomBytes(24).toString("hex");
 const adminPassword = randomBytes(20).toString("hex");
 const databasePassword = "vector_release_db_test_password";
@@ -213,7 +216,7 @@ async function prepareImageLab() {
   await stage("migrate and seed jury dataset with the candidate image", async () => {
     await psql("postgres", "ALTER ROLE vector_web_jury SUPERUSER; ALTER ROLE vector_app SUPERUSER;");
     await runCompose(["run", "--rm", "--no-deps", "setup"]);
-    const appAUrl = `postgresql://vector_app:vector_app_test_password@127.0.0.1:${dbPort}/vektor_test`;
+    const appAUrl = datasetADatabaseUrl();
     const envA = runtimeEnvironment(appAUrl, "vektor_test", "vector-web");
     await command([process.execPath, "scripts/setup-db.ts"], { env: envA });
     await psql("postgres", "ALTER ROLE vector_web_jury NOSUPERUSER; ALTER ROLE vector_app NOSUPERUSER;");
@@ -362,7 +365,10 @@ async function runImageScenario() {
   await stage("worker recomputes Radar after direct fixture change", verifyRadarWorker);
   await stage("same-origin PWA upgrade and dataset isolation", async () => {
     await switchProxy("a");
-    await runPlaywright(["tests/e2e/pwa-upgrade.spec.ts"], proxyUrl, { VECTOR_DATASET_SWITCH_TEST: "1" });
+    await runPlaywright(["tests/e2e/pwa-upgrade.spec.ts"], proxyUrl, {
+      VECTOR_DATASET_SWITCH_TEST: "1",
+      DATABASE_URL: datasetADatabaseUrl(),
+    });
     await switchProxy("b");
   });
 }
