@@ -45,15 +45,25 @@ const server = Bun.serve({
     headers.delete("host");
     headers.delete("connection");
     headers.delete("content-length");
+    headers.set("accept-encoding", "identity");
     const body = request.method === "GET" || request.method === "HEAD" ? undefined : await request.arrayBuffer();
     try {
-      return await fetch(destination, {
+      const upstream = await fetch(destination, {
         method: request.method,
         headers,
         body,
         cache: "no-store",
         redirect: "manual",
         signal: AbortSignal.timeout(60_000),
+      });
+      const responseHeaders = new Headers(upstream.headers);
+      for (const header of ["connection", "content-encoding", "content-length", "keep-alive", "transfer-encoding"]) {
+        responseHeaders.delete(header);
+      }
+      return new Response(upstream.body, {
+        status: upstream.status,
+        statusText: upstream.statusText,
+        headers: responseHeaders,
       });
     } catch {
       return Response.json({ message: "Release target is unavailable." }, { status: 503 });
