@@ -1,11 +1,13 @@
 import Dexie, { type EntityTable } from "dexie";
-import type { FarmerSurvey } from "../surveys";
+import { legacyDatasetId } from "../data-identity";
+import type { FarmerSurvey, OfficerSurveyCopy } from "../surveys";
 import {
   normalizeFinding,
   reportIdConflictMessage,
   type Account,
   type AiPrediction,
   type Crop,
+  type EducationArticle,
   type Finding,
   type MapPackage,
   type RadarPoint,
@@ -17,6 +19,8 @@ import {
 export type QueuedReport = {
   id: string;
   ownerId: string;
+  datasetId?: string;
+  datasetChanged?: boolean;
   report: ReportInput;
   photo: Blob;
   aiPrediction?: AiPrediction;
@@ -35,13 +39,20 @@ export function hasReportIdConflict(item?: QueuedReport) {
 export type OfflineMap = Omit<MapPackage, "mapTilerKey"> & { key: "karawang"; file: Blob };
 export type PublicSnapshot = {
   key: "radar";
+  datasetId?: string;
   radar: RadarSnapshot;
   demoPoints?: RadarPoint[];
   weather: Weather | null;
 };
-type DeviceAccount = { key: "account"; account: Account; signOutMarker?: string | null };
-type SentReport = { id: string; ownerId: string; reportId: string; sentAt: string };
-type DeviceSurvey = { key: string; ownerId: string; survey: FarmerSurvey };
+export type DeviceAccount = { key: "account"; account: Account; datasetId?: string; signOutMarker?: string | null };
+type SentReport = { id: string; ownerId: string; datasetId?: string; reportId: string; sentAt: string };
+type DeviceSurvey = { key: string; ownerId: string; datasetId?: string; survey: FarmerSurvey };
+export type SavedEducationArticle = {
+  slug: string;
+  article: EducationArticle;
+  images: Record<string, Blob>;
+};
+export type SavedOfficerSurveyCopy = OfficerSurveyCopy & { ownerId: string; datasetId?: string; signOutMarker: string | null };
 type OfflineDb = Dexie & {
   queue: EntityTable<QueuedReport, "id">;
   maps: EntityTable<OfflineMap, "key">;
@@ -49,6 +60,8 @@ type OfflineDb = Dexie & {
   snapshots: EntityTable<PublicSnapshot, "key">;
   sent: EntityTable<SentReport, "id">;
   surveys: EntityTable<DeviceSurvey, "key">;
+  education: EntityTable<SavedEducationArticle, "slug">;
+  officerSurveys: EntityTable<SavedOfficerSurveyCopy, "ownerId">;
 };
 
 let storage: OfflineDb | undefined;
@@ -84,6 +97,29 @@ export function offlineDb() {
           });
       });
     storage.version(3).stores({ surveys: "key, ownerId" });
+    storage.version(4).stores({ education: "slug", officerSurveys: "ownerId" });
+    storage
+      .version(5)
+      .stores({
+        queue: "id, ownerId, datasetId, [datasetId+ownerId]",
+        maps: "key",
+        accounts: "key",
+        snapshots: "key, datasetId",
+        sent: "id, ownerId, datasetId, [datasetId+ownerId]",
+        surveys: "key, ownerId, datasetId, [datasetId+ownerId]",
+        education: "slug",
+        officerSurveys: "ownerId, datasetId",
+      })
+      .upgrade(async (transaction) => {
+        for (const tableName of ["queue", "accounts", "snapshots", "sent", "surveys", "officerSurveys"]) {
+          await transaction
+            .table(tableName)
+            .toCollection()
+            .modify((value: { datasetId?: string }) => {
+              value.datasetId ??= legacyDatasetId;
+            });
+        }
+      });
   }
   return storage;
 }

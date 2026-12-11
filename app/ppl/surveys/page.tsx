@@ -3,8 +3,8 @@ import { OfficerPageBoundary, recordOfficerPage } from "../protected-dashboard";
 import { SurveyList } from "./survey-list";
 
 async function SurveyContent() {
-  await recordOfficerPage(officerSurveysPath);
-  return <SurveyList />;
+  const account = await recordOfficerPage(officerSurveysPath);
+  return <SurveyList ownerId={account.id} />;
 }
 
 export default function OfficerSurveysPage() {

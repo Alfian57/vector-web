@@ -1,8 +1,9 @@
 import { syncReports, syncTag } from "./sync";
 import { offlineDb } from "./storage";
 import { cacheRadarShellMessage, isNextShellAsset } from "./radar-shell";
-import { homePath, radarPath, radarScreen } from "../routes";
+import { homePath, offlineLibraryPath, radarPath, radarScreen } from "../routes";
 import { alertInboxChangedMessage } from "./push";
+import { cacheOfflineLibraryMessage, offlineLibraryFallback } from "./offline-library";
 
 declare const SW_BUILD: string;
 declare const SW_ASSETS: string[];
@@ -92,6 +93,10 @@ worker.addEventListener("activate", (event: WorkerEvent) => {
 worker.addEventListener("message", (event: WorkerMessageEvent) => {
   const port = event.ports[0];
   const message = event.data;
+  if (port && message === cacheOfflineLibraryMessage) {
+    event.waitUntil(prepareLibrary().then(() => port.postMessage(true), () => port.postMessage(false)));
+    return;
+  }
   const developmentAssets =
     SW_BUILD === "dev" &&
     message &&
@@ -125,10 +130,37 @@ worker.addEventListener("message", (event: WorkerMessageEvent) => {
     ),
   );
 });
+
+async function prepareLibrary() {
+  const cache = await caches.open(cacheName);
+  if (SW_BUILD !== "dev" && await cache.match(offlineLibraryPath)) return;
+  const response = await fetch(offlineLibraryPath, { credentials: "omit", cache: "reload", redirect: "error" });
+  if (!response.ok || !response.headers.get("Content-Type")?.includes("text/html")) throw new Error("Offline library unavailable");
+  if (SW_BUILD === "dev") {
+    const html = await response.clone().text();
+    const assets = new Set<string>();
+    for (const [, value] of html.matchAll(/(?:src|href)="(\/_next\/static\/[^"?]+)(?:\?[^"]*)?"/g)) {
+      if (isNextShellAsset(value)) assets.add(value);
+    }
+    await cache.addAll([...assets].map((path) => new Request(path, { credentials: "omit", cache: "reload" })));
+  }
+  await cache.put(offlineLibraryPath, response);
+}
 worker.addEventListener("fetch", (event: WorkerFetchEvent) => {
   const { request } = event;
   const url = new URL(request.url);
   if (url.origin !== location.origin || request.method !== "GET" || request.headers.has("range")) return;
+  if (request.mode === "navigate") {
+    if (url.pathname === offlineLibraryPath) {
+      event.respondWith(fetch(request).catch(async () => (await matchShell(offlineLibraryPath)) ?? Response.error()));
+      return;
+    }
+    const fallback = offlineLibraryFallback(url.pathname);
+    if (fallback) {
+      event.respondWith(fetch(request).catch(() => Response.redirect(new URL(fallback, url.origin), 302)));
+      return;
+    }
+  }
   const isRadar = Boolean(radarScreen(url.pathname));
   const isShell = url.pathname === homePath || isRadar;
   if (request.mode === "navigate" && isShell) {

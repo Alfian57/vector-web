@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { cacheLife } from "next/cache";
 import { ArrowRight, BookOpen, ChevronDown, ExternalLink, MapPin, Network } from "lucide-react";
-import { educationPath, radarCreateReportPath, radarPath, radarPlotsPath } from "@/lib/routes";
+import { educationPath, offlineLibraryPath, radarCreateReportPath, radarPath, radarPlotsPath } from "@/lib/routes";
 import { Brand } from "./brand";
 import { LandingActivities } from "./landing-activities";
 import { LandingArticles } from "./landing-articles";
@@ -163,6 +163,7 @@ export async function LandingFooter() {
         <nav aria-label="Navigasi kaki halaman">
           <a href="#tentang">Tentang</a>
           <Link href={educationPath}>Edukasi</Link>
+          <a href={offlineLibraryPath}>Tersimpan offline</a>
           <button type="button" popoverTarget="vector-privacy">Kebijakan Privasi</button>
           <button type="button" popoverTarget="vector-terms">Syarat Penggunaan</button>
         </nav>

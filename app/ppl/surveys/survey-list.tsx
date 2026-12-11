@@ -13,8 +13,9 @@ import { DataTable, DataTableLocation } from "../../_components/data-table";
 import { Pagination } from "../../_components/pagination";
 import { useOfficerData } from "../use-ppl-dashboard";
 import { CreateSurveyDialog } from "./survey-dialogs";
+import { PrepareOfficerSurveys } from "./prepare-offline";
 
-export function SurveyList() {
+export function SurveyList({ ownerId }: { ownerId: string }) {
   const search = useSearchParams();
   const page = parsePageIndex(search.get("page"));
   const { data, loading, issue, retry } = useOfficerData(`ppl/surveys?page=${page}`, surveyPageSchema);
@@ -37,6 +38,7 @@ export function SurveyList() {
           </Link>
         }
       />
+      <PrepareOfficerSurveys ownerId={ownerId} />
       {search.get("dialog") === "create" && cluster.success && (
         <CreateSurveyDialog cluster={cluster.data} onClose={closeDialog} />
       )}

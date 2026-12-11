@@ -10,6 +10,7 @@ import {
   type Finding,
 } from "@/lib/domain";
 import { apiData } from "@/lib/client";
+import { legacyDatasetId } from "@/lib/data-identity";
 import { hasReportIdConflict, offlineDb, type QueuedReport } from "@/lib/pwa/storage";
 import { scheduleReports } from "@/lib/pwa/sync";
 import type { FarmerSurvey } from "@/lib/surveys";
@@ -214,10 +215,11 @@ export function useReportForm({
     setBusy(true);
     try {
       const database = offlineDb();
-      const queued = { id: result.data.id, ownerId, report: result.data, photo, aiPrediction, aiProof };
       const saved = await database.transaction("rw", database.queue, database.accounts, async () => {
         const active = await database.accounts.get("account");
-        if (active?.account.id !== ownerId) return false;
+        const datasetId = active?.datasetId ?? legacyDatasetId;
+        if (active?.account.id !== ownerId || (edit && (edit.datasetId ?? legacyDatasetId) !== datasetId)) return false;
+        const queued = { id: result.data.id, ownerId, datasetId, report: result.data, photo, aiPrediction, aiProof };
         if (edit) {
           const previous = await database.queue.get(edit.id);
           if (previous?.ownerId !== ownerId || !previous.error || hasReportIdConflict(previous) !== idConflict ||

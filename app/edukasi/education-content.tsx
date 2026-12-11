@@ -5,7 +5,7 @@ import { connection } from "next/server";
 import { ArrowRight, BookOpen, Search, UserRound, X } from "lucide-react";
 import { headers } from "next/headers";
 import { listPublishedArticles } from "@/lib/server/education";
-import { educationArticlePath, educationPath } from "@/lib/routes";
+import { educationArticlePath, educationPath, offlineEducationPath } from "@/lib/routes";
 import { getAccount } from "@/lib/server/auth";
 import { recordPageView } from "@/lib/server/activity-log";
 import { educationCategoryVisual, EducationBackdrop, EducationFooter, EducationHeader } from "./education-frame";
@@ -93,6 +93,7 @@ export async function EducationContent({ searchParams }: Pick<PageProps<"/edukas
                 {category && <input type="hidden" name="category" value={category} />}
                 <button className={styles.searchButton} type="submit">Cari <ArrowRight size={19} aria-hidden="true" /></button>
               </form>
+              <a className={styles.savedGuidesLink} href={offlineEducationPath()}>Panduan tersimpan offline</a>
             </div>
             <div className={styles.heroArt} aria-hidden="true">
               <Image src="/education/hero.webp" alt="" width={900} height={620} unoptimized preload sizes="(min-width: 1200px) 540px, (min-width: 800px) 45vw, 85vw" />

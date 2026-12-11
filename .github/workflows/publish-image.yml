@@ -21,7 +21,7 @@ jobs:
     uses: ./.github/workflows/checks.yml
 
   publish:
-    name: Build and publish Docker image
+    name: Build and publish immutable Docker image
     needs: checks
     runs-on: ubuntu-latest
     timeout-minutes: 35
@@ -65,14 +65,56 @@ jobs:
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
-          tags: |
-            ghcr.io/${{ env.IMAGE_NAME }}:latest
-            ghcr.io/${{ env.IMAGE_NAME }}:${{ github.sha }}
+          tags: ghcr.io/${{ env.IMAGE_NAME }}:${{ github.sha }}
+
+  candidate-smoke:
+    name: Test the exact production image digest
+    needs: publish
+    if: needs.publish.outputs.digest != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - uses: actions/cache@v5
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+      - run: bun install --frozen-lockfile
+      - run: bun x playwright install --with-deps chromium
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Run the image release lab against the published digest
+        env:
+          VECTOR_TEST_IMAGE: ghcr.io/${{ env.IMAGE_NAME }}@${{ needs.publish.outputs.digest }}
+          VECTOR_TEST_PREVIOUS_IMAGE: ghcr.io/${{ env.IMAGE_NAME }}@${{ needs.publish.outputs.digest }}
+        run: bun run test:release --scenario image
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: production-candidate-image-smoke-${{ github.run_id }}
+          path: |
+            release-artifacts/
+            test-results/
+            playwright-report/
+          if-no-files-found: ignore
+          retention-days: 30
 
   deploy:
     name: Update production and verify the public release
-    needs: publish
-    if: needs.publish.outputs.digest != ''
+    needs: [publish, candidate-smoke]
+    if: needs.publish.outputs.digest != '' && needs.candidate-smoke.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     environment:
@@ -81,7 +123,44 @@ jobs:
     permissions:
       contents: read
       packages: read
+    outputs:
+      updated: ${{ steps.deploy.outputs.updated }}
     steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - uses: actions/cache@v5
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+      - run: bun install --frozen-lockfile
+      - name: Validate protected production smoke credentials before SSH
+        env:
+          SMOKE_FARMER_EMAIL: ${{ secrets.SMOKE_FARMER_EMAIL }}
+          SMOKE_FARMER_PASSWORD: ${{ secrets.SMOKE_FARMER_PASSWORD }}
+          SMOKE_OFFICER_EMAIL: ${{ secrets.SMOKE_OFFICER_EMAIL }}
+          SMOKE_OFFICER_PASSWORD: ${{ secrets.SMOKE_OFFICER_PASSWORD }}
+          SMOKE_ADMIN_EMAIL: ${{ secrets.SMOKE_ADMIN_EMAIL }}
+          SMOKE_ADMIN_PASSWORD: ${{ secrets.SMOKE_ADMIN_PASSWORD }}
+          SMOKE_EXPECTED_DATASET: ${{ vars.SMOKE_EXPECTED_DATASET }}
+        run: |
+          set -euo pipefail
+          missing=()
+          for key in SMOKE_FARMER_EMAIL SMOKE_FARMER_PASSWORD SMOKE_OFFICER_EMAIL SMOKE_OFFICER_PASSWORD SMOKE_ADMIN_EMAIL SMOKE_ADMIN_PASSWORD SMOKE_EXPECTED_DATASET; do
+            if [[ -z "${!key}" ]]; then missing+=("$key"); fi
+          done
+          if ((${#missing[@]})); then
+            printf '::error::Set required production environment values: %s\n' "${missing[*]}"
+            exit 1
+          fi
+          case "$SMOKE_EXPECTED_DATASET" in
+            vector-web|vector-web-jury-2026) ;;
+            *) echo '::error::SMOKE_EXPECTED_DATASET must be vector-web or vector-web-jury-2026.'; exit 1 ;;
+          esac
       - name: Deploy the published digest
         id: deploy
         env:
@@ -139,3 +218,54 @@ jobs:
           done
           echo "::error::The public site did not serve $GITHUB_SHA."
           exit 1
+
+      - name: Run authenticated production API smoke for all demo roles
+        if: steps.deploy.outputs.updated == 'true'
+        env:
+          SMOKE_BASE_URL: https://vector.alfian-gading.my.id
+          SMOKE_EXPECTED_SHA: ${{ github.sha }}
+          SMOKE_EXPECTED_DATASET: ${{ vars.SMOKE_EXPECTED_DATASET }}
+          SMOKE_FARMER_EMAIL: ${{ secrets.SMOKE_FARMER_EMAIL }}
+          SMOKE_FARMER_PASSWORD: ${{ secrets.SMOKE_FARMER_PASSWORD }}
+          SMOKE_OFFICER_EMAIL: ${{ secrets.SMOKE_OFFICER_EMAIL }}
+          SMOKE_OFFICER_PASSWORD: ${{ secrets.SMOKE_OFFICER_PASSWORD }}
+          SMOKE_ADMIN_EMAIL: ${{ secrets.SMOKE_ADMIN_EMAIL }}
+          SMOKE_ADMIN_PASSWORD: ${{ secrets.SMOKE_ADMIN_PASSWORD }}
+        run: bun scripts/smoke-release.ts
+
+  promote-latest:
+    name: Promote the smoke-tested digest to latest
+    needs: [publish, candidate-smoke, deploy]
+    if: needs.deploy.outputs.updated == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/setup-buildx-action@v4
+      - name: Move latest to the exact digest that passed both smoke gates
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IMAGE: ghcr.io/${{ env.IMAGE_NAME }}
+          IMAGE_DIGEST: ${{ needs.publish.outputs.digest }}
+        run: |
+          set -euo pipefail
+          main_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          if [[ "$main_sha" != "$GITHUB_SHA" ]]; then
+            echo "Skipped latest promotion because main has advanced to $main_sha." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          [[ "$IMAGE_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
+          docker buildx imagetools create --prefer-index=false --tag "$IMAGE:latest" "$IMAGE@$IMAGE_DIGEST"
+          promoted=$(docker buildx imagetools inspect "$IMAGE:latest" | awk '$1 == "Digest:" { print $2; exit }')
+          if [[ "$promoted" != "$IMAGE_DIGEST" ]]; then
+            echo "::error::latest resolved to $promoted after promoting $IMAGE_DIGEST."
+            exit 1
+          fi
+          printf 'Promoted `latest` to smoke-tested digest `%s`.\n' "$IMAGE_DIGEST" >> "$GITHUB_STEP_SUMMARY"

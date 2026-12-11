@@ -9,6 +9,7 @@ export type ApiRouteContext = {
   endpoint: string;
   params: URLSearchParams;
   account: Account;
+  expiresAt: Date;
 };
 
 export function pageNumber(params: URLSearchParams) {

@@ -54,7 +54,9 @@ export function FarmerReports({
   const dialog = search.get("dialog");
   const reportId = search.get("reportId");
   const editOpen = dialog === "edit";
-  const edit = editOpen ? queue.find((item) => item.id === reportId && item.ownerId === ownerId && item.error) : undefined;
+  const edit = editOpen
+    ? queue.find((item) => item.id === reportId && item.ownerId === ownerId && item.error && !item.datasetChanged)
+    : undefined;
   const queueTrigger = useRef<HTMLButtonElement>(null);
   const [createFormInstance, setCreateFormInstance] = useState(0);
   const createFormInstanceRef = useRef(0);

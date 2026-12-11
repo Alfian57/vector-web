@@ -99,18 +99,26 @@ export function getAuth() {
 }
 
 export async function getAccount(headers: Headers): Promise<Account | null> {
+  return (await getAccountSession(headers))?.account ?? null;
+}
+
+export async function getAccountSession(headers: Headers): Promise<{ account: Account; expiresAt: Date } | null> {
   const session = await getAuth().api.getSession({ headers });
-  const user = session?.user;
-  if (!user || user.banned || (!user.emailVerified && !user.phoneNumberVerified)) return null;
+  if (!session) return null;
+  const { user } = session;
+  if (user.banned || (!user.emailVerified && !user.phoneNumberVerified)) return null;
   const role: AccountRole | null =
     user.role === "admin" || user.role === "officer" || user.role === "farmer" ? user.role : null;
   if (!role) return null;
 
   return {
-    id: user.id,
-    name: user.name,
-    role,
-    whatsappLinked: user.phoneNumberVerified === true,
-    image: user.image ?? null,
+    account: {
+      id: user.id,
+      name: user.name,
+      role,
+      whatsappLinked: user.phoneNumberVerified === true,
+      image: user.image ?? null,
+    },
+    expiresAt: session.session.expiresAt,
   };
 }

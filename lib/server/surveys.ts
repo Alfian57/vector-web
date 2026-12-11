@@ -2,7 +2,9 @@ import { Prisma } from "../../generated/prisma/client";
 import { dashboardPageSize } from "@/lib/pagination";
 import {
   surveyDraftRejectedCode,
+  officerSurveyCopySchema,
   surveyProgressSchema,
+  type OfficerSurveyCopy,
   type SurveyInput,
   type SurveyProgress,
 } from "@/lib/surveys";
@@ -49,6 +51,32 @@ export async function listSurveys(page: number, cluster?: { districtId: string; 
     LIMIT ${dashboardPageSize + 1} OFFSET ${page * dashboardPageSize}
   `;
   return { entries: rows.slice(0, dashboardPageSize).map(surveySummary), hasMore: rows.length > dashboardPageSize };
+}
+
+export async function prepareOfficerSurveyCopy(sessionExpiresAt: Date): Promise<OfficerSurveyCopy> {
+  const savedAt = new Date();
+  const validUntil = new Date(Math.min(savedAt.getTime() + 72 * 60 * 60 * 1000, sessionExpiresAt.getTime()));
+  if (validUntil <= savedAt) throw new RequestError(401, "Masuk kembali untuk menyimpan survei.");
+  const rows = await db().$queryRaw<Array<SurveyRow & { plots: unknown }>>`
+    SELECT ${surveyColumns}, COALESCE(invited.plots, '[]'::jsonb) AS plots
+    FROM surveys s JOIN districts d ON d.id = s.district_id
+    LEFT JOIN LATERAL (
+      SELECT jsonb_agg(jsonb_build_object(
+        'id', p.id, 'name', p.name, 'longitude', ST_X(p.geom), 'latitude', ST_Y(p.geom)
+      ) ORDER BY p.name, p.id) AS plots
+      FROM alerts a
+      JOIN alert_recipients ar ON ar.alert_id = a.id
+      JOIN plots p ON p.owner_id = ar.owner_id AND p.district_id = s.district_id
+      WHERE a.survey_id = s.id
+    ) invited ON true
+    WHERE s.closed_at IS NULL
+    ORDER BY s.created_at DESC, s.id DESC
+  `;
+  return officerSurveyCopySchema.parse({
+    savedAt: savedAt.toISOString(),
+    validUntil: validUntil.toISOString(),
+    surveys: rows.map((row) => ({ ...surveySummary(row), dueAt: row.dueAt.toISOString(), closedAt: null, plots: row.plots })),
+  });
 }
 
 async function findSurvey(client: DatabaseTransaction, id: string): Promise<SurveyRow | undefined> {

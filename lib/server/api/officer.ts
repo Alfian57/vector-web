@@ -6,7 +6,7 @@ import { uuid } from "@/lib/domain";
 import type { ApiRouteContext } from "./shared";
 import { pageNumber } from "./shared";
 import { surveyCloseInput, surveyCluster, surveyInput } from "@/lib/surveys";
-import { closeSurvey, createSurvey, findOfficerSurvey, listSurveys } from "../surveys";
+import { closeSurvey, createSurvey, findOfficerSurvey, listSurveys, prepareOfficerSurveyCopy } from "../surveys";
 
 export async function handleOfficerApi({
   request,
@@ -14,10 +14,17 @@ export async function handleOfficerApi({
   method,
   params,
   account,
+  expiresAt,
 }: ApiRouteContext): Promise<Response | null> {
   const [resource, id, action] = segments;
   if (resource === "ppl" && id === "surveys") {
     if (account.role !== "officer") throw new RequestError(403, "Hanya PPL yang dapat mengakses.");
+    if (action === "offline" && method === "GET") {
+      if (request.headers.get("x-vektor-account") !== account.id) {
+        throw new RequestError(403, "Akun perangkat sudah berubah. Masuk kembali untuk menyimpan survei.");
+      }
+      return json(await prepareOfficerSurveyCopy(expiresAt));
+    }
     if (!action && method === "GET") {
       const districtId = params.get("districtId");
       const cluster = districtId ? surveyCluster.parse({ districtId, crop: params.get("crop"), finding: params.get("finding") }) : undefined;

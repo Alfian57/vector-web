@@ -18,6 +18,7 @@ export const adminEducationPath = `${adminPath}/education`;
 export const adminLogsPath = `${adminPath}/logs`;
 export const profilePath = "/profil";
 export const educationPath = "/edukasi";
+export const offlineLibraryPath = "/offline";
 export const signInPath = "/masuk";
 export const whatsappLinkPath = `${signInPath}?mode=link`;
 export const officerRequiredPath = `${radarPath}?notice=ppl-required`;
@@ -25,6 +26,8 @@ export const adminRequiredPath = `${radarPath}?notice=admin-required`;
 export const accountUnavailablePath = `${signInPath}?notice=account-unavailable`;
 
 export const educationArticlePath = (slug: string) => `${educationPath}/${encodeURIComponent(slug)}`;
+export const offlineEducationPath = (slug?: string) => `${offlineLibraryPath}?view=education${slug ? `&article=${encodeURIComponent(slug)}` : ""}`;
+export const offlineSurveysPath = (id?: string) => `${offlineLibraryPath}?view=ppl${id ? `&survey=${encodeURIComponent(id)}` : ""}`;
 export const radarCreateReportHash = "#buat-laporan";
 export const radarReportQueueHash = "#antrean-perangkat";
 export const radarReportQueuePath = `${radarReportsPath}?dialog=queue`;

@@ -2,14 +2,14 @@ export const officer = {
   id: "vektor-demo-officer",
   email: "petugas@gmail.com",
   name: "Petugas Demo",
-  phoneNumber: "+62895363116379",
+  phoneNumber: "+6282377341268",
   role: "officer",
 };
 export const administrator = {
   id: "vektor-demo-admin",
   email: "admin@gmail.com",
   name: "Admin VECTOR",
-  phoneNumber: "+62895363116380",
+  phoneNumber: "+6285367271303",
   role: "admin",
 };
 export const farmer = {

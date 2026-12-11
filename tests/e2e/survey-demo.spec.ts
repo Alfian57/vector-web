@@ -6,9 +6,12 @@ test.use({ launchOptions: { args: ["--disable-webgl"] } });
 
 test("demo farmer follows a warning, submits an offline survey observation, and completes a PPL request", async ({
   browser,
+  request,
 }) => {
   test.setTimeout(180_000);
-  const [farmer, officer] = await Promise.all([browser.newContext({ baseURL }), browser.newContext({ baseURL })]);
+  const [farmer, officer, admin] = await Promise.all([
+    browser.newContext({ baseURL }), browser.newContext({ baseURL }), browser.newContext({ baseURL }),
+  ]);
   const [field, staff] = await Promise.all([farmer.newPage(), officer.newPage()]);
   const photo = await sharp({
     create: { width: 40, height: 40, channels: 3, background: { r: 36, g: 92, b: 46 } },
@@ -16,18 +19,34 @@ test("demo farmer follows a warning, submits an offline survey observation, and 
     .jpeg()
     .toBuffer();
   try {
-    const [farmerLogin, officerLogin] = await Promise.all([
-      farmer.request.post("/api/auth/sign-in/phone-number", {
+    const guide = await request.get("/api/education/mulai-mengamati-gejala-padi");
+    expect(guide.ok()).toBe(true);
+    const [farmerLogin, officerLogin, adminLogin] = await Promise.all([
+      farmer.request.post("/api/auth/sign-in/email", {
         headers: { ...origin, "x-forwarded-for": testClientIp("survey-demo-farmer") },
-        data: { phoneNumber: "+62895363116378", password: "password" },
+        data: { email: "petani@gmail.com", password: "password" },
       }),
       officer.request.post("/api/auth/sign-in/email", {
         headers: { ...origin, "x-forwarded-for": testClientIp("survey-demo-officer") },
         data: { email: "petugas@gmail.com", password: "password" },
       }),
+      admin.request.post("/api/auth/sign-in/email", {
+        headers: { ...origin, "x-forwarded-for": testClientIp("survey-demo-admin") },
+        data: { email: "admin@gmail.com", password: "password" },
+      }),
     ]);
     expect(farmerLogin.ok()).toBe(true);
     expect(officerLogin.ok()).toBe(true);
+    expect(adminLogin.ok()).toBe(true);
+    for (const [context, role] of [[farmer, "farmer"], [officer, "officer"], [admin, "admin"]] as const) {
+      expect(await (await context.request.get("/api/session")).json()).toMatchObject({ role, whatsappLinked: true });
+    }
+    expect((await admin.request.get("/api/admin/education?status=draft")).ok()).toBe(true);
+    if (process.env.VEKTOR_JURY_END_AT) {
+      expect(await (await farmer.request.get("/api/radar")).json()).toMatchObject({
+        demoActiveUntil: new Date(process.env.VEKTOR_JURY_END_AT).toISOString(),
+      });
+    }
 
     await field.goto("/radar/reports", { waitUntil: "domcontentloaded" });
     const notifications = field.getByRole("button", { name: /^Notifikasi/ });
@@ -91,6 +110,6 @@ test("demo farmer follows a warning, submits an offline survey observation, and 
     await clarification.getByRole("button", { name: "Kirim kelengkapan" }).click();
     await expect(field.getByText("Kelengkapan diterima. Laporan kembali menunggu pemeriksaan.")).toBeVisible();
   } finally {
-    await Promise.all([farmer.close(), officer.close()]);
+    await Promise.all([farmer.close(), officer.close(), admin.close()]);
   }
 });

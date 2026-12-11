@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { db, transaction, type DatabaseTransaction } from "../lib/server/db";
+import { assertReleaseDatabaseTarget, assertReleaseSchema } from "./check-release-schema";
 
 const legacyMigrations = [
   ["001-pilot.sql", "001_pilot"],
@@ -49,6 +50,7 @@ async function adoptLegacyMigrations(client: DatabaseTransaction) {
 
 const prisma = db();
 try {
+  await assertReleaseDatabaseTarget(prisma);
   // Serialize adoption and deployment, including when migrating from an older checkout.
   await prisma.$transaction(
     async (client) => {
@@ -59,6 +61,7 @@ try {
     { timeout: 120_000 },
   );
 
+  await assertReleaseSchema(prisma);
   const { features } = districtDataset.parse(await Bun.file("public/maps/karawang-districts.geojson").json());
   await transaction(async (client) => {
     for (const { properties, geometry } of features) {

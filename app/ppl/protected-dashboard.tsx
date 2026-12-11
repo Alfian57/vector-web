@@ -20,4 +20,5 @@ export function OfficerPageBoundary({
 export async function recordOfficerPage(path: string, auditPath = path) {
   const account = await requireDashboardAccount(path, "officer");
   await recordPageView(account, auditPath);
+  return account;
 }

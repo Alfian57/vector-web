@@ -1,10 +1,13 @@
 import { APIError } from "better-auth/api";
 import { whatsappOtpExpiry, whatsappNumberPattern } from "@/lib/whatsapp";
+import { isJuryDatabase } from "./jury-demo";
 
 const endpoint = "https://api.fonnte.com/send";
 const loopback = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
 function gateway() {
+  const database = URL.parse(process.env.DATABASE_URL?.trim() ?? "");
+  if (database && isJuryDatabase(database)) return null;
   const testUrl = process.env.FONNTE_TEST_URL;
   if (!testUrl) return { url: endpoint, token: process.env.FONNTE_TOKEN?.trim() };
   const app = URL.parse(process.env.BETTER_AUTH_URL ?? "");
