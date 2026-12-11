@@ -46,7 +46,7 @@ export async function syncReports() {
         const current = await database.queue.get(id);
         if (current?.ownerId !== owner || current.claimToken !== claimToken) return;
         if ("reportId" in result) {
-          await database.sent.put({ id, ownerId: owner, reportId: result.reportId, sentAt: new Date().toISOString() });
+          await database.sent.put({ id, ownerId: owner, datasetId, reportId: result.reportId, sentAt: new Date().toISOString() });
           await database.queue.delete(id);
         } else {
           await database.queue.update(id, { ...result, claimedUntil: undefined, claimToken: undefined });
