@@ -252,21 +252,6 @@ function smokeEnvironment(url: string, dataset: string, sha = process.env.GITHUB
   };
 }
 
-async function signIn(url: string, email: string) {
-  const origin = new URL(url).origin;
-  const response = await fetch(new URL("/api/auth/sign-in/email", url), {
-    method: "POST",
-    headers: { Origin: origin, "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify({ email, password: "password" }),
-    redirect: "manual",
-    signal: AbortSignal.timeout(8000),
-  });
-  if (!response.ok) throw new Error(`Demo account sign-in failed (HTTP ${response.status}).`);
-  const cookies = response.headers.getSetCookie().map((value) => value.split(";", 1)[0]).filter(Boolean).join("; ");
-  if (!cookies) throw new Error("Demo account sign-in returned no session cookie.");
-  return cookies;
-}
-
 async function verifyStaticPwaAssets(cookie: string) {
   const manifestResponse = await fetch(`${proxyUrl}/manifest.webmanifest`);
   if (!manifestResponse.ok) throw new Error(`Manifest request returned HTTP ${manifestResponse.status}.`);
@@ -475,6 +460,7 @@ async function runRollbackScenario() {
   const sourceUrl = `postgresql://vector_app:vector_app_test_password@127.0.0.1:${dbPort}/vektor_test`;
   const restoreUrl = `postgresql://vector_web_jury:${databasePassword}@127.0.0.1:${dbPort}/vector_web_jury_restore`;
   const dumpFile = join(envDirectory, "source.dump");
+  const rollbackCookies: Record<"farmer" | "officer" | "admin", string> = { farmer: "", officer: "", admin: "" };
   await stage("dump, restore, and compare fixture manifest", async () => {
     const expected = await dbManifest(sourceUrl);
     await spawnPipe(["docker", "compose", "--project-name", project, "--file", composeFile, "--env-file", envFile, "exec", "-T", "db", "pg_dump", "-Fc", "-U", "vector_release_admin", "-d", "vektor_test"], dumpFile);
@@ -505,11 +491,9 @@ async function runRollbackScenario() {
         SMOKE_ADMIN_COOKIE_FILE: rollbackCookieFiles.admin,
       },
     });
-    const rollbackCookies = {
-      farmer: (await readFile(rollbackCookieFiles.farmer, "utf8")).trim(),
-      officer: (await readFile(rollbackCookieFiles.officer, "utf8")).trim(),
-      admin: (await readFile(rollbackCookieFiles.admin, "utf8")).trim(),
-    };
+    rollbackCookies.farmer = (await readFile(rollbackCookieFiles.farmer, "utf8")).trim();
+    rollbackCookies.officer = (await readFile(rollbackCookieFiles.officer, "utf8")).trim();
+    rollbackCookies.admin = (await readFile(rollbackCookieFiles.admin, "utf8")).trim();
     if (Object.values(rollbackCookies).some((cookie) => !cookie)) throw new Error("The authenticated smoke did not retain all role sessions for rollback checks.");
     const response = await fetch(`${proxyUrl}/api/radar`, { headers: { Cookie: rollbackCookies.farmer } });
     if (!response.ok) throw new Error(`Candidate API read failed after restore (HTTP ${response.status}).`);
