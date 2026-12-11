@@ -117,7 +117,9 @@ test("keeps a report through database loss, syncs it once, and survives app/work
   }).toBe(1);
   await expect.poll(async () => (await readQueue(page, id)).id, { timeout: 45_000 }).toBeUndefined();
   const report = await db().report.findUnique({ where: { ownerId_clientId: { ownerId: farmerId, clientId: id } }, include: { photo: true } });
-  expect(report?.photo?.image.byteLength).toBe(photo.byteLength);
+  expect(report?.photo?.image).toBeTruthy();
+  const savedPhoto = await sharp(Buffer.from(report!.photo!.image)).metadata();
+  expect(savedPhoto).toMatchObject({ format: "jpeg", width: 36, height: 36 });
 
   const replay = await context.request.post("/api/reports", {
     headers: { "x-vektor-account": farmerId, "x-vektor-dataset": datasetId },

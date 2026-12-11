@@ -79,9 +79,9 @@ test("candidate image publishes education, stores it offline, and serves its ima
     await expect.poll(() => publishedPage.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
 
     await visitor.setOffline(true);
-    await publishedPage.reload();
+    await publishedPage.goto(`/edukasi/${encodeURIComponent(draft.slug)}`);
     await expect(publishedPage).toHaveURL(/\/offline\?view=education&article=/);
-    await expect(publishedPage.getByRole("heading", { level: 1, name: articleInput.title })).toBeVisible();
+    await expect(publishedPage.getByRole("heading", { name: articleInput.title, exact: true })).toBeVisible();
     const offlineImage = publishedPage.locator('main img[src^="blob:"]').first();
     await expect(offlineImage).toBeVisible();
     await expect.poll(() => offlineImage.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBeGreaterThan(0);

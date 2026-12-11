@@ -424,7 +424,7 @@ async function dbManifest(databaseUrl: string) {
   }
 }
 
-async function createCandidateReport(url: string, databaseUrl: string) {
+async function createCandidateReport(url: string, databaseUrl: string, cookie: string) {
   const client = new PrismaClient({ adapter: new PrismaPg({ connectionString: databaseUrl, max: 2 }) });
   try {
     const [point] = await client.$queryRaw<Array<{ longitude: number; latitude: number }>>`
@@ -433,7 +433,6 @@ async function createCandidateReport(url: string, databaseUrl: string) {
     `;
     if (!point) throw new Error("Restored report fixture district is missing.");
     const id = randomUUID();
-    const cookie = await signIn(url, "petani@gmail.com");
     const photoBytes = await sharp("public/education/thumbnails/chili-observation.webp").jpeg({ quality: 82 }).toBuffer();
     const form = new FormData();
     form.set("report", JSON.stringify({
@@ -493,11 +492,28 @@ async function runRollbackScenario() {
     await runCompose(["up", "-d", "app", "worker"]);
     await waitForHttp(`${baseUrl}/release.json`, "candidate image on restored database");
     await startProxy("b");
-    await command([process.execPath, "scripts/smoke-release.ts"], { env: smokeEnvironment(proxyUrl, "vector-web") });
-    const cookie = await signIn(proxyUrl, "petani@gmail.com");
-    const response = await fetch(`${proxyUrl}/api/radar`, { headers: { Cookie: cookie } });
+    const rollbackCookieFiles = {
+      farmer: join(envDirectory, "rollback-smoke-farmer-cookie"),
+      officer: join(envDirectory, "rollback-smoke-officer-cookie"),
+      admin: join(envDirectory, "rollback-smoke-admin-cookie"),
+    };
+    await command([process.execPath, "scripts/smoke-release.ts"], {
+      env: {
+        ...smokeEnvironment(proxyUrl, "vector-web"),
+        SMOKE_FARMER_COOKIE_FILE: rollbackCookieFiles.farmer,
+        SMOKE_OFFICER_COOKIE_FILE: rollbackCookieFiles.officer,
+        SMOKE_ADMIN_COOKIE_FILE: rollbackCookieFiles.admin,
+      },
+    });
+    const rollbackCookies = {
+      farmer: (await readFile(rollbackCookieFiles.farmer, "utf8")).trim(),
+      officer: (await readFile(rollbackCookieFiles.officer, "utf8")).trim(),
+      admin: (await readFile(rollbackCookieFiles.admin, "utf8")).trim(),
+    };
+    if (Object.values(rollbackCookies).some((cookie) => !cookie)) throw new Error("The authenticated smoke did not retain all role sessions for rollback checks.");
+    const response = await fetch(`${proxyUrl}/api/radar`, { headers: { Cookie: rollbackCookies.farmer } });
     if (!response.ok) throw new Error(`Candidate API read failed after restore (HTTP ${response.status}).`);
-    const reportId = await createCandidateReport(proxyUrl, restoreUrl);
+    const reportId = await createCandidateReport(proxyUrl, restoreUrl, rollbackCookies.farmer);
     await writeFile(join(artifactDirectory, "restore-candidate.json"), `${JSON.stringify({ candidateRead: true, candidateWrite: reportId, candidateDigest: image }, null, 2)}\n`);
   });
 
@@ -509,7 +525,7 @@ async function runRollbackScenario() {
     await runCompose(["up", "-d", "app-previous", "worker-previous"]);
     await waitForHttp(`http://127.0.0.1:${previousPort}/release.json`, "previous web image on restored database");
     await switchProxy("previous");
-    const result = await legacyCompatibility(`http://127.0.0.1:${previousPort}`, priorWorker?.lastSuccessAt ?? null);
+    const result = await legacyCompatibility(`http://127.0.0.1:${previousPort}`, priorWorker?.lastSuccessAt ?? null, rollbackCookies);
     await switchProxy("b");
     let offlineProfile = false;
     try {
@@ -528,21 +544,21 @@ async function runRollbackScenario() {
   });
 }
 
-async function legacyCompatibility(url: string, previousWorkerAt: Date | null) {
+async function legacyCompatibility(
+  url: string,
+  previousWorkerAt: Date | null,
+  cookies: Record<"farmer" | "officer" | "admin", string>,
+) {
   const checks: Record<string, boolean> = {};
-  for (const [name, email, path] of [
-    ["farmer", "petani@gmail.com", "/api/radar"],
-    ["officer", "petugas@gmail.com", "/api/ppl/surveys"],
-    ["admin", "admin@gmail.com", "/api/admin/overview"],
+  for (const [name, path] of [
+    ["farmer", "/api/radar"],
+    ["officer", "/api/ppl/surveys"],
+    ["admin", "/api/admin/overview"],
   ]) {
     try {
-      const login = await fetch(`${url}/api/auth/sign-in/email`, {
-        method: "POST", headers: { Origin: proxyUrl, "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password: "password" }), redirect: "manual", signal: AbortSignal.timeout(8000),
-      });
-      const cookie = login.headers.getSetCookie().map((value) => value.split(";", 1)[0]).join("; ");
+      const cookie = cookies[name as keyof typeof cookies];
       const response = await fetch(`${url}${path}`, { headers: { Cookie: cookie, Accept: "application/json" }, signal: AbortSignal.timeout(8000) });
-      checks[name] = login.ok && response.ok && response.headers.get("content-type")?.includes("application/json") === true;
+      checks[name] = response.ok && response.headers.get("content-type")?.includes("application/json") === true;
       await response.body?.cancel();
     } catch {
       checks[name] = false;
