@@ -245,7 +245,9 @@ test("isolates queued reports and PPL copies when the same origin changes databa
     await signIn(officer, officerEmail, "dataset-switch-officer-b");
     await farmerPage.reload();
     await expect(farmerPage.getByRole("heading", { name: "Radar hama tanaman" })).toBeVisible();
-    await farmerPage.getByRole("button", { name: /Buka antrean perangkat/ }).click();
+    await farmerPage.getByRole("link", { name: "Lihat antrean laporan" }).click();
+    await expect(farmerPage.getByRole("heading", { name: "Laporan saya" })).toBeVisible();
+    await expect(farmerPage.getByRole("dialog", { name: "Antrean perangkat" })).toBeVisible();
     await expect(farmerPage.getByText("Draf berasal dari database lain. Draf tetap tersimpan di perangkat.")).toBeVisible();
 
     const staleClient = await farmerPage.evaluate(async (ownerId) => {
