@@ -41,10 +41,12 @@ export async function saveOfficerSurveys(ownerId: string) {
   assertCurrentOwner();
   await database.transaction("rw", database.accounts, database.officerSurveys, database.maps, async () => {
     assertCurrentOwner();
-    const active = await database.accounts.get("account");
-    if (active?.account.id !== ownerId || (active.datasetId ?? legacyDatasetId) !== datasetId) {
-      throw new Error("Database aktif berubah saat survei disimpan.");
-    }
+    await database.accounts.put({
+      key: "account",
+      account: currentSession.account,
+      datasetId,
+      signOutMarker: marker,
+    });
     const previous = await database.officerSurveys.get(ownerId);
     if (!previous || previous.savedAt < copy.savedAt) {
       await database.officerSurveys.put({ ...copy, ownerId, datasetId, signOutMarker: marker });
@@ -72,6 +74,7 @@ export async function readOfficerCopy(signal: AbortSignal) {
   }
   const database = offlineDb();
   const cachedAccount = await database.accounts.get("account").catch(() => undefined);
+  if (cachedAccount?.account.id !== ownerId || cachedAccount.account.role !== "officer") return undefined;
   const cachedDatasetId = cachedAccount?.datasetId ?? legacyDatasetId;
   if ((copy.datasetId ?? legacyDatasetId) !== cachedDatasetId) return undefined;
   try {

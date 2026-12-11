@@ -11,6 +11,7 @@ const farmerId = "vektor-demo-farmer-petani";
 const officerEmail = "petugas@gmail.com";
 const farmerEmail = "petani@gmail.com";
 const password = "password";
+const farmerReportKey = (clientId: string) => ({ ownerId_clientId: { ownerId: farmerId, clientId } });
 
 async function signIn(context: BrowserContext, email: string, label: string) {
   const response = await context.request.post("/api/auth/sign-in/email", {
@@ -187,7 +188,7 @@ test("upgrades a v3 offline database without losing a photo or map and syncs the
   await expect.poll(async () => {
     const state = await readOfflineState(page, id);
     if (!state.sent || state.queue) return false;
-    const saved = await db().report.findUnique({ where: { id }, select: { id: true, photo: { select: { image: true } } } });
+    const saved = await db().report.findUnique({ where: farmerReportKey(id), select: { id: true, photo: { select: { image: true } } } });
     return Boolean(saved?.photo?.image.byteLength);
   }, { timeout: 45_000 }).toBe(true);
 
@@ -200,7 +201,7 @@ test("upgrades a v3 offline database without losing a photo or map and syncs the
   expect(state.map?.fileBytes).toBeGreaterThan(0);
   expect(state.map?.signature).toBe("PMTiles");
   expect(state.map?.bytes).toBe(state.map?.fileBytes);
-  const saved = await db().report.findUnique({ where: { id }, select: { id: true, photo: { select: { image: true } } } });
+  const saved = await db().report.findUnique({ where: farmerReportKey(id), select: { id: true, photo: { select: { image: true } } } });
   expect(saved?.photo?.image.byteLength).toBeGreaterThan(0);
 });
 
@@ -252,7 +253,7 @@ test("isolates queued reports and PPL copies when the same origin changes databa
       return { status: response.status, body: await response.json() };
     }, farmerSessionA.id);
     expect(staleClient).toMatchObject({ status: 409, body: { code: "DATASET_CHANGED" } });
-    expect(await admin.report.findUnique({ where: { id: reportAId } })).toBeNull();
+    expect(await admin.report.findUnique({ where: farmerReportKey(reportAId) })).toBeNull();
 
     await officerPage.goto("/offline?view=ppl");
     await expect(officerPage.getByText("Salinan survei tidak tersedia.", { exact: false })).toBeVisible();
@@ -266,11 +267,11 @@ test("isolates queued reports and PPL copies when the same origin changes databa
     if (!sessionB.datasetId) throw new Error("Database B did not expose its dataset identifier.");
     await writeQueueItem(farmerPage, makeReport(reportBId, point), [...photo], sessionB.datasetId);
     await farmerPage.reload();
-    await expect.poll(async () => Boolean(await admin.report.findUnique({ where: { id: reportBId } })), { timeout: 45_000 }).toBe(true);
-    const reportB = await admin.report.findUnique({ where: { id: reportBId }, select: { id: true, photo: { select: { image: true } } } });
+    await expect.poll(async () => Boolean(await admin.report.findUnique({ where: farmerReportKey(reportBId) })), { timeout: 45_000 }).toBe(true);
+    const reportB = await admin.report.findUnique({ where: farmerReportKey(reportBId), select: { id: true, photo: { select: { image: true } } } });
     expect(reportB?.photo?.image.byteLength).toBeGreaterThan(0);
-    expect(await admin.report.count({ where: { id: reportBId } })).toBe(1);
-    expect(await db().report.findUnique({ where: { id: reportBId } })).toBeNull();
+    expect(await admin.report.count({ where: { ownerId: farmerId, clientId: reportBId } })).toBe(1);
+    expect(await db().report.findUnique({ where: farmerReportKey(reportBId) })).toBeNull();
   } finally {
     await admin.$disconnect();
     await farmer.close();
