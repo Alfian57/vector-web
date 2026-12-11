@@ -1,4 +1,4 @@
-import { mapPackageSchema, sessionSchema } from "../api-contracts";
+import { mapPackageSchema } from "../api-contracts";
 import { accountRequest, apiData, apiSession, ApiError } from "../client";
 import { legacyDatasetId } from "../data-identity";
 import { officerSurveyCopySchema } from "../surveys";
@@ -27,7 +27,8 @@ export async function saveOfficerSurveys(ownerId: string) {
     prepareOfflineLibrary(),
   ]);
   const currentSession = await apiSession();
-  if (currentSession.account?.id !== ownerId || currentSession.account.role !== "officer" || currentSession.datasetId !== datasetId) {
+  const activeAccount = currentSession.account;
+  if (!activeAccount || activeAccount.id !== ownerId || activeAccount.role !== "officer" || currentSession.datasetId !== datasetId) {
     throw new Error("Database aktif berubah saat survei disiapkan.");
   }
   const previousMap = await database.maps.get("karawang");
@@ -43,7 +44,7 @@ export async function saveOfficerSurveys(ownerId: string) {
     assertCurrentOwner();
     await database.accounts.put({
       key: "account",
-      account: currentSession.account,
+      account: activeAccount,
       datasetId,
       signOutMarker: marker,
     });
