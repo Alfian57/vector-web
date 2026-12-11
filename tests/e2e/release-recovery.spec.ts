@@ -7,11 +7,11 @@ import { runReleaseCompose } from "../release/compose-control";
 
 const farmerId = "vektor-demo-farmer-petani";
 const datasetId = "vector-web-jury-2026";
+const appOrigin = new URL(process.env.E2E_BASE_URL ?? "http://127.0.0.1:3000").origin;
 
 async function signIn(context: BrowserContext) {
-  const origin = new URL(process.env.E2E_BASE_URL ?? "http://127.0.0.1:3000").origin;
   const response = await context.request.post("/api/auth/sign-in/email", {
-    headers: { Origin: origin, "x-forwarded-for": "fd00:1:2:3:4:5:6:7" },
+    headers: { Origin: appOrigin, "x-forwarded-for": "fd00:1:2:3:4:5:6:7" },
     data: { email: "petani@gmail.com", password: "password" },
   });
   expect(response.ok(), `Farmer sign-in returned HTTP ${response.status()}.`).toBe(true);
@@ -122,7 +122,7 @@ test("keeps a report through database loss, syncs it once, and survives app/work
   expect(savedPhoto).toMatchObject({ format: "jpeg", width: 36, height: 36 });
 
   const replay = await context.request.post("/api/reports", {
-    headers: { "x-vektor-account": farmerId, "x-vektor-dataset": datasetId },
+    headers: { Origin: appOrigin, "x-vektor-account": farmerId, "x-vektor-dataset": datasetId },
     multipart: {
       report: JSON.stringify({
         id,
@@ -140,7 +140,7 @@ test("keeps a report through database loss, syncs it once, and survives app/work
   expect(await db().report.count({ where: { clientId: id, ownerId: farmerId } })).toBe(1);
 
   const conflict = await context.request.post("/api/reports", {
-    headers: { "x-vektor-account": farmerId, "x-vektor-dataset": datasetId },
+    headers: { Origin: appOrigin, "x-vektor-account": farmerId, "x-vektor-dataset": datasetId },
     multipart: {
       report: JSON.stringify({
         id,
