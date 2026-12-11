@@ -130,7 +130,7 @@ export async function assertReleaseSchema(client: SchemaClient) {
   const missingTables = requiredTables.filter((table) => !foundTables.has(table));
 
   const expectedColumnRows = await client.$queryRaw<{ table_name: string; column_name: string }[]>`
-    SELECT columns.table_name, columns.column_name
+    SELECT expected.table_name, expected.column_name
     FROM (VALUES
       ('alerts', 'survey_id'),
       ('alerts', 'clarification_id'),

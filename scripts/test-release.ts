@@ -94,8 +94,8 @@ async function command(args: string[], options: { capture?: boolean; stdin?: Ret
   });
   const [code, stdout, stderr] = await Promise.all([
     child.exited,
-    options.capture ? new Response(child.stdout).text() : Promise.resolve(""),
-    options.capture ? new Response(child.stderr).text() : Promise.resolve(""),
+    options.capture && child.stdout instanceof ReadableStream ? new Response(child.stdout).text() : Promise.resolve(""),
+    options.capture && child.stderr instanceof ReadableStream ? new Response(child.stderr).text() : Promise.resolve(""),
   ]);
   if (code !== 0) {
     const output = options.capture ? `\n${stdout}\n${stderr}` : "";

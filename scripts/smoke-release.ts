@@ -103,7 +103,8 @@ function educationPageSchema() {
     safeParse(value: unknown) {
       if (!value || typeof value !== "object" || !("entries" in value) || !Array.isArray(value.entries) ||
         !("hasMore" in value) || typeof value.hasMore !== "boolean" ||
-        ("totalPages" in value && value.totalPages !== undefined && (!Number.isInteger(value.totalPages) || value.totalPages < 0))) {
+        ("totalPages" in value && value.totalPages !== undefined &&
+          (typeof value.totalPages !== "number" || !Number.isInteger(value.totalPages) || value.totalPages < 0))) {
         return { success: false as const };
       }
       return value.entries.every((entry) => educationArticleSummarySchema.safeParse(entry).success)
