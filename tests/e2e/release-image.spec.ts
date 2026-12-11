@@ -11,11 +11,22 @@ test("candidate image publishes education, stores it offline, and serves its ima
   const adminRequest = admin.request;
   const origin = new URL(baseURL).origin;
   try {
-    const signIn = await adminRequest.post("/api/auth/sign-in/email", {
-      headers: { Origin: origin },
-      data: { email: "admin@gmail.com", password: "password" },
-    });
-    expect(signIn.ok(), `Admin sign-in returned HTTP ${signIn.status()}.`).toBe(true);
+    const adminCookie = process.env.VECTOR_RELEASE_ADMIN_COOKIE?.trim();
+    if (adminCookie) {
+      const cookies = adminCookie.split(/;\s*/).flatMap((cookie) => {
+        const separator = cookie.indexOf("=");
+        if (separator <= 0) return [];
+        return [{ name: cookie.slice(0, separator), value: cookie.slice(separator + 1), url: origin }];
+      });
+      expect(cookies.length, "The authenticated release smoke must provide an Admin session cookie.").toBeGreaterThan(0);
+      await admin.addCookies(cookies);
+    } else {
+      const signIn = await adminRequest.post("/api/auth/sign-in/email", {
+        headers: { Origin: origin },
+        data: { email: "admin@gmail.com", password: "password" },
+      });
+      expect(signIn.ok(), `Admin sign-in returned HTTP ${signIn.status()}.`).toBe(true);
+    }
 
     const articleInput = {
       title: `Uji rilis materi offline ${randomUUID().slice(0, 8)}`,

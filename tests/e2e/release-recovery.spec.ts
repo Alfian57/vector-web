@@ -82,9 +82,10 @@ test("keeps a report through database loss, syncs it once, and survives app/work
   test.skip(process.env.VECTOR_RELEASE_RECOVERY !== "1", "Runs only inside the isolated release Compose lab.");
   await signIn(context);
   const secondTab = await context.newPage();
-  await Promise.all([page.goto("/radar"), secondTab.goto("/radar")]);
-  await expect(page.getByRole("heading", { name: "Radar hama tanaman" })).toBeVisible();
-  await expect(secondTab.getByRole("heading", { name: "Radar hama tanaman" })).toBeVisible();
+  await Promise.all([page.goto("/radar/reports"), secondTab.goto("/radar/reports")]);
+  await expect(page.getByRole("heading", { name: "Laporan saya" })).toBeVisible();
+  await expect(secondTab.getByRole("heading", { name: "Laporan saya" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Buka antrean perangkat, \d+ laporan tersimpan/ })).toBeVisible();
   await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
 
   const id = randomUUID();
@@ -101,7 +102,7 @@ test("keeps a report through database loss, syncs it once, and survives app/work
   const unavailable = await context.request.get("/api/radar");
   expect(unavailable.status()).toBe(503);
   await page.reload();
-  await expect(page.getByRole("heading", { name: "Radar hama tanaman" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Laporan saya" })).toBeVisible();
   await page.getByRole("button", { name: /Buka antrean perangkat/ }).click();
   await expect(page.getByText("Menunggu sinkronisasi")).toBeVisible();
   expect(await readQueue(page, id)).toMatchObject({ id, photoBytes: photo.byteLength });

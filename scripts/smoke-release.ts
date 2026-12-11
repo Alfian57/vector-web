@@ -166,8 +166,12 @@ export async function runReleaseSmoke(config: SmokeConfig, fetcher: typeof fetch
     }
     const cookie = cookieHeader(signIn);
     if (!cookie) throw new ReleaseSmokeFailure(`${role} sign-in did not issue a session cookie.`);
-    const farmerCookieFile = role === "farmer" ? process.env.SMOKE_FARMER_COOKIE_FILE?.trim() : undefined;
-    if (farmerCookieFile) await writeFile(farmerCookieFile, `${cookie}\n`, { mode: 0o600 });
+    const cookieFile = role === "farmer"
+      ? process.env.SMOKE_FARMER_COOKIE_FILE?.trim()
+      : role === "admin"
+        ? process.env.SMOKE_ADMIN_COOKIE_FILE?.trim()
+        : undefined;
+    if (cookieFile) await writeFile(cookieFile, `${cookie}\n`, { mode: 0o600 });
 
     const headers = new Headers({ Accept: "application/json", Cookie: cookie });
     const sessionUrl = new URL("/api/session", base);

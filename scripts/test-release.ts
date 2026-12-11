@@ -143,13 +143,27 @@ async function startProxy(initialTarget: "a" | "b" | "previous" = "b") {
     stdin: "ignore", stdout: "inherit", stderr: "inherit", env: process.env,
   });
   children.push(child);
-  await waitForHttp(`${proxyUrl}/api/session`, "loopback release proxy");
-  const selected = await fetch(`${proxyUrl}/__vector-test/switch`, {
-    method: "POST",
-    headers: { "x-vector-proxy-token": proxyToken, "Content-Type": "application/json" },
-    body: JSON.stringify({ target: initialTarget }),
-  });
-  if (!selected.ok) throw new Error("Could not select the initial loopback release target.");
+  const deadline = Date.now() + 20_000;
+  let selected = false;
+  while (Date.now() < deadline) {
+    try {
+      const response = await fetch(`${proxyUrl}/__vector-test/switch`, {
+        method: "POST",
+        headers: { "x-vector-proxy-token": proxyToken, "Content-Type": "application/json" },
+        body: JSON.stringify({ target: initialTarget }),
+        signal: AbortSignal.timeout(2000),
+      });
+      if (response.ok) {
+        selected = true;
+        break;
+      }
+    } catch {
+      // The proxy process may need a moment to bind its loopback port.
+    }
+    await Bun.sleep(250);
+  }
+  if (!selected) throw new Error("Could not select the initial loopback release target.");
+  await waitForHttp(`${proxyUrl}/api/session`, "selected loopback release target");
 }
 
 async function switchProxy(target: "a" | "b" | "previous") {
@@ -320,14 +334,22 @@ async function runPlaywright(files: string[], url: string, env: Record<string, s
 async function runImageScenario() {
   await prepareImageLab();
   const farmerCookieFile = join(envDirectory, "smoke-farmer-cookie");
+  const adminCookieFile = join(envDirectory, "smoke-admin-cookie");
   let benchmarkCookie = "";
+  let adminCookie = "";
   await stage("authenticated three-role smoke on both prepared datasets", async () => {
     await switchProxy("b");
     await command([process.execPath, "scripts/smoke-release.ts"], {
-      env: { ...smokeEnvironment(proxyUrl, "vector-web-jury-2026"), SMOKE_FARMER_COOKIE_FILE: farmerCookieFile },
+      env: {
+        ...smokeEnvironment(proxyUrl, "vector-web-jury-2026"),
+        SMOKE_FARMER_COOKIE_FILE: farmerCookieFile,
+        SMOKE_ADMIN_COOKIE_FILE: adminCookieFile,
+      },
     });
     benchmarkCookie = (await readFile(farmerCookieFile, "utf8")).trim();
+    adminCookie = (await readFile(adminCookieFile, "utf8")).trim();
     if (!benchmarkCookie) throw new Error("The authenticated smoke did not retain its farmer session for image checks.");
+    if (!adminCookie) throw new Error("The authenticated smoke did not retain its admin session for the publishing check.");
     await switchProxy("a");
     await command([process.execPath, "scripts/smoke-release.ts"], { env: smokeEnvironment(proxyUrl, "vector-web") });
     await switchProxy("b");
@@ -347,7 +369,10 @@ async function runImageScenario() {
     });
   });
   await stage("Admin publishes an article and visitor reads it after going offline", async () => {
-    await runPlaywright(["tests/e2e/release-image.spec.ts"], proxyUrl, { VECTOR_RELEASE_IMAGE_SMOKE: "1" });
+    await runPlaywright(["tests/e2e/release-image.spec.ts"], proxyUrl, {
+      VECTOR_RELEASE_IMAGE_SMOKE: "1",
+      VECTOR_RELEASE_ADMIN_COOKIE: adminCookie,
+    });
   });
   await stage("worker recomputes Radar after direct fixture change", verifyRadarWorker);
   await stage("same-origin PWA upgrade and dataset isolation", async () => {
