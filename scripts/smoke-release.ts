@@ -1,3 +1,4 @@
+import { writeFile } from "node:fs/promises";
 import {
   adminOverviewSchema,
   alertSchema,
@@ -165,6 +166,8 @@ export async function runReleaseSmoke(config: SmokeConfig, fetcher: typeof fetch
     }
     const cookie = cookieHeader(signIn);
     if (!cookie) throw new ReleaseSmokeFailure(`${role} sign-in did not issue a session cookie.`);
+    const farmerCookieFile = role === "farmer" ? process.env.SMOKE_FARMER_COOKIE_FILE?.trim() : undefined;
+    if (farmerCookieFile) await writeFile(farmerCookieFile, `${cookie}\n`, { mode: 0o600 });
 
     const headers = new Headers({ Accept: "application/json", Cookie: cookie });
     const sessionUrl = new URL("/api/session", base);

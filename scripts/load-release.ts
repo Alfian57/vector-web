@@ -129,7 +129,13 @@ const photo = await sharp("public/education/thumbnails/chili-observation.webp").
 const photoBlob = new Blob([new Uint8Array(photo)], { type: "image/jpeg" });
 
 async function createClients(baseUrl: string) {
-  return Promise.all(roleOrder.map((role, index) => signIn(baseUrl, role, index)));
+  const [farmer, officer, admin] = await Promise.all([
+    signIn(baseUrl, "farmer", 0),
+    signIn(baseUrl, "officer", 1),
+    signIn(baseUrl, "admin", 2),
+  ]);
+  const byRole = { farmer, officer, admin };
+  return roleOrder.map((role, index) => ({ ...byRole[role], nextPath: index % readPaths[role].length }));
 }
 
 async function executeRead(baseUrl: string, client: VirtualClient, path: string, samples: Sample[], errors: PhaseResult["failures"], record: boolean) {
@@ -245,14 +251,8 @@ async function measuredPhase(baseUrl: string, profile: "baseline" | "candidate",
   return result;
 }
 
-async function prepareProfile(baseUrl: string, roleStart: number) {
-  const clients = await createClients(baseUrl);
-  if (roleStart) {
-    for (const client of clients) {
-      const index = clients.indexOf(client);
-      client.nextPath = roleStart + index;
-    }
-  }
+async function prepareProfile(baseUrl: string, existingClients?: VirtualClient[]) {
+  const clients = existingClients ?? await createClients(baseUrl);
   const farmer = clients.find((client) => client.role === "farmer");
   if (!farmer) throw new Error("A farmer session is required for load measurements.");
   await runInference(baseUrl, farmer.cookie);
@@ -286,8 +286,8 @@ async function writeReport() {
 }
 
 try {
-  const baselineClients = await prepareProfile(baselineUrl, 0);
-  const candidateClients = await prepareProfile(candidateUrl, 0);
+  const baselineClients = await prepareProfile(baselineUrl);
+  const candidateClients = await prepareProfile(candidateUrl, baselineClients.map((client) => ({ ...client, nextPath: 0 })));
 
   for (let round = 1; round <= 3; round++) {
     for (const users of [2, 4, 8]) {

@@ -11,8 +11,11 @@ export function isJuryDatabase(url: URL) {
 }
 
 export function isIsolatedSeedDatabase(url: URL, connection: string) {
-  return ["localhost", "127.0.0.1"].includes(url.hostname) && url.port !== "5433" &&
-    ["/vektor_test", "/vektor_test_seed", "/vektor_test_jury"].includes(url.pathname) && process.env.VEKTOR_TEST_SEED_URL === connection;
+  const loopback = ["localhost", "127.0.0.1"].includes(url.hostname) && url.port !== "5433";
+  const releaseCompose = url.hostname === "postgres-db" && url.port === "5432" && url.username === "vector_app";
+  return (loopback || releaseCompose) &&
+    ["/vektor_test", "/vektor_test_seed", "/vektor_test_jury"].includes(url.pathname) &&
+    process.env.VEKTOR_TEST_SEED_URL === connection;
 }
 
 export function juryDemoEnd() {

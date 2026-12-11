@@ -1,4 +1,8 @@
+import { execFile } from "node:child_process";
 import { resolve } from "node:path";
+import { promisify } from "node:util";
+
+const execFileAsync = promisify(execFile);
 
 function labSettings() {
   const project = process.env.VECTOR_TEST_COMPOSE_PROJECT;
@@ -19,7 +23,6 @@ function labSettings() {
 export async function runReleaseCompose(args: string[]) {
   const { project, composeFile, envFile } = labSettings();
   const command = [
-    "docker",
     "compose",
     "--project-name",
     project,
@@ -29,14 +32,10 @@ export async function runReleaseCompose(args: string[]) {
     envFile,
     ...args,
   ];
-  const child = Bun.spawn(command, { stdin: "ignore", stdout: "pipe", stderr: "pipe" });
-  const [exitCode, stdout, stderr] = await Promise.all([
-    child.exited,
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-  ]);
-  if (exitCode !== 0) {
-    throw new Error(`Release Compose command failed at ${args[0] ?? "operation"} (${exitCode}).\n${stdout}\n${stderr}`);
+  try {
+    const { stdout } = await execFileAsync("docker", command, { encoding: "utf8", maxBuffer: 10 * 1024 * 1024 });
+    return stdout;
+  } catch {
+    throw new Error(`Release Compose command failed at ${args[0] ?? "operation"}.`);
   }
-  return stdout;
 }

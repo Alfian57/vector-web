@@ -1,6 +1,6 @@
 import { createServer } from "node:net";
 import { randomBytes, randomUUID } from "node:crypto";
-import { appendFile, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { PrismaPg } from "@prisma/adapter-pg";
@@ -253,7 +253,7 @@ async function signIn(url: string, email: string) {
   return cookies;
 }
 
-async function verifyStaticPwaAssets() {
+async function verifyStaticPwaAssets(cookie: string) {
   const manifestResponse = await fetch(`${proxyUrl}/manifest.webmanifest`);
   if (!manifestResponse.ok) throw new Error(`Manifest request returned HTTP ${manifestResponse.status}.`);
   const manifest = await manifestResponse.json() as { icons?: Array<{ src?: string }> };
@@ -267,7 +267,6 @@ async function verifyStaticPwaAssets() {
   if (!manifest.icons?.some((icon) => icon.src === "/icon-192.png") || !manifest.icons.some((icon) => icon.src === "/icon-512.png")) {
     throw new Error("PWA manifest does not declare both required icons.");
   }
-  const cookie = await signIn(proxyUrl, "petani@gmail.com");
   const packageResponse = await fetch(`${proxyUrl}/api/map-package`, { headers: { Cookie: cookie } });
   if (!packageResponse.ok) throw new Error(`Map package metadata returned HTTP ${packageResponse.status}.`);
   const metadata = await packageResponse.json() as { url?: string; bytes?: number };
@@ -320,27 +319,32 @@ async function runPlaywright(files: string[], url: string, env: Record<string, s
 
 async function runImageScenario() {
   await prepareImageLab();
+  const farmerCookieFile = join(envDirectory, "smoke-farmer-cookie");
+  let benchmarkCookie = "";
   await stage("authenticated three-role smoke on both prepared datasets", async () => {
     await switchProxy("b");
-    await command([process.execPath, "scripts/smoke-release.ts"], { env: smokeEnvironment(proxyUrl, "vector-web-jury-2026") });
+    await command([process.execPath, "scripts/smoke-release.ts"], {
+      env: { ...smokeEnvironment(proxyUrl, "vector-web-jury-2026"), SMOKE_FARMER_COOKIE_FILE: farmerCookieFile },
+    });
+    benchmarkCookie = (await readFile(farmerCookieFile, "utf8")).trim();
+    if (!benchmarkCookie) throw new Error("The authenticated smoke did not retain its farmer session for image checks.");
     await switchProxy("a");
     await command([process.execPath, "scripts/smoke-release.ts"], { env: smokeEnvironment(proxyUrl, "vector-web") });
     await switchProxy("b");
   });
   await stage("writable media volume, ONNX inference, PMTiles, manifest, icons, and service worker", async () => {
     await runCompose(["exec", "-T", "app", "sh", "-lc", "test -w /app/uploads"]);
+    await verifyStaticPwaAssets(benchmarkCookie);
     await command([process.execPath, "scripts/benchmark-plant-ai-http.ts"], {
       env: {
         ...smokeEnvironment(baseUrl, "vector-web-jury-2026"),
         PLANT_AI_BENCH_URL: proxyUrl,
-        PLANT_AI_BENCH_EMAIL: "petani@gmail.com",
-        PLANT_AI_BENCH_PASSWORD: "password",
+        PLANT_AI_BENCH_COOKIE: benchmarkCookie,
         PLANT_AI_BENCH_ROUNDS: "1",
         PLANT_AI_BENCH_WARMUPS: "0",
         PLANT_AI_BENCH_OUT: join(artifactDirectory, "plant-ai.json"),
       },
     });
-    await verifyStaticPwaAssets();
   });
   await stage("Admin publishes an article and visitor reads it after going offline", async () => {
     await runPlaywright(["tests/e2e/release-image.spec.ts"], proxyUrl, { VECTOR_RELEASE_IMAGE_SMOKE: "1" });
@@ -440,7 +444,7 @@ async function runRollbackScenario() {
       await Bun.sleep(1000);
     }
     const previousUrl = `postgresql://vector_app:vector_app_test_password@postgres-db:5432/vektor_test`;
-    await command([...compose, "run", "--rm", "--no-deps", "-e", `DATABASE_URL=${previousUrl}`, "-e", `VEKTOR_TEST_SEED_URL=${previousUrl}`, "-e", "VEKTOR_EXPECTED_DATABASE=vektor_test", "-e", "VEKTOR_DATASET_ID=vector-web", "--entrypoint", "bun", "app-previous", "scripts/setup-db.ts"]);
+    await command([...compose, "run", "--rm", "--no-deps", "-e", `DATABASE_URL=${previousUrl}`, "-e", `VEKTOR_TEST_SEED_URL=${previousUrl}`, "-e", "VEKTOR_EXPECTED_DATABASE=vektor_test", "-e", "VEKTOR_DATASET_ID=vector-web", "-e", "VEKTOR_JURY_END_AT=", "--entrypoint", "bun", "app", "scripts/setup-db.ts"]);
     await insertFreshWeather("vektor_test", "vector_release_admin");
   });
 
