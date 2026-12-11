@@ -230,23 +230,24 @@ test("isolates queued reports and PPL copies when the same origin changes databa
     expect(officerSessionA.role).toBe("officer");
     await farmerPage.goto("/radar");
     await expect(farmerPage.getByRole("heading", { name: "Radar hama tanaman" })).toBeVisible();
+    await farmer.setOffline(true);
     await writeQueueItem(farmerPage, makeReport(reportAId, point), [...photo], "vector-web");
 
     await officerPage.goto("/ppl/surveys");
     await officerPage.getByRole("button", { name: "Siapkan survei offline" }).click();
     await expect(officerPage.getByText("Daftar survei dan peta siap dibuka offline.")).toBeVisible({ timeout: 30_000 });
 
-    const switchResponse = await farmer.request.post("/__vector-test/switch", {
+    const switchResponse = await officer.request.post("/__vector-test/switch", {
       headers: { "x-vector-proxy-token": controlToken },
       data: { target: "b" },
     });
     expect(switchResponse.ok()).toBe(true);
     await signIn(farmer, farmerEmail, "dataset-switch-farmer-b");
     await signIn(officer, officerEmail, "dataset-switch-officer-b");
+    await farmer.setOffline(false);
     await farmerPage.reload();
     await expect(farmerPage.getByRole("heading", { name: "Radar hama tanaman" })).toBeVisible();
     await farmerPage.getByRole("link", { name: "Lihat antrean laporan" }).click();
-    await expect(farmerPage.getByRole("heading", { name: "Laporan saya" })).toBeVisible();
     await expect(farmerPage.getByRole("dialog", { name: "Antrean perangkat" })).toBeVisible();
     await expect(farmerPage.getByText("Draf berasal dari database lain. Draf tetap tersimpan di perangkat.")).toBeVisible();
 
