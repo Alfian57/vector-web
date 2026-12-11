@@ -29,7 +29,7 @@ The E2E suite is sharded into four independent Chromium jobs with one Playwright
 
 ## Release-readiness lab
 
-Pushes to `feature/release-readiness-tests` first pass the normal checks above. A successful push then builds one immutable GHCR candidate digest and runs four independent GitHub-hosted Docker Compose labs: `image`, `recovery`, `rollback`, and `load`. These jobs use disposable PostGIS databases, loopback-only web ports, and a unique Compose project and volume per job. They do not contact the public site or alter a production database. The exact candidate and current `latest` baseline digests appear in each lab summary and artifact.
+Pushes to `feature/release-readiness-tests` first pass the normal checks above. A successful push then builds one immutable GHCR candidate digest and runs four independent GitHub-hosted Docker Compose labs: `image`, `recovery`, `rollback`, and a quick `load` profile. These jobs use disposable PostGIS databases, loopback-only web ports, and a unique Compose project and volume per job. They do not contact the public site or alter a production database. The exact candidate and current `latest` baseline digests appear in each lab summary and artifact.
 
 Run an individual lab with immutable image references:
 
@@ -42,7 +42,9 @@ bun run test:release --scenario rollback
 bun run test:release --scenario load
 ```
 
-The runner rejects tag-only image references. The load scenario takes about 100 minutes because it measures baseline and candidate in three rounds, with 30 seconds warmup and 90 seconds measurement at 2, 4, and 8 virtual users, plus a 10-minute soak for each round. It records endpoint p50/p95/p99, errors, inference latency, runtime digests, and container statistics. A regression is flagged when read p95 exceeds `max(baseline × 1.25, baseline + 150 ms)`, or warm inference p95 exceeds `max(baseline × 1.25, baseline + 500 ms)`. All load stays on loopback.
+The runner rejects tag-only image references. On every push, the quick profile measures baseline and candidate once each at 2, 4, and 8 virtual users for 60 seconds per level, then runs one 3-minute soak on the candidate. That is 9 minutes of measured load, plus 30-second warmups and fixture preparation. It is intended to catch availability failures and large regressions; its single-round p95 is noisier than a full comparison.
+
+For a release comparison, open `VECTOR checks` with `workflow_dispatch` on `feature/release-readiness-tests` and choose `full` for `release_load_profile`. The full profile measures baseline first and candidate second, with three rounds of 90 seconds at 2, 4, and 8 virtual users, then one 10-minute soak per image. It takes 47 minutes of measured load, plus warmups and fixture preparation. The `quick` option keeps manual validation shorter. Both profiles record endpoint p50/p95/p99, errors, inference latency, runtime digests, and container statistics. A regression is flagged when read p95 exceeds `max(baseline × 1.25, baseline + 150 ms)`, or warm inference p95 exceeds `max(baseline × 1.25, baseline + 500 ms)`. All load stays on loopback.
 
 The image lab checks the candidate's three seeded demo roles, both dataset preflights, ONNX inference, the PMTiles package, manifest/icons/service worker, writable upload storage, a worker Radar update, PWA IndexedDB upgrade and same-origin database switch, and an Admin-to-visitor offline education flow. The recovery lab stops only its disposable database, checks that a queued photo survives, verifies single report acknowledgement under two-tab sync, replays identical and conflicting report IDs, and restarts the app and worker. The restore lab compares a PostgreSQL custom dump/restore manifest and records prior-image compatibility as either `image-rollback-compatible` or `forward-fix-required`; a successful restore remains distinct from image rollback compatibility.
 

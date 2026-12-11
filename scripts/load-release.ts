@@ -28,6 +28,11 @@ const baselineDigest = process.env.RELEASE_BASELINE_DIGEST?.trim() ?? "";
 const candidateDigest = process.env.RELEASE_CANDIDATE_DIGEST?.trim() ?? "";
 const authOrigin = process.env.RELEASE_AUTH_ORIGIN?.trim() ?? "";
 const outputPath = process.env.RELEASE_LOAD_OUT?.trim();
+const loadProfile = process.env.RELEASE_LOAD_PROFILE?.trim() || "full";
+if (loadProfile !== "quick" && loadProfile !== "full") {
+  throw new Error("RELEASE_LOAD_PROFILE must be 'quick' or 'full'.");
+}
+const loadRounds = loadProfile === "quick" ? 1 : 3;
 const datasetId = "vector-web-jury-2026";
 const farmerId = "vektor-demo-farmer-petani";
 const accounts: Record<Role, { email: string; id: string }> = {
@@ -212,7 +217,9 @@ async function runInference(baseUrl: string, cookie: string) {
 
 async function measuredPhase(baseUrl: string, profile: "baseline" | "candidate", round: number, clients: VirtualClient[], users: number, soak = false) {
   const warmMs = 30_000;
-  const measuredMs = soak ? 10 * 60_000 : 90_000;
+  const measuredMs = soak
+    ? (loadProfile === "quick" ? 3 : 10) * 60_000
+    : (loadProfile === "quick" ? 60 : 90) * 1000;
   const warmUntil = Date.now() + warmMs;
   const finishedAt = warmUntil + measuredMs;
   const samples: Sample[] = [];
@@ -277,6 +284,7 @@ async function writeReport() {
   if (!outputPath) return;
   await mkdir(dirname(outputPath), { recursive: true });
   const body = {
+    loadProfile,
     candidateDigest,
     baselineDigest,
     phases,
@@ -286,25 +294,28 @@ async function writeReport() {
 }
 
 try {
+  console.log(`Load profile: ${loadProfile} (${loadRounds} round${loadRounds === 1 ? "" : "s"} per image).`);
   const baselineClients = await prepareProfile(baselineUrl);
   const candidateClients = await prepareProfile(candidateUrl, baselineClients.map((client) => ({ ...client, nextPath: 0 })));
 
-  for (let round = 1; round <= 3; round++) {
+  for (let round = 1; round <= loadRounds; round++) {
     for (const users of [2, 4, 8]) {
       await measuredPhase(baselineUrl, "baseline", round, baselineClients, users);
       await writeReport();
     }
-    await measuredPhase(baselineUrl, "baseline", round, baselineClients, 4, true);
+  }
+  if (loadProfile === "full") {
+    await measuredPhase(baselineUrl, "baseline", loadRounds, baselineClients, 4, true);
     await writeReport();
   }
-  for (let round = 1; round <= 3; round++) {
+  for (let round = 1; round <= loadRounds; round++) {
     for (const users of [2, 4, 8]) {
       await measuredPhase(candidateUrl, "candidate", round, candidateClients, users);
       await writeReport();
     }
-    await measuredPhase(candidateUrl, "candidate", round, candidateClients, 4, true);
-    await writeReport();
   }
+  await measuredPhase(candidateUrl, "candidate", loadRounds, candidateClients, 4, true);
+  await writeReport();
 } catch (error) {
   failures.push(error instanceof Error ? error.message : "Unexpected load runner failure.");
 } finally {
@@ -341,6 +352,8 @@ if (Object.values(comparison).some(({ regression }) => regression) || inferenceC
 
 await writeReport();
 const final = {
+  loadProfile,
+  roundsPerImage: loadRounds,
   baselineDigest,
   candidateDigest,
   phases,

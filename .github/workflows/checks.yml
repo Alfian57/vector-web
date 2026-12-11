@@ -5,6 +5,15 @@ on:
     branches-ignore: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      release_load_profile:
+        description: Load profile for the isolated release lab
+        required: true
+        type: choice
+        options:
+          - quick
+          - full
+        default: quick
   workflow_call:
 
 permissions:
@@ -366,6 +375,7 @@ jobs:
         env:
           VECTOR_TEST_IMAGE: ${{ needs.publish-release-candidate.outputs.image }}
           VECTOR_TEST_PREVIOUS_IMAGE: ${{ needs.publish-release-candidate.outputs.previous }}
+          RELEASE_LOAD_PROFILE: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.release_load_profile == 'full' && 'full' || 'quick' }}
         run: bun run test:release --scenario ${{ matrix.scenario }}
       - uses: actions/upload-artifact@v7
         if: always()
