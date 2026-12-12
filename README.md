@@ -185,7 +185,7 @@ Menjelang penjurian, arahkan `DATABASE_URL` ke database lomba yang kosong. Jalan
 
 Setelah inisialisasi lulus, arahkan web dan worker ke `vector_web_jury` melalui `DATABASE_URL` dan gunakan `VEKTOR_DATASET_ID=vector-web-jury-2026`. Kosongkan `FONNTE_TOKEN` untuk lingkungan lomba. Masuk lewat email sebagai ketiga peran dan verifikasi Radar, laporan, peringatan, survei, serta draf edukasi. Gunakan database uji terpisah untuk gladi bersih yang mengubah laporan atau progres survei.
 
-`VEKTOR_DATASET_ID` memberi PWA identitas untuk menyimpan draf dan salinan offline sesuai database aktif. Gunakan `vector-web` untuk database lama. Prosedur CI, image lab, secret smoke production, serta checklist pemasangan PWA di Android/iPhone dijelaskan di [panduan CI](docs/engineering/ci.md).
+`VEKTOR_DATASET_ID` memberi PWA identitas untuk menyimpan draf dan salinan offline sesuai database aktif. Gunakan `vector-web` untuk database lama. Pemeriksaan wajib GitHub Actions, alur deployment production, dan daftar pengujian yang tersedia di repository dijelaskan di [panduan CI](docs/engineering/ci.md). Pengecekan pemasangan PWA di Android/iPhone ada di [checklist perangkat](docs/engineering/pwa-device-checklist.md).
 
 Seed lomba memberi survei demo tenggat 14 hari sejak inisialisasi. Sampai waktu yang sama, Radar menyertakan temuan simulasi yang masih berada dalam jendela tujuh hari saat seed pertama. Laporan yang dibuat saat demo tetap mengikuti jendela tujuh hari berjalan.
 

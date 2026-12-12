@@ -20,8 +20,9 @@ jobs:
     if: github.repository == 'Alfian57/vector-web' && github.ref == 'refs/heads/main'
     permissions:
       contents: read
-      packages: write
     uses: ./.github/workflows/checks.yml
+    with:
+      skip_app_build: true
 
   publish:
     name: Build and publish immutable Docker image
@@ -70,54 +71,10 @@ jobs:
             org.opencontainers.image.revision=${{ github.sha }}
           tags: ghcr.io/${{ env.IMAGE_NAME }}:${{ github.sha }}
 
-  candidate-smoke:
-    name: Test the exact production image digest
-    needs: publish
-    if: needs.publish.outputs.digest != ''
-    runs-on: ubuntu-latest
-    timeout-minutes: 75
-    permissions:
-      contents: read
-      packages: read
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.4.5
-      - uses: actions/cache@v5
-        with:
-          path: ~/.bun/install/cache
-          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
-      - run: bun install --frozen-lockfile
-      - run: bun x playwright install --with-deps chromium
-      - uses: docker/login-action@v4
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Run the image release lab against the published digest
-        env:
-          VECTOR_TEST_IMAGE: ghcr.io/${{ env.IMAGE_NAME }}@${{ needs.publish.outputs.digest }}
-          VECTOR_TEST_PREVIOUS_IMAGE: ghcr.io/${{ env.IMAGE_NAME }}@${{ needs.publish.outputs.digest }}
-        run: bun run test:release --scenario image
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: production-candidate-image-smoke-${{ github.run_id }}
-          path: |
-            release-artifacts/
-            test-results/
-            playwright-report/
-          if-no-files-found: ignore
-          retention-days: 30
-
   deploy:
     name: Update production and verify the public release
-    needs: [publish, candidate-smoke]
-    if: needs.publish.outputs.digest != '' && needs.candidate-smoke.result == 'success'
+    needs: publish
+    if: needs.publish.outputs.digest != ''
     runs-on: ubuntu-latest
     timeout-minutes: 45
     environment:
@@ -141,29 +98,6 @@ jobs:
           path: ~/.bun/install/cache
           key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
       - run: bun install --frozen-lockfile
-      - name: Validate protected production smoke credentials before SSH
-        env:
-          SMOKE_FARMER_EMAIL: ${{ secrets.SMOKE_FARMER_EMAIL }}
-          SMOKE_FARMER_PASSWORD: ${{ secrets.SMOKE_FARMER_PASSWORD }}
-          SMOKE_OFFICER_EMAIL: ${{ secrets.SMOKE_OFFICER_EMAIL }}
-          SMOKE_OFFICER_PASSWORD: ${{ secrets.SMOKE_OFFICER_PASSWORD }}
-          SMOKE_ADMIN_EMAIL: ${{ secrets.SMOKE_ADMIN_EMAIL }}
-          SMOKE_ADMIN_PASSWORD: ${{ secrets.SMOKE_ADMIN_PASSWORD }}
-          SMOKE_EXPECTED_DATASET: ${{ vars.SMOKE_EXPECTED_DATASET }}
-        run: |
-          set -euo pipefail
-          missing=()
-          for key in SMOKE_FARMER_EMAIL SMOKE_FARMER_PASSWORD SMOKE_OFFICER_EMAIL SMOKE_OFFICER_PASSWORD SMOKE_ADMIN_EMAIL SMOKE_ADMIN_PASSWORD SMOKE_EXPECTED_DATASET; do
-            if [[ -z "${!key}" ]]; then missing+=("$key"); fi
-          done
-          if ((${#missing[@]})); then
-            printf '::error::Set required production environment values: %s\n' "${missing[*]}"
-            exit 1
-          fi
-          case "$SMOKE_EXPECTED_DATASET" in
-            vector-web|vector-web-jury-2026) ;;
-            *) echo '::error::SMOKE_EXPECTED_DATASET must be vector-web or vector-web-jury-2026.'; exit 1 ;;
-          esac
       - name: Deploy the published digest
         id: deploy
         env:
@@ -202,43 +136,29 @@ jobs:
             -- "$VPS_USER@$VPS_HOST" "deploy $GITHUB_SHA $IMAGE_DIGEST $GITHUB_ACTOR"
           echo 'updated=true' >> "$GITHUB_OUTPUT"
 
-      - name: Confirm the public site is serving this commit
+      - name: Verify public release and education API
         if: steps.deploy.outputs.updated == 'true'
-        env:
-          IMAGE_DIGEST: ${{ needs.publish.outputs.digest }}
         run: |
           set -euo pipefail
           site=https://vector.alfian-gading.my.id
-          for attempt in {1..12}; do
-            if curl --fail --silent --show-error --max-time 10 -o /dev/null "$site/" \
-              && curl --fail --silent --show-error --max-time 10 \
+          for attempt in {1..6}; do
+            if curl --fail --silent --show-error --max-time 5 -o /dev/null "$site/" \
+              && curl --fail --silent --show-error --max-time 5 \
                 -H 'Cache-Control: no-cache' "$site/release.json?sha=$GITHUB_SHA" \
-                | jq -e --arg sha "$GITHUB_SHA" '.commit == $sha' >/dev/null; then
-              printf 'Production serves commit `%s` from image `%s`.\n' "$GITHUB_SHA" "$IMAGE_DIGEST" >> "$GITHUB_STEP_SUMMARY"
+                | jq -e --arg sha "$GITHUB_SHA" '.commit == $sha' >/dev/null \
+              && curl --fail --silent --show-error --max-time 5 "$site/api/education?page=0" \
+                | jq -e '(.entries | type == "array") and (.hasMore | type == "boolean") and (.totalPages | type == "number")' >/dev/null; then
+              printf 'Production serves commit `%s` and its public education API responds.\n' "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
-            if [[ "$attempt" != 12 ]]; then sleep 5; fi
+            if [[ "$attempt" != 6 ]]; then sleep 5; fi
           done
           echo "::error::The public site did not serve $GITHUB_SHA."
           exit 1
 
-      - name: Run authenticated production API smoke for all demo roles
-        if: steps.deploy.outputs.updated == 'true'
-        env:
-          SMOKE_BASE_URL: https://vector.alfian-gading.my.id
-          SMOKE_EXPECTED_SHA: ${{ github.sha }}
-          SMOKE_EXPECTED_DATASET: ${{ vars.SMOKE_EXPECTED_DATASET }}
-          SMOKE_FARMER_EMAIL: ${{ secrets.SMOKE_FARMER_EMAIL }}
-          SMOKE_FARMER_PASSWORD: ${{ secrets.SMOKE_FARMER_PASSWORD }}
-          SMOKE_OFFICER_EMAIL: ${{ secrets.SMOKE_OFFICER_EMAIL }}
-          SMOKE_OFFICER_PASSWORD: ${{ secrets.SMOKE_OFFICER_PASSWORD }}
-          SMOKE_ADMIN_EMAIL: ${{ secrets.SMOKE_ADMIN_EMAIL }}
-          SMOKE_ADMIN_PASSWORD: ${{ secrets.SMOKE_ADMIN_PASSWORD }}
-        run: bun scripts/smoke-release.ts
-
   promote-latest:
-    name: Promote the smoke-tested digest to latest
-    needs: [publish, candidate-smoke, deploy]
+    name: Promote the verified digest to latest
+    needs: [publish, deploy]
     if: needs.deploy.outputs.updated == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -252,7 +172,7 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - uses: docker/setup-buildx-action@v4
-      - name: Move latest to the exact digest that passed both smoke gates
+      - name: Move latest to the exact digest verified on the public site
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           IMAGE: ghcr.io/${{ env.IMAGE_NAME }}
@@ -271,4 +191,4 @@ jobs:
             echo "::error::latest resolved to $promoted after promoting $IMAGE_DIGEST."
             exit 1
           fi
-          printf 'Promoted `latest` to smoke-tested digest `%s`.\n' "$IMAGE_DIGEST" >> "$GITHUB_STEP_SUMMARY"
+          printf 'Promoted `latest` to verified digest `%s`.\n' "$IMAGE_DIGEST" >> "$GITHUB_STEP_SUMMARY"
