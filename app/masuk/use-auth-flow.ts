@@ -6,6 +6,7 @@ import { useState, type FormEvent } from "react";
 import { api, ApiError, jsonRequest } from "@/lib/client";
 import { adminPath, dashboardReturnPath, officerPath, radarCreateReportHash, radarPath } from "@/lib/routes";
 import { normalizeWhatsAppNumber } from "@/lib/whatsapp";
+import { clearOtherOfficerCopies } from "@/lib/pwa/device-session";
 
 const auth = createAuthClient({ plugins: [phoneNumberClient()] });
 
@@ -76,6 +77,7 @@ export function useAuthFlow({
     }
     const user = result.data?.user;
     const role = user && "role" in user ? user.role : null;
+    await clearOtherOfficerCopies(role === "officer" ? user?.id : undefined).catch(() => {});
     const start = role === "admin" ? adminPath : role === "officer" ? officerPath : radarPath;
     const roleDestination = role === "admin" || role === "officer" || role === "farmer"
       ? dashboardReturnPath(nextPath, role)

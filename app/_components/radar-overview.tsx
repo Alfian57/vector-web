@@ -44,7 +44,7 @@ export function RadarOverview({
               <span className="sr-only">{number.format(total)}</span>
             </strong>
             <span>Temuan terverifikasi</span>
-            <small>7 hari terakhir</small>
+            <small>{snapshot.demoActiveUntil ? "7 hari terakhir dan data simulasi penjurian" : "7 hari terakhir"}</small>
           </div>
           <dl className="dashboard-radar-overview-stats">
             <div>

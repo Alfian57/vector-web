@@ -16,6 +16,7 @@
     "test:integration": "bun scripts/test-integration.ts",
     "test:e2e": "playwright test",
     "test:e2e:ci": "bun scripts/test-e2e-ci.ts",
+    "test:release": "bun scripts/test-release.ts",
     "test:ai": "bun test tests/ai",
     "ai:evaluate": "bun scripts/evaluate-plant-ai.ts",
     "ai:evaluate:ood": "bun scripts/evaluate-plant-ai-ood.ts",

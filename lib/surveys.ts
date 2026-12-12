@@ -55,6 +55,12 @@ export const surveyPageSchema = z.object({
 export const farmerSurveySchema = surveySummarySchema.extend({
   plots: z.array(position.extend({ id: uuid, name: z.string() })),
 });
+export const officerSurveyCopySchema = z.object({
+  savedAt: z.iso.datetime(),
+  validUntil: z.iso.datetime(),
+  surveys: z.array(farmerSurveySchema),
+});
+export type OfficerSurveyCopy = z.infer<typeof officerSurveyCopySchema>;
 export type FarmerSurvey = z.infer<typeof farmerSurveySchema>;
 export type SurveySummary = z.infer<typeof surveySummarySchema>;
 export type SurveyProgress = z.infer<typeof surveyProgressSchema>;

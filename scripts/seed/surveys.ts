@@ -1,13 +1,14 @@
 import type { DatabaseTransaction } from "../../lib/server/db";
+import { demoSurveyId } from "../../lib/server/jury-demo";
 import { districts } from "../seed-data";
 import { ago, demoId, farmer, officer } from "./shared";
 
-export async function seedSurveyAndClarification(client: DatabaseTransaction) {
-  const surveyId = demoId(600);
+export async function seedSurveyAndClarification(client: DatabaseTransaction, dueAt = ago(-48)) {
+  const surveyId = demoSurveyId;
   await client.$executeRaw`
     INSERT INTO surveys (id, district_id, crop, finding, target_plots, due_at, created_at, author_id)
     VALUES (${surveyId}::uuid, ${districts.tempuran}, 'corn', 'disease_common_rust', 3,
-      ${ago(-48).toISOString()}::timestamptz, ${ago(36).toISOString()}::timestamptz, ${officer.id})
+      ${dueAt.toISOString()}::timestamptz, ${ago(36).toISOString()}::timestamptz, ${officer.id})
     ON CONFLICT (id) DO NOTHING
   `;
   const plotId = demoId(540);

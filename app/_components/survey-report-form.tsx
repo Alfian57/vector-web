@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { accountRequest, apiData, ApiError, errorMessage } from "@/lib/client";
+import { accountRequest, apiData, apiSession, ApiError, errorMessage } from "@/lib/client";
 import { cropLabels, findings, formatDate, type MapPackage } from "@/lib/domain";
 import { farmerSurveySchema, type FarmerSurvey } from "@/lib/surveys";
 import { offlineDb, type OfflineMap } from "@/lib/pwa/storage";
+import { legacyDatasetId } from "@/lib/data-identity";
 import { tw } from "@/lib/tw";
 import { DashboardSkeleton, DashboardState } from "./dashboard-state";
 import { ReportForm } from "./report-form";
@@ -36,34 +37,62 @@ export function SurveyReportForm({
     async function load() {
       if (online) {
         try {
+          const active = await database.accounts.get("account");
+          if (active?.account.id !== ownerId) throw new Error("Sesi pemilik berubah.");
+          const datasetId = active.datasetId ?? legacyDatasetId;
+          const before = await apiSession({ signal });
+          if (before.account?.id !== ownerId || before.datasetId !== datasetId) {
+            throw new Error("Database aktif berubah. Muat ulang undangan survei.");
+          }
           const survey = await apiData(
             `surveys/${encodeURIComponent(id)}`,
             farmerSurveySchema,
             accountRequest(ownerId, { signal }),
           );
           if (signal.aborted) return;
-          await database
+          const after = await apiSession({ signal });
+          if (after.account?.id !== ownerId || after.datasetId !== datasetId) {
+            if (!signal.aborted) setResult({ issue: "Database aktif berubah. Muat ulang undangan survei." });
+            return;
+          }
+          const saved = await database
             .transaction("rw", database.accounts, database.surveys, async () => {
               const active = await database.accounts.get("account");
-              if (!signal.aborted && active?.account.id === ownerId)
-                await database.surveys.put({ key, ownerId, survey });
+              if (signal.aborted || active?.account.id !== ownerId ||
+                (active.datasetId ?? legacyDatasetId) !== datasetId) return false;
+              await database.surveys.put({ key, ownerId, datasetId, survey });
+              return true;
             })
-            .catch(() => {});
+            .catch(() => false);
+          if (!saved) {
+            if (!signal.aborted) setResult({ issue: "Database aktif berubah. Muat ulang undangan survei." });
+            return;
+          }
           if (!signal.aborted) setResult({ survey });
           return;
         } catch (error) {
           if (signal.aborted) return;
           if (error instanceof ApiError && [400, 401, 403, 404, 422].includes(error.status)) {
-            await database.surveys.delete(key).catch(() => {});
+            const [active, cached] = await Promise.all([
+              database.accounts.get("account").catch(() => undefined),
+              database.surveys.get(key).catch(() => undefined),
+            ]);
+            if (active?.account.id === ownerId && cached?.ownerId === ownerId &&
+              (cached.datasetId ?? legacyDatasetId) === (active.datasetId ?? legacyDatasetId)) {
+              await database.surveys.delete(key).catch(() => {});
+            }
             if (!signal.aborted) setResult({ issue: errorMessage(error) });
             return;
           }
         }
       }
       const cached = await database.surveys.get(key).catch(() => undefined);
+      const active = await database.accounts.get("account").catch(() => undefined);
+      const datasetMatches = cached && active?.account.id === ownerId &&
+        (cached.datasetId ?? legacyDatasetId) === (active.datasetId ?? legacyDatasetId);
       if (!signal.aborted) {
         setResult(
-          cached?.ownerId === ownerId
+          cached?.ownerId === ownerId && datasetMatches
             ? { survey: cached.survey }
             : { issue: "Sambungkan perangkat ke internet untuk membuka undangan survei ini." },
         );

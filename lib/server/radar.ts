@@ -10,6 +10,7 @@ import {
 import { nearbySearchMeters, windMonitoringFindings } from "@/lib/radar-wind";
 import { Prisma } from "../../generated/prisma/client";
 import { db, type DatabaseTransaction } from "./db";
+import { demoSurveyId, jurySeedId } from "./jury-demo";
 
 export async function bumpRevision(client: DatabaseTransaction) {
   await client.radarState.update({ where: { onlyRow: true }, data: { revision: { increment: 1 } } });
@@ -59,10 +60,27 @@ export async function createAlert(
 
 const summaryColumns = Prisma.sql`d.id, d.name, c.crop::text AS crop, c.finding::text AS finding, c.count, c.clustered`;
 
-const activeRadarReport = Prisma.sql`
-  status = 'verified' AND finding NOT IN ('unknown', 'healthy')
-  AND observed_at BETWEEN now() - INTERVAL '7 days' AND now()
-`;
+function activeJuryWindow(at: Date) {
+  return Prisma.sql`
+    SELECT seed.created_at, survey.due_at
+    FROM activity_logs seed JOIN surveys survey ON survey.id = ${demoSurveyId}::uuid
+    WHERE seed.id = ${jurySeedId}::uuid AND ${at}::timestamptz < survey.due_at
+  `;
+}
+
+function activeRadarReport(at: Date) {
+  return Prisma.sql`
+    status = 'verified' AND finding NOT IN ('unknown', 'healthy')
+    AND observed_at <= ${at}::timestamptz
+    AND (
+      observed_at >= ${at}::timestamptz - INTERVAL '7 days'
+      OR (is_demo AND EXISTS (
+        SELECT 1 FROM (${activeJuryWindow(at)}) jury
+        WHERE reports.observed_at BETWEEN jury.created_at - INTERVAL '7 days' AND jury.created_at
+      ))
+    )
+  `;
+}
 
 const monitoringRadius = { mild: 150, moderate: 300, severe: 500 } as const;
 const windPairs = Prisma.join(
@@ -74,12 +92,12 @@ type RadarPointRow = Omit<RadarPoint, "radiusMeters" | "windObservations" | "dem
   storedDemoZone: unknown;
 };
 
-export async function radarPoints({ demoOnly = false } = {}): Promise<RadarPoint[]> {
+export async function radarPoints({ demoOnly = false, at = new Date() } = {}): Promise<RadarPoint[]> {
   const rows = await db().$queryRaw<RadarPointRow[]>`
     WITH recent AS (
       SELECT id, district_id, crop, finding, severity, geom, observed_at, demo_zone
       FROM reports
-      WHERE ${activeRadarReport} ${demoOnly ? Prisma.sql`AND is_demo` : Prisma.empty}
+      WHERE ${activeRadarReport(at)} ${demoOnly ? Prisma.sql`AND is_demo` : Prisma.empty}
     ), wind_locations AS (
       SELECT DISTINCT crop, finding, geom, geom::geography AS location
       FROM recent
@@ -113,7 +131,7 @@ export async function radarPoints({ demoOnly = false } = {}): Promise<RadarPoint
 }
 
 export async function radarSnapshot(): Promise<RadarSnapshot> {
-  const [row] = await db().$queryRaw<RadarSnapshot[]>`
+  const [row] = await db().$queryRaw<(Omit<RadarSnapshot, "demoActiveUntil"> & { demoActiveUntil: Date | null })[]>`
     WITH days AS (SELECT (now() AT TIME ZONE 'Asia/Jakarta')::date - 27 AS first_day),
     weeks AS (SELECT first_day + week * 7 AS start_day FROM days CROSS JOIN generate_series(0, 3) AS week),
     weekly_counts AS (
@@ -127,15 +145,17 @@ export async function radarSnapshot(): Promise<RadarSnapshot> {
     SELECT updated_at AS "updatedAt", (
       SELECT COALESCE(jsonb_agg(summary ORDER BY id, crop::crop, finding::finding), '[]'::jsonb)
       FROM (SELECT ${summaryColumns} FROM radar_counts c JOIN districts d ON d.id = c.district_id) summary
-    ) AS summaries, (SELECT jsonb_agg(week ORDER BY "startOn") FROM weekly_counts week) AS trend
+    ) AS summaries, (SELECT jsonb_agg(week ORDER BY "startOn") FROM weekly_counts week) AS trend,
+      (SELECT due_at FROM (${activeJuryWindow(new Date())}) jury) AS "demoActiveUntil"
     FROM radar_state WHERE only_row
   `;
-  return row;
+  const { demoActiveUntil, ...snapshot } = row;
+  return demoActiveUntil ? { ...snapshot, demoActiveUntil: demoActiveUntil.toISOString() } : snapshot;
 }
 
 export async function recomputeRadar(
   client: DatabaseTransaction,
-  { corrected = false, notify = true }: { corrected?: boolean; notify?: boolean } = {},
+  { corrected = false, notify = true, at = new Date() }: { corrected?: boolean; notify?: boolean; at?: Date } = {},
 ) {
   await client.$queryRaw`SELECT 1 FROM radar_state WHERE only_row FOR UPDATE`;
   const previous = await client.$queryRaw<DistrictSummary[]>`
@@ -148,7 +168,7 @@ export async function recomputeRadar(
         ST_ClusterDBSCAN(ST_Transform(geom, 32748), 500, 3)
           OVER (PARTITION BY crop, finding ORDER BY id) AS cluster
       FROM reports
-      WHERE ${activeRadarReport}
+      WHERE ${activeRadarReport(at)}
     )
     SELECT d.id, d.name, r.crop::text AS crop, r.finding::text AS finding,
       count(*)::int AS count, bool_or(cluster IS NOT NULL) AS clustered

@@ -17,6 +17,7 @@ export function useRadarMapFeatures({
   points,
   towardDegrees,
   selected,
+  plotLocations,
   focusedDistrict,
   fitDistricts,
   ready,
@@ -30,6 +31,7 @@ export function useRadarMapFeatures({
   points: readonly RadarPoint[];
   towardDegrees: number | undefined;
   selected: Position | undefined;
+  plotLocations?: readonly Position[];
   focusedDistrict: string | undefined;
   fitDistricts: boolean | undefined;
   ready: boolean;
@@ -57,14 +59,16 @@ export function useRadarMapFeatures({
   useEffect(() => {
     const instance = map.current;
     if (!instance) return;
-    return whenStyleReady(instance, pinSource, (source) =>
-      source.setData(
-        selected
-          ? { type: "Point", coordinates: [selected.longitude, selected.latitude] }
-          : { type: "FeatureCollection", features: [] },
-      ),
-    );
-  }, [map, selected, ready, tileUrl, offlineMap]);
+    const locations = plotLocations ?? (selected ? [selected] : []);
+    return whenStyleReady(instance, pinSource, (source) => source.setData({
+      type: "FeatureCollection",
+      features: locations.map(({ longitude, latitude }) => ({
+        type: "Feature",
+        geometry: { type: "Point", coordinates: [longitude, latitude] },
+        properties: {},
+      })),
+    }));
+  }, [map, selected, plotLocations, ready, tileUrl, offlineMap]);
 
   useEffect(() => {
     const instance = map.current;

@@ -60,7 +60,9 @@ export function OfficerMapPanel({
           <p>
             {selected
               ? `Lokasi laporan di ${selected.districtName}`
-              : "Titik laporan terverifikasi dalam tujuh hari terakhir"}
+              : radar?.demoActiveUntil
+                ? "Titik laporan terverifikasi dan data simulasi penjurian"
+                : "Titik laporan terverifikasi dalam tujuh hari terakhir"}
           </p>
           {workspace && (radar || radarIssue) && (
             <p role="status">

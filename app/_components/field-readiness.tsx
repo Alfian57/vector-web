@@ -1,6 +1,7 @@
 import { ArrowRight, Download, ListTodo, Map } from "lucide-react";
 import { radarReportQueuePath } from "@/lib/routes";
 import { DashboardSkeleton } from "./dashboard-state";
+import { InstallVector } from "./install-vector";
 import type { useRadar } from "./use-radar";
 
 const number = new Intl.NumberFormat("id-ID");
@@ -94,6 +95,7 @@ export function FieldReadiness({
           </a>
         </div>
       </div>
+      <InstallVector />
       {mapResult === "error" && mapMessage && (
         <p className="dashboard-readiness-feedback" role="alert">
           {mapMessage}

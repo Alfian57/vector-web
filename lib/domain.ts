@@ -494,6 +494,7 @@ export type RadarSnapshot = {
   updatedAt: string;
   summaries: DistrictSummary[];
   trend?: ObservedWeek[];
+  demoActiveUntil?: string;
 };
 export type Weather = {
   observedAt: string;

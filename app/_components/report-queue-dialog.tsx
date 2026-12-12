@@ -134,15 +134,19 @@ export function ReportQueueDialog({
                         </td>
                         <td>{formatDate(item.report.observedAt)} WIB</td>
                         <td className={tw(item.error ? "error-text" : undefined)}>
-                          {item.error ?? <span className={tw("tag tag-pending")}>Menunggu sinkronisasi</span>}
+                          {item.datasetChanged
+                            ? "Draf berasal dari database lain. Draf tetap tersimpan di perangkat."
+                            : item.error ?? <span className={tw("tag tag-pending")}>Menunggu sinkronisasi</span>}
                         </td>
                         <td>
-                          {item.error && (
+                          {item.datasetChanged ? (
+                            <ActionIcon onClick={() => discardReport(item.id)} label="Hapus draf dari database lain" icon="trash" />
+                          ) : item.error ? (
                             <div className="dashboard-action-group">
                               <ActionIcon onClick={() => onEdit(item.id)} label="Perbaiki laporan" icon="pencil" />
                               <ActionIcon onClick={() => discardReport(item.id)} label="Hapus laporan" icon="trash" />
                             </div>
-                          )}
+                          ) : null}
                         </td>
                       </tr>
                     ))}

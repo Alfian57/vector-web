@@ -283,6 +283,7 @@ export const radarPointsSchema = z.array(
 
 export const radarSnapshotSchema: z.ZodType<RadarSnapshot> = z.object({
   updatedAt: z.iso.datetime(),
+  demoActiveUntil: z.iso.datetime().optional(),
   summaries: z.array(
     z.object({
       id: z.string(),

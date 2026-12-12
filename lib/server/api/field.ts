@@ -20,6 +20,7 @@ import { pageNumber, type ApiRouteContext } from "./shared";
 import { clarificationInput } from "@/lib/report-clarifications";
 import { clarificationPhoto, listClarifications, requestClarification, respondToClarification } from "../report-clarifications";
 import { findFarmerSurvey } from "../surveys";
+import { assertReportDataset } from "../dataset";
 
 const pushEndpoint = subscriptionInput.pick({ endpoint: true });
 
@@ -110,6 +111,7 @@ export async function handleFieldApi({
     if (method === "POST") {
       requireFarmer(account);
       if (!requestedOwner) throw new RequestError(403, "Masuk kembali dengan akun pemilik laporan.");
+      assertReportDataset(request);
       const { id: reportId, created } = await createReport(request, account);
       return json({ id: reportId }, created ? 201 : 200);
     }

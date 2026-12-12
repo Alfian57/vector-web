@@ -9,6 +9,7 @@ Sistem mendukung laporan lokal saat koneksi terputus, peta offline, pusat edukas
 ## Daftar isi
 
 - [Fitur dan hak akses](#fitur-dan-hak-akses)
+- [Pemasangan dan akses offline](#pemasangan-dan-akses-offline)
 - [Alur kerja sistem](#alur-kerja-sistem)
 - [Arsitektur dan teknologi](#arsitektur-dan-teknologi)
 - [Menjalankan di lokal](#menjalankan-di-lokal)
@@ -41,6 +42,12 @@ Pada ponsel, navigasi utama tersedia di bawah layar. Pencarian dashboard menduku
 Landing page menampilkan hero video, transisi botanical parallax, pengantar sistem, cara kerja, visual Radar Karawang, fitur interaktif, panduan, FAQ, dan CTA. Preferensi pengurangan gerak mendapat tampilan yang sesuai. Loading radar 0–100% ditampilkan saat **refresh**, sementara perpindahan menu tidak mengulangnya.
 
 Pusat edukasi menyediakan pencarian, thumbnail, kategori, dan halaman baca. Navbar publik menampilkan **Dashboard** ketika sesi aktif. Peta promosi diberi keterangan ilustrasi wilayah; kondisi pemantauan aktual dibuka melalui dashboard.
+
+## Pemasangan dan akses offline
+
+- **Pasang VECTOR.** Buka **Radar Petani → Kesiapan perangkat → Pasang VECTOR**. Chrome menampilkan dialog pemasangan jika tersedia. Di Safari iPhone atau iPad, buka **Bagikan → Tambahkan ke Layar Utama**, aktifkan **Buka sebagai App Web** jika muncul, lalu ketuk **Tambah**. Buka VECTOR dari ikon sebelum memilih **Siapkan offline** untuk menyimpan peta Karawang.
+- **Simpan panduan.** Buka artikel terbit di **Pusat Edukasi** dan pilih **Simpan untuk offline**. Isi dan gambar dapat dibuka kembali melalui **Tersimpan offline**. Dari artikel yang sama, gunakan **Perbarui salinan offline** saat terhubung. Salinan dapat dihapus dari daftar panduan tersimpan.
+- **Siapkan survei PPL.** Dari **Survei lapangan**, pilih **Siapkan survei offline** saat terhubung. Salinan mencakup survei yang belum ditutup dan lokasi petak peserta undangan di kecamatan survei, termasuk saat belum ada laporan. Buka **Tersimpan offline → Survei PPL** untuk membaca daftar, peta, dan koordinat di perangkat yang sama. Salinan tersedia hingga 72 jam atau sampai masa berlaku sesi berakhir, mana yang lebih dulu. Keluar atau berganti akun menghapus salinan terkait. Pembuatan dan penutupan survei serta pemeriksaan laporan dilakukan saat terhubung.
 
 ## Alur kerja sistem
 
@@ -158,7 +165,7 @@ Docker memakai alamat web dan volume PostgreSQL yang sama dengan `dev:all`. Hent
 
 ## Seeder dan akun demo
 
-Seeder menyiapkan tiga akun beserta avatar, enam materi edukasi terbit dan satu draf, 59 laporan, delapan petak dan peringatan, satu survei lapangan, satu permintaan kelengkapan, serta riwayat tindak lanjut, verifikasi, dan penyaluran bantuan. Petani Demo memiliki satu nomor WhatsApp terverifikasi.
+Seeder menyiapkan tiga akun beserta avatar dan nomor WhatsApp terverifikasi, enam materi edukasi terbit dan satu draf, 59 laporan, delapan petak dan peringatan, satu survei lapangan, satu permintaan kelengkapan, serta riwayat tindak lanjut, verifikasi, dan penyaluran bantuan. Seluruh data ini digunakan untuk simulasi lomba.
 
 Kata sandi awal semua akun demo adalah `password`.
 
@@ -170,9 +177,17 @@ Kata sandi awal semua akun demo adalah `password`.
 
 Login email akun demo tidak memerlukan Fonnte. Setup mengisi data contoh otomatis jika database belum berisi akun. Untuk melengkapi data contoh pada database yang sudah terisi, jalankan `bun run db:seed` dari host. Menjalankannya kembali mempertahankan kata sandi, koreksi laporan, dan ID data contoh yang sudah ada. Jika email atau nomor WhatsApp demo sudah dimiliki akun lain, seeder berhenti.
 
-Untuk versi survei, siapkan database demo kosong sebelum menjalankan migrasi dan seed. Perubahan skema disertakan di migrasi `011_radar_demo_zones`, sehingga database yang sudah mencatat migrasi itu perlu dibuat ulang khusus untuk penjurian.
+### Menyiapkan database penjurian 20–30 Desember 2026
 
-Seeder menolak database remote secara default. Deployment production melalui Ansible memberikan `VEKTOR_ALLOW_REMOTE_DEMO_SEED=1` hanya pada pemanggilan seeder awal; izin ini hanya berlaku untuk database VEKTOR production pada layanan `postgres-db` dengan nama database `vector_web`. Jangan menambahkan flag tersebut ke environment runtime aplikasi.
+Siapkan `vector_web_jury` dengan pengguna `vector_web_jury` di PostgreSQL/PostGIS melalui deployment VECTOR yang terlingkup. Simpan konfigurasi koneksi lama untuk pemulihan dan pertahankan database `vector_web`. Gunakan image yang sudah lulus CI dan arahkan proses inisialisasi ke database baru sebelum mengalihkan web dan worker.
+
+Menjelang penjurian, arahkan `DATABASE_URL` ke database lomba yang kosong. Jalankan `bun scripts/setup-db.ts --jury` melalui deployment dengan `VEKTOR_ALLOW_REMOTE_DEMO_SEED=1` dan `VEKTOR_DATASET_ID=vector-web-jury-2026`. Perintah memeriksa target, menjalankan migrasi, memeriksa kelengkapan data, lalu mencatat keberhasilan seed di dalam transaksi. Percobaan berikutnya mempertahankan data yang telah diisi atau diubah juri. Database uji loopback bernama `vektor_test`, `vektor_test_seed`, atau `vektor_test_jury` juga dapat digunakan untuk gladi bersih dengan `VEKTOR_TEST_SEED_URL` yang sama dengan `DATABASE_URL`.
+
+Setelah inisialisasi lulus, arahkan web dan worker ke `vector_web_jury` melalui `DATABASE_URL` dan gunakan `VEKTOR_DATASET_ID=vector-web-jury-2026`. Kosongkan `FONNTE_TOKEN` untuk lingkungan lomba. Masuk lewat email sebagai ketiga peran dan verifikasi Radar, laporan, peringatan, survei, serta draf edukasi. Gunakan database uji terpisah untuk gladi bersih yang mengubah laporan atau progres survei.
+
+`VEKTOR_DATASET_ID` memberi PWA identitas untuk menyimpan draf dan salinan offline sesuai database aktif. Gunakan `vector-web` untuk database lama. Prosedur CI, image lab, secret smoke production, serta checklist pemasangan PWA di Android/iPhone dijelaskan di [panduan CI](docs/engineering/ci.md).
+
+Seed lomba memberi survei demo tenggat 14 hari sejak inisialisasi. Sampai waktu yang sama, Radar menyertakan temuan simulasi yang masih berada dalam jendela tujuh hari saat seed pertama. Laporan yang dibuat saat demo tetap mengikuti jendela tujuh hari berjalan.
 
 ## Menjalankan demo juri
 

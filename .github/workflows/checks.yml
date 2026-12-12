@@ -5,6 +5,15 @@ on:
     branches-ignore: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      release_load_profile:
+        description: Load profile for the isolated release lab
+        required: true
+        type: choice
+        options:
+          - quick
+          - full
+        default: quick
   workflow_call:
 
 permissions:
@@ -268,3 +277,113 @@ jobs:
           path: test-results/
           if-no-files-found: ignore
           retention-days: 7
+
+  publish-release-candidate:
+    name: Publish immutable release candidate
+    if: github.repository == 'Alfian57/vector-web' && github.ref == 'refs/heads/feature/release-readiness-tests' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    needs: [static, unit, ai-runtime, integration, offline-browser, build, e2e-chromium, e2e-webkit]
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.candidate-ref.outputs.image }}
+      digest: ${{ steps.image.outputs.digest }}
+      previous: ${{ steps.baseline.outputs.image }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/setup-buildx-action@v4
+      - name: Resolve the currently promoted main digest
+        id: baseline
+        env:
+          IMAGE: ghcr.io/alfian57/vector-web-production
+        run: |
+          set -euo pipefail
+          inspect=$(docker buildx imagetools inspect "$IMAGE:latest")
+          digest=$(awk '$1 == "Digest:" { print $2; exit }' <<< "$inspect")
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          echo "image=$IMAGE@$digest" >> "$GITHUB_OUTPUT"
+      - uses: docker/build-push-action@v7
+        id: image
+        with:
+          context: .
+          file: docker/Dockerfile
+          push: true
+          build-args: RELEASE_SHA=${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          tags: ghcr.io/alfian57/vector-web-production:candidate-${{ github.sha }}
+      - name: Publish immutable image reference
+        env:
+          DIGEST: ${{ steps.image.outputs.digest }}
+        run: |
+          set -euo pipefail
+          [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
+          echo "image=ghcr.io/alfian57/vector-web-production@$DIGEST" >> "$GITHUB_OUTPUT"
+        id: candidate-ref
+
+  release-lab:
+    name: Release lab · ${{ matrix.scenario }}
+    if: github.repository == 'Alfian57/vector-web' && github.ref == 'refs/heads/feature/release-readiness-tests' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    needs: publish-release-candidate
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ matrix.timeout }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - scenario: image
+            timeout: 75
+          - scenario: recovery
+            timeout: 75
+          - scenario: rollback
+            timeout: 90
+          - scenario: load
+            timeout: 175
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - uses: actions/cache@v5
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+      - run: bun install --frozen-lockfile
+      - run: bun x playwright install --with-deps chromium
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Run isolated release scenario
+        env:
+          VECTOR_TEST_IMAGE: ${{ needs.publish-release-candidate.outputs.image }}
+          VECTOR_TEST_PREVIOUS_IMAGE: ${{ needs.publish-release-candidate.outputs.previous }}
+          RELEASE_LOAD_PROFILE: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.release_load_profile == 'full' && 'full' || 'quick' }}
+        run: bun run test:release --scenario ${{ matrix.scenario }}
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: release-${{ matrix.scenario }}-${{ github.run_id }}
+          path: |
+            release-artifacts/
+            test-results/
+            playwright-report/
+          if-no-files-found: ignore
+          retention-days: 30

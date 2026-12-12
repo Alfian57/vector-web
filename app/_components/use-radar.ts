@@ -1,11 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { apiData } from "@/lib/client";
+import { ApiError, apiData, apiSession } from "@/lib/client";
 import { mapPackageSchema, radarPointsSchema, radarSnapshotSchema, weatherSchema } from "@/lib/api-contracts";
-import { districtPath, type MapPackage, type RadarPoint, type RadarSnapshot, type Weather } from "@/lib/domain";
+import { type MapPackage, type RadarPoint, type RadarSnapshot, type Weather } from "@/lib/domain";
 import { prepareRadarShell } from "@/lib/pwa/radar-shell";
+import { downloadOfflineMap } from "@/lib/pwa/map-package";
+import { activeOfflineWorker } from "@/lib/pwa/offline-library";
 import { offlineDb, type OfflineMap } from "@/lib/pwa/storage";
+import { legacyDatasetId } from "@/lib/data-identity";
 import { showToast } from "./toast";
 
 export function useRadar(enabled = true, mode: "farmer" | "officer" | "officer-points" = "farmer", watchWind = true) {
@@ -35,7 +38,24 @@ export function useRadar(enabled = true, mode: "farmer" | "officer" | "officer-p
       const { signal } = controller;
       const request = { signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]) };
       const storage = offlineDb();
-      const cached = storage.snapshots.get("radar").catch(() => undefined);
+      const cached = (async () => {
+        const savedAccount = await storage.accounts.get("account").catch(() => undefined);
+        let datasetId = savedAccount?.datasetId ?? legacyDatasetId;
+        let accountAllowed = Boolean(savedAccount?.account);
+        try {
+          const session = await apiSession(request);
+          datasetId = session.datasetId;
+          accountAllowed = Boolean(session.account);
+          if (session.account && savedAccount?.account.id === session.account.id) {
+            await storage.accounts.put({ ...savedAccount, account: session.account, datasetId }).catch(() => {});
+          }
+        } catch (error) {
+          if (error instanceof ApiError) accountAllowed = false;
+        }
+        const snapshot = await storage.snapshots.get("radar").catch(() => undefined);
+        const matchesDataset = (snapshot?.datasetId ?? legacyDatasetId) === datasetId;
+        return { datasetId, snapshot: accountAllowed && matchesDataset ? snapshot : undefined };
+      })();
       try {
         const weatherRequest = apiData("weather", weatherSchema.nullable(), request)
           .then((conditions) => {
@@ -46,7 +66,7 @@ export function useRadar(enabled = true, mode: "farmer" | "officer" | "officer-p
             return { conditions, updated: true };
           })
           .catch(async () => {
-            const conditions = (await cached)?.weather ?? null;
+            const conditions = (await cached).snapshot?.weather ?? null;
             if (!signal.aborted) {
               setWeather((current) => current ?? conditions);
               setWeatherIssue(true);
@@ -59,8 +79,13 @@ export function useRadar(enabled = true, mode: "farmer" | "officer" | "officer-p
 
         if (weatherOnly) {
           const { conditions, updated } = await weatherRequest;
-          if (!signal.aborted && updated && mode === "farmer")
-            await storage.snapshots.update("radar", { weather: conditions }).catch(() => {});
+          if (!signal.aborted && updated && mode === "farmer") {
+            const context = await cached;
+            const snapshot = await storage.snapshots.get("radar").catch(() => undefined);
+            if (snapshot && (snapshot.datasetId ?? legacyDatasetId) === context.datasetId) {
+              await storage.snapshots.update("radar", { weather: conditions }).catch(() => {});
+            }
+          }
           return;
         }
 
@@ -78,7 +103,7 @@ export function useRadar(enabled = true, mode: "farmer" | "officer" | "officer-p
             return snapshot;
           })
           .catch(async () => {
-            const snapshot = (await cached)?.radar;
+            const snapshot = (await cached).snapshot?.radar;
             if (!signal.aborted) {
               setRadar((current) => current ?? snapshot);
               setRadarIssue(true);
@@ -110,7 +135,7 @@ export function useRadar(enabled = true, mode: "farmer" | "officer" | "officer-p
                   return points;
                 })
                 .catch(async () => {
-                  const points = (await cached)?.demoPoints;
+                  const points = (await cached).snapshot?.demoPoints;
                   if (!signal.aborted && points) setDemoPoints((current) => current ?? points);
                   return points;
                 })
@@ -138,6 +163,7 @@ export function useRadar(enabled = true, mode: "farmer" | "officer" | "officer-p
           await storage.snapshots
             .put({
               key: "radar",
+              datasetId: (await cached).datasetId,
               radar: snapshot,
               ...(cachedDemoPoints ? { demoPoints: cachedDemoPoints } : {}),
               weather: conditions,
@@ -187,22 +213,8 @@ export function useRadar(enabled = true, mode: "farmer" | "officer" | "officer-p
     setMapResult(undefined);
     setMapMessage("");
     try {
-      if (!navigator.serviceWorker) throw new Error("Service worker unavailable");
-      const [registration] = await Promise.all([
-        Promise.race([
-          navigator.serviceWorker.ready,
-          new Promise<never>((_, reject) => setTimeout(() => reject(new Error("Service worker unavailable")), 10_000)),
-        ]),
-        fetch(districtPath).then((response) => {
-          if (!response.ok) throw new Error("District boundaries unavailable");
-        }),
-      ]);
-      if (!registration.active) throw new Error("Service worker unavailable");
-      const [response] = await Promise.all([fetch(tiles.url), prepareRadarShell(registration.active, true)]);
-      if (!response.ok || response.status !== 200) throw new Error("Map unavailable");
-      const file = await response.blob();
-      if (file.size !== tiles.bytes || (await file.slice(0, 7).text()) !== "PMTiles") throw new Error("Incomplete map");
-      const archive: OfflineMap = { key: "karawang", url: tiles.url, version: tiles.version, bytes: tiles.bytes, file };
+      const worker = await activeOfflineWorker();
+      const [archive] = await Promise.all([downloadOfflineMap(tiles), prepareRadarShell(worker, true)]);
       await offlineDb().maps.put(archive);
       setOfflineMap(archive);
       showToast("Peta Karawang siap dibuka offline.");

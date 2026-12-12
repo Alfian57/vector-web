@@ -27,6 +27,29 @@ The default `all` stage also remains available. Integration setup uses port `554
 
 The E2E suite is sharded into four independent Chromium jobs with one Playwright worker each. This keeps each database single-writer and caps runner contention. Playwright traces and test artifacts are uploaded for seven days, and shard elapsed time is added to the GitHub job summary. WebKit only runs the small public-page smoke file; Chromium-specific SwiftShader launch options do not apply there.
 
+## Release-readiness lab
+
+Pushes to `feature/release-readiness-tests` first pass the normal checks above. A successful push then builds one immutable GHCR candidate digest and runs four independent GitHub-hosted Docker Compose labs: `image`, `recovery`, `rollback`, and a quick `load` profile. These jobs use disposable PostGIS databases, loopback-only web ports, and a unique Compose project and volume per job. They do not contact the public site or alter a production database. The exact candidate and current `latest` baseline digests appear in each lab summary and artifact.
+
+Run an individual lab with immutable image references:
+
+```sh
+VECTOR_TEST_IMAGE=ghcr.io/alfian57/vector-web-production@sha256:<candidate-digest> \
+VECTOR_TEST_PREVIOUS_IMAGE=ghcr.io/alfian57/vector-web-production@sha256:<baseline-digest> \
+bun run test:release --scenario image
+bun run test:release --scenario recovery
+bun run test:release --scenario rollback
+bun run test:release --scenario load
+```
+
+The runner rejects tag-only image references. On every push, the quick profile measures baseline and candidate once each at 2, 4, and 8 virtual users for 60 seconds per level, then runs one 3-minute soak on the candidate. That is 9 minutes of measured load, plus 30-second warmups and fixture preparation. It is intended to catch availability failures and large regressions; its single-round p95 is noisier than a full comparison.
+
+For a release comparison, open `VECTOR checks` with `workflow_dispatch` on `feature/release-readiness-tests` and choose `full` for `release_load_profile`. The full profile measures baseline first and candidate second, with three rounds of 90 seconds at 2, 4, and 8 virtual users, then one 10-minute soak per image. It takes 47 minutes of measured load, plus warmups and fixture preparation. The `quick` option keeps manual validation shorter. Both profiles record endpoint p50/p95/p99, errors, inference latency, runtime digests, and container statistics. A regression is flagged when read p95 exceeds `max(baseline × 1.25, baseline + 150 ms)`, or warm inference p95 exceeds `max(baseline × 1.25, baseline + 500 ms)`. All load stays on loopback.
+
+The image lab checks the candidate's three seeded demo roles, both dataset preflights, ONNX inference, the PMTiles package, manifest/icons/service worker, writable upload storage, a worker Radar update, PWA IndexedDB upgrade and same-origin database switch, and an Admin-to-visitor offline education flow. The recovery lab stops only its disposable database, checks that a queued photo survives, verifies single report acknowledgement under two-tab sync, replays identical and conflicting report IDs, and restarts the app and worker. The restore lab compares a PostgreSQL custom dump/restore manifest and records prior-image compatibility as either `image-rollback-compatible` or `forward-fix-required`; a successful restore remains distinct from image rollback compatibility.
+
+Artifacts are uploaded per scenario for 30 days. The manual physical-device steps are in [PWA device checklist](pwa-device-checklist.md). CI does not claim Android Chrome or iPhone Safari installation has passed until a person records those checks.
+
 ## Manual AI benchmark
 
 Workflow `.github/workflows/plant-ai-benchmark.yml` is available through `workflow_dispatch`. It builds the app, seeds an isolated PostGIS database, and measures the repository model with both the in-process ONNX runner and authenticated `/api/ai/predict` requests. Defaults use 30 measured rounds, two warmups, and concurrency one. The form allows HTTP concurrency 1, 2, or 4. Results include the model digest, cold/first latency, warm p50/p95/p99, and memory samples; GitHub keeps JSON artifacts for 30 days.
@@ -37,7 +60,11 @@ The benchmark uses a bundled plant image and a seeded test farmer. It is a repea
 
 **Deploy VECTOR production** (`.github/workflows/publish-image.yml`) runs on pushes to `main`. To retry the latest commit, select **Run workflow** on `main`. A run for an older commit skips publish or deploy if `main` has advanced.
 
-The workflow runs the full CI suite, publishes `ghcr.io/alfian57/vector-web-production` with `latest` and commit SHA tags, and deploys the exact published digest to the web and worker services. The GitHub package is public and gets its initial GitHub Actions access from the publishing repository. The VPS helper runs the existing forward migration before replacing the services. The workflow verifies that the public site serves the commit in `/release.json`.
+The workflow runs the full CI suite, publishes the commit SHA tag, and runs the image lab against its exact digest before deployment. It then deploys that digest to the web and worker services, verifies `/release.json`, and runs authenticated production smoke checks for Petani, PPL, and Admin. Only after these gates pass does it promote `latest` to the same digest. A failed candidate or production smoke leaves `latest` on the last promoted image. The GitHub package is public and gets its initial GitHub Actions access from the publishing repository. The VPS helper runs the existing forward migration and schema preflight before replacing the services.
+
+The `production` GitHub environment must contain these protected secrets before SSH deployment is attempted: `SMOKE_FARMER_EMAIL`, `SMOKE_FARMER_PASSWORD`, `SMOKE_OFFICER_EMAIL`, `SMOKE_OFFICER_PASSWORD`, `SMOKE_ADMIN_EMAIL`, and `SMOKE_ADMIN_PASSWORD`. Its variable `SMOKE_EXPECTED_DATASET` must be `vector-web` for the legacy database or `vector-web-jury-2026` for the jury database. The workflow fails its pre-SSH check if any value is missing or invalid. Use the three existing demo accounts and keep their secrets restricted to the protected `production` environment.
+
+`DATABASE_URL` selects the target database. The migration runner checks that the database name in the URL matches the name PostgreSQL reports for the connection. Set `VEKTOR_DATASET_ID` to `vector-web` for the legacy database or `vector-web-jury-2026` for `vector_web_jury`, where the migration runner requires that ID. The runner also checks PostGIS, the required migration and schema, and the app role's read permissions before the deploy helper replaces containers.
 
 The deploy job uses the `production` GitHub environment restricted to `main`. Ansible installs the VPS helper and restricted SSH key. See the [infrastructure runbook](https://github.com/Alfian57/server-infrastructure/blob/main/projects/lomba/apps/vector-web/README.md) for initial setup and recovery.
 

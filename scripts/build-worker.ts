@@ -1,5 +1,5 @@
 import { readdir } from "node:fs/promises";
-import { homePath } from "../lib/routes";
+import { homePath, offlineLibraryPath } from "../lib/routes";
 
 const development = process.argv.includes("--dev");
 const distDir = process.env.VEKTOR_TEST_NEXT_DIST_DIR ?? ".next";
@@ -11,6 +11,7 @@ const staticAssets = development
       .map((path) => `/_next/static/${path}`);
 const assets = [
   homePath,
+  offlineLibraryPath,
   "/hero-vector.webp",
   "/botanical-harvest-olive.svg",
   "/botanical-harvest-sage.svg",

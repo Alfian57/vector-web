@@ -1,0 +1,121 @@
+x-runtime-env: &runtime-env
+  BETTER_AUTH_URL: ${VECTOR_TEST_BASE_URL:?Set VECTOR_TEST_BASE_URL}
+  BETTER_AUTH_SECRET: ${VECTOR_TEST_AUTH_SECRET:?Set VECTOR_TEST_AUTH_SECRET}
+  FONNTE_TOKEN: ""
+  OPEN_METEO_API_KEY: ""
+  MAPTILER_API_KEY: ""
+  VAPID_PUBLIC_KEY: ""
+  VAPID_PRIVATE_KEY: ""
+  VAPID_SUBJECT: ""
+
+services:
+  db:
+    image: postgis/postgis:17-3.5
+    environment:
+      POSTGRES_USER: vector_release_admin
+      POSTGRES_PASSWORD: ${VECTOR_TEST_ADMIN_PASSWORD:?Set VECTOR_TEST_ADMIN_PASSWORD}
+      POSTGRES_DB: postgres
+    volumes:
+      - ./init.sql:/docker-entrypoint-initdb.d/01-vector-release.sql:ro
+    ports:
+      - "127.0.0.1:${VECTOR_TEST_DB_PORT:?Set VECTOR_TEST_DB_PORT}:5432"
+    networks:
+      default:
+        aliases:
+          - postgres-db
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U vector_release_admin -d postgres"]
+      interval: 2s
+      timeout: 3s
+      retries: 45
+
+  setup:
+    image: ${VECTOR_TEST_IMAGE:?Set VECTOR_TEST_IMAGE}
+    environment:
+      <<: *runtime-env
+      DATABASE_URL: postgresql://vector_web_jury:${VECTOR_TEST_DB_PASSWORD}@postgres-db:5432/vector_web_jury
+      VEKTOR_DATASET_ID: vector-web-jury-2026
+      VEKTOR_ALLOW_REMOTE_DEMO_SEED: "1"
+    command: ["bun", "scripts/setup-db.ts", "--jury"]
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - uploads:/app/uploads
+    restart: "no"
+
+  app:
+    image: ${VECTOR_TEST_IMAGE:?Set VECTOR_TEST_IMAGE}
+    environment:
+      <<: *runtime-env
+      DATABASE_URL: postgresql://vector_web_jury:${VECTOR_TEST_DB_PASSWORD}@postgres-db:5432/${VECTOR_TEST_APP_DATABASE:-vector_web_jury}
+      VEKTOR_DATASET_ID: ${VECTOR_TEST_APP_DATASET:-vector-web-jury-2026}
+      NODE_ENV: production
+    ports:
+      - "127.0.0.1:${VECTOR_TEST_APP_PORT:?Set VECTOR_TEST_APP_PORT}:3000"
+    volumes:
+      - uploads:/app/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  app-a:
+    image: ${VECTOR_TEST_IMAGE:?Set VECTOR_TEST_IMAGE}
+    environment:
+      <<: *runtime-env
+      DATABASE_URL: postgresql://vector_app:vector_app_test_password@postgres-db:5432/vektor_test
+      VEKTOR_DATASET_ID: vector-web
+      NODE_ENV: production
+    ports:
+      - "127.0.0.1:${VECTOR_TEST_APP_A_PORT:?Set VECTOR_TEST_APP_A_PORT}:3000"
+    volumes:
+      - uploads:/app/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  worker:
+    image: ${VECTOR_TEST_IMAGE:?Set VECTOR_TEST_IMAGE}
+    environment:
+      <<: *runtime-env
+      DATABASE_URL: postgresql://vector_web_jury:${VECTOR_TEST_DB_PASSWORD}@postgres-db:5432/${VECTOR_TEST_APP_DATABASE:-vector_web_jury}
+      VEKTOR_DATASET_ID: ${VECTOR_TEST_APP_DATASET:-vector-web-jury-2026}
+      NODE_ENV: production
+    command: ["bun", "run", "worker"]
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  app-previous:
+    image: ${VECTOR_TEST_PREVIOUS_IMAGE:?Set VECTOR_TEST_PREVIOUS_IMAGE}
+    environment:
+      <<: *runtime-env
+      DATABASE_URL: postgresql://vector_web_jury:${VECTOR_TEST_DB_PASSWORD}@postgres-db:5432/${VECTOR_TEST_PREVIOUS_DATABASE:-vector_web_jury}
+      BETTER_AUTH_URL: ${VECTOR_TEST_BASE_URL:?Set VECTOR_TEST_BASE_URL}
+      NODE_ENV: production
+    ports:
+      - "127.0.0.1:${VECTOR_TEST_PREVIOUS_APP_PORT:?Set VECTOR_TEST_PREVIOUS_APP_PORT}:3000"
+    volumes:
+      - uploads:/app/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  worker-previous:
+    image: ${VECTOR_TEST_PREVIOUS_IMAGE:?Set VECTOR_TEST_PREVIOUS_IMAGE}
+    environment:
+      <<: *runtime-env
+      DATABASE_URL: postgresql://vector_web_jury:${VECTOR_TEST_DB_PASSWORD}@postgres-db:5432/${VECTOR_TEST_PREVIOUS_DATABASE:-vector_web_jury}
+      NODE_ENV: production
+    command: ["bun", "run", "worker"]
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  uploads:

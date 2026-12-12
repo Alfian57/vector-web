@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 import type { Alert, Report } from "../../lib/domain";
+import { dashboardPageSize } from "../../lib/pagination";
+import { officerSurveyCopySchema } from "../../lib/surveys";
 import { db } from "../../lib/server/db";
 import {
   createEmailUserInDb, districtOffsetPoint, makeJpeg, resetMutableState, submitReport, TestSession,
@@ -95,6 +97,27 @@ describe("surveys and requests for report evidence", () => {
     expect((await officer.session.postJson("/api/ppl/surveys", survey)).status).toBe(201);
     expect((await officer.session.postJson("/api/ppl/surveys", survey)).status).toBe(200);
     expect((await other.session.get(`/api/surveys/${surveyId}`)).status).toBe(404);
+    const staffCopyPath = "/api/ppl/surveys/offline";
+    const headers = { "x-vektor-account": officer.id };
+    expect((await new TestSession().get(staffCopyPath)).status).toBe(401);
+    expect((await farmer.session.get(staffCopyPath, { headers: { "x-vektor-account": farmer.id } })).status).toBe(403);
+    expect((await officer.session.get(staffCopyPath, { headers: { "x-vektor-account": other.id } })).status).toBe(403);
+    expect((await other.session.postJson("/api/plots", { ...point, id: randomUUID(), name: "Petak bukan peserta" })).status).toBe(201);
+    const districts = await db().district.findMany({ where: { id: { not: districtId } }, take: dashboardPageSize, select: { id: true } });
+    const outside = await districtOffsetPoint(districts[0].id);
+    expect((await farmer.session.postJson("/api/plots", { ...outside, id: randomUUID(), name: "Petak luar kecamatan" })).status).toBe(201);
+    await db().survey.createMany({ data: districts.map(({ id }) => ({
+      id: randomUUID(), districtId: id, crop: "corn", finding, dueAt: new Date(survey.dueAt), targetPlots: 1, authorId: officer.id,
+    })) });
+    const response = await officer.session.get(staffCopyPath, { headers });
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    const saved = officerSurveyCopySchema.parse(await response.json());
+    expect(saved.surveys.length).toBe(dashboardPageSize + 1);
+    expect(saved.surveys.find(({ id }) => id === surveyId)?.plots).toEqual([
+      { id: plotId, name: "Petak jagung", longitude: point.longitude, latitude: point.latitude },
+    ]);
+    expect(Date.parse(saved.validUntil) - Date.parse(saved.savedAt)).toBeLessThanOrEqual(72 * 60 * 60 * 1000);
     const invite = await farmer.session.get(`/api/surveys/${surveyId}`);
     expect(await invite.json()).toMatchObject({ plots: [{ id: plotId }] });
 
@@ -114,6 +137,8 @@ describe("surveys and requests for report evidence", () => {
     expect((await progress()).progress).toMatchObject({ verified: 1, healthy: 1, targetFinding: 0 });
     expect(await db().radarCount.count({ where: { districtId, finding: "healthy" } })).toBe(0);
     expect((await officer.session.patchJson(path, { note: "Cakupan demo dicatat." })).status).toBe(200);
+    const updated = officerSurveyCopySchema.parse(await (await officer.session.get(staffCopyPath, { headers })).json());
+    expect(updated.surveys.some(({ id }) => id === surveyId)).toBe(false);
     expect((await submitReport(farmer.session, farmer.id, submission)).status).toBe(200);
     const late = await submitReport(farmer.session, farmer.id, { ...submission, id: randomUUID() });
     expect(late.status).toBe(409);

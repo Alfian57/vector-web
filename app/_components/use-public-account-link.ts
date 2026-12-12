@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { apiData } from "@/lib/client";
-import { sessionSchema } from "@/lib/api-contracts";
+import { apiSession } from "@/lib/client";
 import type { Account } from "@/lib/domain";
 import { dashboardForRole, signInPath } from "@/lib/routes";
 
@@ -15,10 +14,10 @@ export function usePublicAccountLink() {
       if (pending && !pending.signal.aborted) return;
       const controller = new AbortController();
       pending = controller;
-      void apiData("session", sessionSchema, {
+      void apiSession({
         signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]),
-      }).then((user) => {
-        if (!controller.signal.aborted) setAccount(user);
+      }).then(({ account }) => {
+        if (!controller.signal.aborted) setAccount(account);
       }).catch(() => {
         if (!controller.signal.aborted) setAccount(null);
       }).finally(() => {

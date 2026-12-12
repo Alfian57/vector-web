@@ -24,6 +24,7 @@ export function RadarMap({
   online,
   mapTilerKey,
   selected,
+  plotLocations,
   focusedDistrict,
   fitDistricts,
   onPick,
@@ -38,6 +39,7 @@ export function RadarMap({
   online: boolean;
   mapTilerKey?: string;
   selected?: Position;
+  plotLocations?: readonly Position[];
   focusedDistrict?: string;
   fitDistricts?: boolean;
   onPick?: (point: Position) => void;
@@ -75,6 +77,7 @@ export function RadarMap({
     points,
     towardDegrees: wind.kind === "directional" ? wind.towardDegrees : undefined,
     selected,
+    plotLocations,
     focusedDistrict,
     fitDistricts,
     ready: runtime.ready,

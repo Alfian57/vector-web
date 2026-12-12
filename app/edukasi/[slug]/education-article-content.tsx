@@ -5,6 +5,7 @@ import { connection } from "next/server";
 import { headers } from "next/headers";
 import { ArrowDown, ArrowLeft, ArrowRight, BookOpen, CalendarDays, Sprout, UserRound } from "lucide-react";
 import { ArticleRichText } from "../article-rich-text";
+import { SaveOffline } from "../save-offline";
 import { educationPath } from "@/lib/routes";
 import { getPublishedArticle } from "@/lib/server/education";
 import { getAccount } from "@/lib/server/auth";
@@ -45,6 +46,7 @@ export async function EducationArticleContent({ params }: Pick<PageProps<"/eduka
                 <span className={styles.badge}><Icon size={20} aria-hidden="true" /> {article.category}</span>
                 <h1 id="article-heading">{article.title}</h1>
                 <p className={articleStyles.summary}>{article.summary}</p>
+                <SaveOffline key={article.slug} slug={article.slug} />
               </div>
               <div className={articleStyles.heroArt} aria-hidden="true">
                 <svg className={articleStyles.heroContours} viewBox="0 0 640 420" preserveAspectRatio="none">

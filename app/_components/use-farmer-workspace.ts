@@ -5,6 +5,7 @@ import { ApiError, apiData } from "@/lib/client";
 import { reportPageResponseSchema } from "@/lib/api-contracts";
 import { accountUnavailablePath, radarReportsPath, signInFor } from "@/lib/routes";
 import type { Report } from "@/lib/domain";
+import { legacyDatasetId } from "@/lib/data-identity";
 import { offlineDb, type QueuedReport } from "@/lib/pwa/storage";
 import { scheduleReports, syncReports } from "@/lib/pwa/sync";
 import { useRadarSession } from "./use-radar-session";
@@ -86,6 +87,7 @@ export function useFarmerWorkspace(destination: string, showReports: boolean) {
   const {
     account,
     accountId: accountIdRef,
+    datasetId,
     sessionIssue,
     usingCachedSession,
     loadSession,
@@ -98,15 +100,17 @@ export function useFarmerWorkspace(destination: string, showReports: boolean) {
       const database = offlineDb();
       const [items, count] = await Promise.all([
         database.queue.where("ownerId").equals(ownerId).toArray(),
-        database.sent.where("ownerId").equals(ownerId).count(),
+        database.sent.where("ownerId").equals(ownerId).filter((item) => (item.datasetId ?? legacyDatasetId) === datasetId).count(),
       ]);
       if (accountIdRef.current !== ownerId) return;
-      setQueue(items.sort((first, second) => second.report.observedAt.localeCompare(first.report.observedAt)));
+      setQueue(items
+        .map((item) => ({ ...item, datasetChanged: item.datasetChanged || (item.datasetId ?? legacyDatasetId) !== datasetId }))
+        .sort((first, second) => second.report.observedAt.localeCompare(first.report.observedAt)));
       setSent(count);
       setQueueReady(true);
       setQueueIssue(false);
     },
-    [accountIdRef],
+    [accountIdRef, datasetId],
   );
 
   const loadReports = useCallback(
@@ -273,7 +277,10 @@ export function useFarmerWorkspace(destination: string, showReports: boolean) {
       const database = offlineDb();
       const removed = await database.transaction("rw", database.queue, database.accounts, async () => {
         const [item, active] = await Promise.all([database.queue.get(discard), database.accounts.get("account")]);
-        if (active?.account.id !== account.id || (item && (item.ownerId !== account.id || !item.error))) return false;
+        if (
+          active?.account.id !== account.id ||
+          (item && (item.ownerId !== account.id || (!item.error && (item.datasetId ?? legacyDatasetId) === datasetId)))
+        ) return false;
         if (item) await database.queue.delete(discard);
         return true;
       });
@@ -288,7 +295,7 @@ export function useFarmerWorkspace(destination: string, showReports: boolean) {
     } finally {
       setDiscarding(false);
     }
-  }, [account, discard, discarding, loadQueue]);
+  }, [account, datasetId, discard, discarding, loadQueue]);
 
   const retrySession = useCallback(async () => {
     const user = await loadSession();

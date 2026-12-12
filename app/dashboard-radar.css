@@ -625,6 +625,22 @@
   grid-template-rows: subgrid;
 }
 
+.dashboard-install-vector {
+  border-top: 1px solid var(--readiness-muted);
+  padding-block-start: 6px;
+  font-size: 0.82rem;
+}
+
+.dashboard-install-vector p {
+  margin-block: 0.25rem;
+}
+
+.dashboard-install-vector .dashboard-readiness-action {
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
 .dashboard-field-readiness .dashboard-readiness-item h3 {
   display: flex;
   align-items: start;
