@@ -110,13 +110,13 @@ export async function assertReleaseSchema(client: SchemaClient) {
     migrations = await client.$queryRaw<{ applied: boolean }[]>`
       SELECT EXISTS (
         SELECT 1 FROM public._prisma_migrations
-        WHERE migration_name = '011_radar_demo_zones' AND finished_at IS NOT NULL AND rolled_back_at IS NULL
+        WHERE migration_name = '012_repair_radar_demo_schema' AND finished_at IS NOT NULL AND rolled_back_at IS NULL
       ) AS applied
     `;
   } catch {
     throw new ReleaseSchemaError("SCHEMA_PRIVILEGE_MISSING", ["_prisma_migrations"]);
   }
-  if (!migrations[0]?.applied) throw new ReleaseSchemaError("MIGRATION_PENDING", ["011_radar_demo_zones"]);
+  if (!migrations[0]?.applied) throw new ReleaseSchemaError("MIGRATION_PENDING", ["012_repair_radar_demo_schema"]);
 
   const tableRows = await client.$queryRaw<{ table_name: string }[]>`
     SELECT relation.relname AS table_name

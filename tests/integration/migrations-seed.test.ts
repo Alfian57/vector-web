@@ -110,6 +110,7 @@ describe("P1.7 database migrations, legacy upgrade, and demo seed guard", () => 
         "009_plant_ai",
         "010_radar_demo_reports",
         "011_radar_demo_zones",
+        "012_repair_radar_demo_schema",
       ]);
 
       const postgisCols = await fresh.$queryRaw<{ table_name: string; column_name: string; udt_name: string }[]>`
@@ -218,6 +219,7 @@ describe("P1.7 database migrations, legacy upgrade, and demo seed guard", () => 
         "009_plant_ai",
         "010_radar_demo_reports",
         "011_radar_demo_zones",
+        "012_repair_radar_demo_schema",
       ]);
       // Verify legacy data preserved and backfilled cleanly
       expect(await legacy.district.count()).toBe(30);
@@ -260,6 +262,28 @@ describe("P1.7 database migrations, legacy upgrade, and demo seed guard", () => 
       expect(preservedDelivery.originalInput).toMatchObject({ recipient: "Poktan Lama", quantity: 10 });
 
       expect(await legacy.alert.count({ where: { id: legacyAlertId } })).toBe(1);
+
+      const preservedReportCount = await legacy.report.count();
+      await legacy.$executeRawUnsafe(
+        "ALTER TABLE public.alerts DROP COLUMN survey_id, DROP COLUMN clarification_id",
+      );
+      await legacy.$executeRawUnsafe(
+        "ALTER TABLE public.reports DROP COLUMN evidence_revision, DROP COLUMN resubmitted_at",
+      );
+      await legacy.$executeRawUnsafe(
+        "DROP TABLE public.report_clarifications, public.survey_reports, public.surveys CASCADE",
+      );
+      await legacy.$executeRawUnsafe(
+        "DELETE FROM public._prisma_migrations WHERE migration_name = '012_repair_radar_demo_schema'",
+      );
+
+      // The forward repair must rebuild the missing objects without replacing existing records.
+      await runMigrateScript(legacyUrl);
+      await assertReleaseSchema(legacy);
+      expect(await legacy.report.count()).toBe(preservedReportCount);
+      expect(await legacy.user.findUnique({ where: { id: legacyUserId } })).toMatchObject({
+        email: "lama@example.test",
+      });
     } finally {
       await legacy.$disconnect();
     }
