@@ -18,6 +18,9 @@ concurrency:
 jobs:
   checks:
     if: github.repository == 'Alfian57/vector-web' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      packages: write
     uses: ./.github/workflows/checks.yml
 
   publish:
