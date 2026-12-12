@@ -34,11 +34,13 @@ Pelihara test regresi bermakna untuk perubahan perilaku. Laporkan hasil aktual d
 
 - Jika environment menghalangi tes, tulis command yang dicoba dan hambatan spesifiknya.
 
+Pemeriksaan lokal dapat memakan waktu lama dan mengganggu development. Jangan menjalankan test, lint, typecheck, atau build lokal tanpa konfirmasi eksplisit pengguna untuk menjalankannya secara lokal. Permintaan implementasi atau penggunaan GitHub Actions bukan konfirmasi untuk menjalankan pemeriksaan di perangkat lokal. Gunakan GitHub Actions untuk verifikasi rutin, lalu laporkan hasil yang benar-benar selesai dan pemeriksaan yang belum dijalankan.
+
 Skrip `bun run test:integration` menjalankan database PostGIS dan server Next.js sementara pada port terpisah. Server Next.js memakai direktori build `.next-integration` agar dapat berjalan saat server development utama aktif; skrip menghapus direktori itu dan container saat selesai.
 
 Pengujian model ONNX, endpoint AI, evaluasi test split, preprocessing, foto luar domain, dan benchmark tercantum di [panduan pengujian AI tanaman](plant-ai-testing.md).
 
-Pembagian job GitHub Actions, tahap integrasi, shard browser, benchmark manual, dan batas fixture CI dijelaskan di [panduan CI](ci.md).
+Pembagian pemeriksaan wajib GitHub Actions dan daftar pengujian yang tetap tersedia tetapi tidak dijalankan oleh Actions dijelaskan di [panduan CI](ci.md).
 
 
 ## Penerapan pada stack yang terdeteksi

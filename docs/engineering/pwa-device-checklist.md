@@ -1,6 +1,6 @@
 # Pemeriksaan PWA pada perangkat asli
 
-Pemeriksaan ini melengkapi CI. Chromium dengan user-agent iPhone dan WebKit di GitHub Actions tidak membuktikan dialog pemasangan, penyimpanan Home Screen, atau siklus hidup aplikasi di perangkat fisik.
+Pemeriksaan PWA ini dilakukan manual pada perangkat fisik. GitHub Actions tidak menjalankan tes browser PWA dan tidak membuktikan dialog pemasangan, penyimpanan Home Screen, atau siklus hidup aplikasi pada Android maupun iPhone.
 
 ## Catatan setiap sesi
 
