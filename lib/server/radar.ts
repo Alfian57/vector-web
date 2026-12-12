@@ -10,7 +10,7 @@ import {
 import { nearbySearchMeters, windMonitoringFindings } from "@/lib/radar-wind";
 import { Prisma } from "../../generated/prisma/client";
 import { db, type DatabaseTransaction } from "./db";
-import { juryDemoEnd, jurySeedId } from "./jury-demo";
+import { demoSurveyId, jurySeedId } from "./jury-demo";
 
 export async function bumpRevision(client: DatabaseTransaction) {
   await client.radarState.update({ where: { onlyRow: true }, data: { revision: { increment: 1 } } });
@@ -60,19 +60,25 @@ export async function createAlert(
 
 const summaryColumns = Prisma.sql`d.id, d.name, c.crop::text AS crop, c.finding::text AS finding, c.count, c.clustered`;
 
+function activeJuryWindow(at: Date) {
+  return Prisma.sql`
+    SELECT seed.created_at, survey.due_at
+    FROM activity_logs seed JOIN surveys survey ON survey.id = ${demoSurveyId}::uuid
+    WHERE seed.id = ${jurySeedId}::uuid AND ${at}::timestamptz < survey.due_at
+  `;
+}
+
 function activeRadarReport(at: Date) {
-  const end = juryDemoEnd();
-  const demoWindow = end && at < end ? Prisma.sql`
-    OR (is_demo AND EXISTS (
-      SELECT 1 FROM activity_logs
-      WHERE id = ${jurySeedId}::uuid
-        AND reports.observed_at BETWEEN created_at - INTERVAL '7 days' AND created_at
-    ))
-  ` : Prisma.empty;
   return Prisma.sql`
     status = 'verified' AND finding NOT IN ('unknown', 'healthy')
     AND observed_at <= ${at}::timestamptz
-    AND (observed_at >= ${at}::timestamptz - INTERVAL '7 days' ${demoWindow})
+    AND (
+      observed_at >= ${at}::timestamptz - INTERVAL '7 days'
+      OR (is_demo AND EXISTS (
+        SELECT 1 FROM (${activeJuryWindow(at)}) jury
+        WHERE reports.observed_at BETWEEN jury.created_at - INTERVAL '7 days' AND jury.created_at
+      ))
+    )
   `;
 }
 
@@ -125,12 +131,7 @@ export async function radarPoints({ demoOnly = false, at = new Date() } = {}): P
 }
 
 export async function radarSnapshot(): Promise<RadarSnapshot> {
-  const demoUntil = juryDemoEnd();
-  const demoActiveUntil = demoUntil && demoUntil > new Date() ? demoUntil.toISOString() : undefined;
-  const demoLabel = demoActiveUntil ? Prisma.sql`
-    , (SELECT ${demoActiveUntil}::text FROM activity_logs WHERE id = ${jurySeedId}::uuid) AS "demoActiveUntil"
-  ` : Prisma.empty;
-  const [row] = await db().$queryRaw<RadarSnapshot[]>`
+  const [row] = await db().$queryRaw<(Omit<RadarSnapshot, "demoActiveUntil"> & { demoActiveUntil: Date | null })[]>`
     WITH days AS (SELECT (now() AT TIME ZONE 'Asia/Jakarta')::date - 27 AS first_day),
     weeks AS (SELECT first_day + week * 7 AS start_day FROM days CROSS JOIN generate_series(0, 3) AS week),
     weekly_counts AS (
@@ -144,11 +145,12 @@ export async function radarSnapshot(): Promise<RadarSnapshot> {
     SELECT updated_at AS "updatedAt", (
       SELECT COALESCE(jsonb_agg(summary ORDER BY id, crop::crop, finding::finding), '[]'::jsonb)
       FROM (SELECT ${summaryColumns} FROM radar_counts c JOIN districts d ON d.id = c.district_id) summary
-    ) AS summaries, (SELECT jsonb_agg(week ORDER BY "startOn") FROM weekly_counts week) AS trend ${demoLabel}
+    ) AS summaries, (SELECT jsonb_agg(week ORDER BY "startOn") FROM weekly_counts week) AS trend,
+      (SELECT due_at FROM (${activeJuryWindow(new Date())}) jury) AS "demoActiveUntil"
     FROM radar_state WHERE only_row
   `;
-  if (demoActiveUntil && !row.demoActiveUntil) delete row.demoActiveUntil;
-  return row;
+  const { demoActiveUntil, ...snapshot } = row;
+  return demoActiveUntil ? { ...snapshot, demoActiveUntil: demoActiveUntil.toISOString() } : snapshot;
 }
 
 export async function recomputeRadar(

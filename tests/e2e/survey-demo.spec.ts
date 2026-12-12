@@ -42,11 +42,6 @@ test("demo farmer follows a warning, submits an offline survey observation, and 
       expect(await (await context.request.get("/api/session")).json()).toMatchObject({ role, whatsappLinked: true });
     }
     expect((await admin.request.get("/api/admin/education?status=draft")).ok()).toBe(true);
-    if (process.env.VEKTOR_JURY_END_AT) {
-      expect(await (await farmer.request.get("/api/radar")).json()).toMatchObject({
-        demoActiveUntil: new Date(process.env.VEKTOR_JURY_END_AT).toISOString(),
-      });
-    }
 
     await field.goto("/radar/reports", { waitUntil: "domcontentloaded" });
     const notifications = field.getByRole("button", { name: /^Notifikasi/ });

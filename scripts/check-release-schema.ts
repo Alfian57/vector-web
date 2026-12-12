@@ -1,3 +1,4 @@
+import { juryDatasetId } from "../lib/data-identity";
 import { db, type DatabaseTransaction } from "../lib/server/db";
 
 type SchemaClient = Pick<DatabaseTransaction, "$queryRaw" | "$queryRawUnsafe">;
@@ -41,6 +42,9 @@ const requiredColumns = [
 const readableObjects = [
   ["report_clarifications", "id"],
   ["surveys", "id"],
+  ["surveys", "due_at"],
+  ["activity_logs", "id"],
+  ["activity_logs", "created_at"],
   ["survey_reports", "survey_id"],
   ["alert_recipients", "owner_id"],
   ["worker_job_status", "job"],
@@ -66,9 +70,8 @@ export async function assertReleaseDatabaseTarget(
   client: SchemaClient,
   {
     connectionString = process.env.DATABASE_URL,
-    expectedDatabase = process.env.VEKTOR_EXPECTED_DATABASE?.trim(),
     datasetId = process.env.VEKTOR_DATASET_ID?.trim(),
-  }: { connectionString?: string; expectedDatabase?: string; datasetId?: string } = {},
+  }: { connectionString?: string; datasetId?: string } = {},
 ) {
   const configuredName = databaseNameFromUrl(connectionString);
   let actualName: string;
@@ -81,13 +84,9 @@ export async function assertReleaseDatabaseTarget(
 
   const mismatches = [
     actualName !== configuredName ? "DATABASE_URL" : undefined,
-    expectedDatabase && expectedDatabase !== actualName ? "VEKTOR_EXPECTED_DATABASE" : undefined,
-    actualName === "vector_web_jury" && expectedDatabase !== "vector_web_jury"
-      ? "VEKTOR_EXPECTED_DATABASE"
-      : undefined,
-    actualName === "vector_web_jury" && datasetId !== "vector-web-jury-2026" ? "VEKTOR_DATASET_ID" : undefined,
+    actualName === "vector_web_jury" && datasetId !== juryDatasetId ? "VEKTOR_DATASET_ID" : undefined,
   ].filter((value): value is string => Boolean(value));
-  if (mismatches.length) throw new ReleaseSchemaError("DATABASE_TARGET_MISMATCH", [...new Set(mismatches)]);
+  if (mismatches.length) throw new ReleaseSchemaError("DATABASE_TARGET_MISMATCH", mismatches);
 }
 
 export async function assertReleaseSchema(client: SchemaClient) {

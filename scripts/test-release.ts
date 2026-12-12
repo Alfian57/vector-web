@@ -55,7 +55,6 @@ const variables: Record<string, string> = {
   VECTOR_TEST_PREVIOUS_IMAGE: previous,
   VECTOR_TEST_BASE_URL: proxyUrl,
   VECTOR_TEST_AUTH_SECRET: randomBytes(32).toString("hex"),
-  VECTOR_TEST_JURY_END_AT: new Date(Date.now() + 14 * 86_400_000).toISOString(),
   VECTOR_TEST_DB_PASSWORD: databasePassword,
   VECTOR_TEST_ADMIN_PASSWORD: adminPassword,
   VECTOR_TEST_DB_PORT: String(dbPort),
@@ -78,9 +77,7 @@ process.env.VECTOR_PROXY_TARGET_B = baseUrl;
 process.env.VECTOR_PROXY_TARGET_PREVIOUS = `http://127.0.0.1:${previousPort}`;
 process.env.VEKTOR_DATASET_B_DATABASE_URL = `postgresql://vector_web_jury:${databasePassword}@127.0.0.1:${dbPort}/vector_web_jury`;
 process.env.DATABASE_URL = process.env.VEKTOR_DATASET_B_DATABASE_URL;
-process.env.VEKTOR_EXPECTED_DATABASE = variables.VECTOR_TEST_APP_DATABASE;
 process.env.VEKTOR_DATASET_ID = variables.VECTOR_TEST_APP_DATASET;
-process.env.VEKTOR_JURY_END_AT = variables.VECTOR_TEST_JURY_END_AT;
 process.env.VECTOR_TEST_IMAGE = image;
 process.env.VECTOR_TEST_PREVIOUS_IMAGE = previous;
 
@@ -188,14 +185,12 @@ async function insertFreshWeather(database: string, user: string) {
     ON CONFLICT (only_row) DO UPDATE SET observed_at=now(), fetched_at=now(), wind_speed=4, wind_direction=90, humidity=70`, user);
 }
 
-function runtimeEnvironment(databaseUrl: string, database: string, dataset: string, jury = false) {
+function runtimeEnvironment(databaseUrl: string, dataset: string) {
   return {
     ...process.env,
     DATABASE_URL: databaseUrl,
     VEKTOR_TEST_SEED_URL: databaseUrl,
-    VEKTOR_EXPECTED_DATABASE: database,
     VEKTOR_DATASET_ID: dataset,
-    VEKTOR_JURY_END_AT: jury ? variables.VECTOR_TEST_JURY_END_AT : "",
     BETTER_AUTH_URL: proxyUrl,
     BETTER_AUTH_SECRET: randomBytes(32).toString("hex"),
   };
@@ -217,7 +212,7 @@ async function prepareImageLab() {
     await psql("postgres", "ALTER ROLE vector_web_jury SUPERUSER; ALTER ROLE vector_app SUPERUSER;");
     await runCompose(["run", "--rm", "--no-deps", "setup"]);
     const appAUrl = datasetADatabaseUrl();
-    const envA = runtimeEnvironment(appAUrl, "vektor_test", "vector-web");
+    const envA = runtimeEnvironment(appAUrl, "vector-web");
     await command([process.execPath, "scripts/setup-db.ts"], { env: envA });
     await psql("postgres", "ALTER ROLE vector_web_jury NOSUPERUSER; ALTER ROLE vector_app NOSUPERUSER;");
     await insertFreshWeather("vector_web_jury", "vector_release_admin");
@@ -459,7 +454,7 @@ async function runRollbackScenario() {
       await Bun.sleep(1000);
     }
     const previousUrl = `postgresql://vector_app:vector_app_test_password@postgres-db:5432/vektor_test`;
-    await command([...compose, "run", "--rm", "--no-deps", "-e", `DATABASE_URL=${previousUrl}`, "-e", `VEKTOR_TEST_SEED_URL=${previousUrl}`, "-e", "VEKTOR_EXPECTED_DATABASE=vektor_test", "-e", "VEKTOR_DATASET_ID=vector-web", "-e", "VEKTOR_JURY_END_AT=", "--entrypoint", "bun", "app", "scripts/setup-db.ts"]);
+    await command([...compose, "run", "--rm", "--no-deps", "-e", `DATABASE_URL=${previousUrl}`, "-e", `VEKTOR_TEST_SEED_URL=${previousUrl}`, "-e", "VEKTOR_DATASET_ID=vector-web", "--entrypoint", "bun", "app", "scripts/setup-db.ts"]);
     await insertFreshWeather("vektor_test", "vector_release_admin");
   });
 

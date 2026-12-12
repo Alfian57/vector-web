@@ -1,10 +1,11 @@
 import { db, transaction } from "../../../lib/server/db";
-import { radarPoints, recomputeRadar } from "../../../lib/server/radar";
+import { radarPoints, radarSnapshot, recomputeRadar } from "../../../lib/server/radar";
 import { assertSafeTestDatabase } from "./test-environment";
 
 assertSafeTestDatabase(new Set(["vektor_test_jury"]));
 
 try {
+  const { demoActiveUntil } = await radarSnapshot();
   const observations = [];
   for (const date of process.argv.slice(2)) {
     const at = new Date(date);
@@ -16,7 +17,7 @@ try {
     });
     observations.push({ points: points.map(({ id }) => id).sort(), cluster });
   }
-  console.log(JSON.stringify(observations));
+  console.log(JSON.stringify({ demoActiveUntil, observations }));
 } finally {
   await db().$disconnect();
 }

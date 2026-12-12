@@ -10,7 +10,7 @@ export function configuredDatasetId() {
 
 export function assertReportDataset(request: Request) {
   const datasetId = configuredDatasetId();
-  if (datasetId !== juryDatasetId && process.env.VEKTOR_EXPECTED_DATABASE !== "vector_web_jury") return;
+  if (datasetId !== juryDatasetId) return;
   if (request.headers.get("x-vektor-dataset") !== datasetId) {
     throw new RequestError(409, "Database aktif sudah berubah. Draf tetap tersimpan di perangkat.", "DATASET_CHANGED");
   }

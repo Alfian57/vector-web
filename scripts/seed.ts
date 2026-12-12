@@ -1,6 +1,6 @@
 import { hashPassword } from "better-auth/crypto";
 import { db, type DatabaseTransaction } from "../lib/server/db";
-import { isIsolatedSeedDatabase, isJuryDatabase, juryDemoEnd, jurySeedId } from "../lib/server/jury-demo";
+import { demoSurveyId, isIsolatedSeedDatabase, isJuryDatabase, juryDemoDays, jurySeedId } from "../lib/server/jury-demo";
 import { logSystemEvent } from "../lib/server/logger";
 import { bumpRevision, recomputeRadar } from "../lib/server/radar";
 import { seedAccounts, prepareSeedAvatars } from "./seed/accounts";
@@ -8,7 +8,7 @@ import { seedEducation, educationArticles, prepareEducationThumbnails } from "./
 import { prepareReportPhotos, seedPlots, seedReports } from "./seed/reports";
 import { seedInbox } from "./seed/inbox";
 import { seedFollowUps } from "./seed/follow-ups";
-import { demoSurveyId, seedSurveyAndClarification } from "./seed/surveys";
+import { seedSurveyAndClarification } from "./seed/surveys";
 import { seedAid } from "./seed/aid";
 import { ago, demoAccounts, demoPassword } from "./seed/shared";
 import { districts, reports, plots, juryPlots, allocations } from "./seed-data";
@@ -23,8 +23,7 @@ function requireSeedDatabase({ jury = false } = {}) {
       ((loopback && url.port === "5433") || (url.hostname === "db" && url.port === "5432"));
     const isolated = isIsolatedSeedDatabase(url, connection);
     const allowedJury = process.env.VEKTOR_ALLOW_REMOTE_DEMO_SEED === "1" && isJuryDatabase(url);
-    if (jury && (allowedJury || isolated) && juryDemoEnd()) return;
-    if (jury && (allowedJury || isolated)) throw new Error("Isi VEKTOR_JURY_END_AT sebelum menyiapkan database lomba.");
+    if (allowedJury || (jury && isolated)) return "jury";
     const explicitlyAllowedProduction =
       process.env.VEKTOR_ALLOW_REMOTE_DEMO_SEED === "1" &&
       url.hostname === "postgres-db" &&
@@ -32,7 +31,7 @@ function requireSeedDatabase({ jury = false } = {}) {
       url.username === "vector_web" &&
       Boolean(url.password) &&
       url.pathname === "/vector_web";
-    if (!jury && (local || isolated || explicitlyAllowedProduction || allowedJury)) return;
+    if (!jury && (local || isolated || explicitlyAllowedProduction)) return "demo";
   }
   throw new Error(
     jury
@@ -75,11 +74,9 @@ async function verifyJurySeed(client: DatabaseTransaction, end: Date) {
   }
 }
 
-export async function seedDemo({ onlyIfEmpty = false } = {}) {
-  requireSeedDatabase();
-  const connection = URL.parse(process.env.DATABASE_URL?.trim() ?? "");
-  const juryEnd = juryDemoEnd();
-  if (connection && isJuryDatabase(connection) && !juryEnd) requireJurySeedTarget();
+export async function seedDemo({ onlyIfEmpty = false, jury = false } = {}) {
+  const jurySeed = requireSeedDatabase({ jury }) === "jury";
+  const juryEnd = jurySeed ? ago(-juryDemoDays * 24) : undefined;
   const prisma = db();
   try {
     const seeded = await prisma.$transaction(
@@ -88,7 +85,6 @@ export async function seedDemo({ onlyIfEmpty = false } = {}) {
         if (juryEnd) {
           if (await client.activityLog.findUnique({ where: { id: jurySeedId }, select: { id: true } })) return false;
           if (await client.user.findFirst({ select: { id: true } })) throw new Error("Seed awal penjurian memerlukan database tanpa akun.");
-          if (juryEnd.getTime() <= Date.now()) throw new Error("Periode penjurian telah berakhir.");
         } else if (onlyIfEmpty && (await client.user.findFirst({ select: { id: true } }))) return false;
 
         const districtIds = Object.values(districts);

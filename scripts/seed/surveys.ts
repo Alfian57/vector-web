@@ -1,8 +1,7 @@
 import type { DatabaseTransaction } from "../../lib/server/db";
+import { demoSurveyId } from "../../lib/server/jury-demo";
 import { districts } from "../seed-data";
 import { ago, demoId, farmer, officer } from "./shared";
-
-export const demoSurveyId = demoId(600);
 
 export async function seedSurveyAndClarification(client: DatabaseTransaction, dueAt = ago(-48)) {
   const surveyId = demoSurveyId;

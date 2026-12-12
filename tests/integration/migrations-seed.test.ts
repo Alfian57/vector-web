@@ -4,7 +4,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../../generated/prisma/client";
 import { db } from "../../lib/server/db";
-import { jurySeedId } from "../../lib/server/jury-demo";
+import { demoSurveyId, jurySeedId } from "../../lib/server/jury-demo";
 import { demoId } from "../../scripts/seed/shared";
 import { assertReleaseDatabaseTarget, assertReleaseSchema } from "../../scripts/check-release-schema";
 import { assertSafeTestDatabase } from "./helpers/test-kit";
@@ -275,10 +275,9 @@ describe("P1.7 database migrations, legacy upgrade, and demo seed guard", () => 
     try {
       await expect(
         assertReleaseDatabaseTarget(drift, {
-          connectionString: driftUrl,
-          expectedDatabase: "different_database",
+          connectionString: dbUrlFor("different_database"),
         }),
-      ).rejects.toMatchObject({ code: "DATABASE_TARGET_MISMATCH" });
+      ).rejects.toMatchObject({ code: "DATABASE_TARGET_MISMATCH", objects: ["DATABASE_URL"] });
 
       await assertReleaseSchema(drift);
       await drift.$executeRawUnsafe("ALTER TABLE public.report_clarifications RENAME TO report_clarifications_drift");
@@ -397,7 +396,7 @@ describe("P1.7 database migrations, legacy upgrade, and demo seed guard", () => 
     }
   });
 
-  test("initializes the jury database once and keeps its original demo points through 30 December", async () => {
+  test("initializes the jury database once and keeps its original demo points for 14 days", async () => {
     const rejected = await runSeedScript({
       DATABASE_URL: "postgresql://vector_web:invalid@postgres-db:5432/vector_web",
       VEKTOR_ALLOW_REMOTE_DEMO_SEED: "1",
@@ -407,8 +406,7 @@ describe("P1.7 database migrations, legacy upgrade, and demo seed guard", () => 
 
     await adminClient.$executeRawUnsafe(`CREATE DATABASE "${juryDbName}"`);
     const seedUrl = dbUrlFor(juryDbName);
-    const end = new Date(Date.now() + 12 * 86_400_000).toISOString();
-    const env = { DATABASE_URL: seedUrl, VEKTOR_TEST_SEED_URL: seedUrl, VEKTOR_JURY_END_AT: end };
+    const env = { DATABASE_URL: seedUrl, VEKTOR_TEST_SEED_URL: seedUrl };
     const initial = await runSeedScript(env, "scripts/setup-db.ts", ["--jury"]);
     expect(initial.exitCode, initial.stderr).toBe(0);
     expect(initial.stdout).toContain("59 laporan");
@@ -423,7 +421,8 @@ describe("P1.7 database migrations, legacy upgrade, and demo seed guard", () => 
         { role: "officer", phoneNumber: "+6282377341268", phoneNumberVerified: true },
       ]);
       const marker = await jury.activityLog.findUniqueOrThrow({ where: { id: jurySeedId } });
-      expect((await jury.survey.findFirstOrThrow()).dueAt.toISOString()).toBe(end);
+      const { dueAt } = await jury.survey.findUniqueOrThrow({ where: { id: demoSurveyId } });
+      expect(dueAt.getTime() - marker.createdAt.getTime()).toBe(14 * 86_400_000);
 
       const ordinaryId = demoId(4);
       await jury.report.update({ where: { id: ordinaryId }, data: { isDemo: false, reviewNote: "Catatan juri" } });
@@ -436,20 +435,18 @@ describe("P1.7 database migrations, legacy upgrade, and demo seed guard", () => 
       expect(await jury.user.findUnique({ where: { id: "vektor-demo-farmer-petani" } })).toMatchObject({ name: "Nama hasil penilaian" });
       expect(await jury.activityLog.findUnique({ where: { id: jurySeedId } })).toMatchObject({ createdAt: marker.createdAt });
 
-      const simulatedSeed = new Date("2026-12-19T12:00:00+07:00");
-      await jury.$executeRaw`
-        UPDATE reports SET observed_at = ${simulatedSeed}::timestamptz + (observed_at - ${marker.createdAt}::timestamptz)
-      `;
-      await jury.activityLog.update({ where: { id: jurySeedId }, data: { createdAt: simulatedSeed } });
-      const lastDay = "2026-12-30T23:59:59+07:00";
-      const expiry = "2026-12-31T00:00:00+07:00";
-      const probe = await runSeedScript({ ...env, VEKTOR_JURY_END_AT: expiry }, "tests/integration/helpers/jury-radar-probe.ts", [
-        "2026-12-20T09:00:00+07:00", lastDay, expiry,
+      const probe = await runSeedScript(env, "tests/integration/helpers/jury-radar-probe.ts", [
+        new Date(marker.createdAt.getTime() + 21 * 3_600_000).toISOString(),
+        new Date(dueAt.getTime() - 1_000).toISOString(),
+        dueAt.toISOString(),
       ]);
       expect(probe.exitCode, probe.stderr).toBe(0);
-      const [first, last, expired] = JSON.parse(probe.stdout) as Array<{
-        points: string[]; cluster: { count: number; clustered: boolean } | null;
-      }>;
+      const result = JSON.parse(probe.stdout) as {
+        demoActiveUntil?: string;
+        observations: Array<{ points: string[]; cluster: { count: number; clustered: boolean } | null }>;
+      };
+      expect(result.demoActiveUntil).toBe(dueAt.toISOString());
+      const [first, last, expired] = result.observations;
       expect(first.points).toContain(ordinaryId);
       expect(last.points).not.toContain(ordinaryId);
       expect(last.points).toEqual(first.points.filter((id) => id !== ordinaryId));

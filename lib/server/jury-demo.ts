@@ -1,6 +1,6 @@
-import { z } from "zod";
-
 export const jurySeedId = "f2dd2def-2336-4c5c-ae1e-0000000002bc";
+export const demoSurveyId = "f2dd2def-2336-4c5c-ae1e-000000000258";
+export const juryDemoDays = 14;
 
 export function isJuryDatabase(url: URL) {
   return (
@@ -16,15 +16,4 @@ export function isIsolatedSeedDatabase(url: URL, connection: string) {
   return (loopback || releaseCompose) &&
     ["/vektor_test", "/vektor_test_seed", "/vektor_test_jury"].includes(url.pathname) &&
     process.env.VEKTOR_TEST_SEED_URL === connection;
-}
-
-export function juryDemoEnd() {
-  const value = process.env.VEKTOR_JURY_END_AT?.trim();
-  if (!value) return undefined;
-  const connection = process.env.DATABASE_URL?.trim() ?? "";
-  const url = URL.parse(connection);
-  if (!url || !(isJuryDatabase(url) || isIsolatedSeedDatabase(url, connection))) return undefined;
-  const end = z.iso.datetime({ offset: true }).safeParse(value);
-  if (!end.success) throw new Error("VEKTOR_JURY_END_AT harus berupa waktu ISO 8601 dengan zona waktu.");
-  return new Date(end.data);
 }
