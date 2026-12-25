@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { ArrowRight, BookMarked } from "lucide-react";
 import { offlineEducationPath } from "@/lib/routes";
 import { saveOfflineArticle } from "@/lib/pwa/education";
 import { offlineDb } from "@/lib/pwa/storage";
@@ -39,7 +40,11 @@ export function SaveOffline({ slug }: { slug: string }) {
       <button className={styles.searchButton} type="button" disabled={saving} onClick={() => void save()}>
         {saving ? "Menyimpan panduan…" : saved ? "Perbarui salinan offline" : "Simpan untuk offline"}
       </button>
-      {saved && <a href={offlineEducationPath(slug)}>Baca salinan tersimpan</a>}
+      {saved && (
+        <a className={styles.savedCopyLink} href={offlineEducationPath(slug)}>
+          <BookMarked size={16} aria-hidden="true" /> Baca salinan tersimpan <ArrowRight size={15} aria-hidden="true" />
+        </a>
+      )}
       {error && <p role="alert">{error}</p>}
     </div>
   );
